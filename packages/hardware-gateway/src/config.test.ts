@@ -1,0 +1,39 @@
+import { describe, expect, it } from 'vitest'
+
+import { parseGatewayConfig } from './config'
+import { GatewayConfigError } from './errors'
+
+const base = {
+  HARDWARE_GATEWAY_SERVER_URL: 'https://board.example',
+  HARDWARE_GATEWAY_STATE_DIR: '/s',
+}
+
+describe('parseGatewayConfig', () => {
+  it('missing server URL is an error', () => {
+    expect(parseGatewayConfig({ HARDWARE_GATEWAY_STATE_DIR: '/s' })).toBeInstanceOf(
+      GatewayConfigError,
+    )
+  })
+  it('strips the trailing slash', () => {
+    const c = parseGatewayConfig({ ...base, HARDWARE_GATEWAY_SERVER_URL: 'https://board.example/' })
+    expect(c).toMatchObject({ serverUrl: 'https://board.example', stateDir: '/s' })
+  })
+  it('blank code becomes null', () => {
+    expect(parseGatewayConfig({ ...base, HARDWARE_GATEWAY_CODE: '  ' })).toMatchObject({
+      registrationCode: null,
+    })
+  })
+  it('label longer than 60 is an error', () => {
+    expect(parseGatewayConfig({ ...base, HARDWARE_GATEWAY_LABEL: 'x'.repeat(61) })).toBeInstanceOf(
+      GatewayConfigError,
+    )
+  })
+  it('rejects non-http urls and missing state dir', () => {
+    expect(parseGatewayConfig({ ...base, HARDWARE_GATEWAY_SERVER_URL: 'ftp://x' })).toBeInstanceOf(
+      GatewayConfigError,
+    )
+    expect(parseGatewayConfig({ HARDWARE_GATEWAY_SERVER_URL: 'https://a' })).toBeInstanceOf(
+      GatewayConfigError,
+    )
+  })
+})

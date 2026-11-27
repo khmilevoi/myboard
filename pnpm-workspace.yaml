@@ -1,6 +1,7 @@
 packages:
   - packages/browser-automation
   - packages/client
+  - packages/hardware-gateway
   - packages/image-codec
   - packages/modules/*
   - packages/scan-camera
