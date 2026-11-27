@@ -13,11 +13,13 @@ const StoredTokenSchema = z.object({
   token: z.string(),
 })
 
-export function makeTokenStore(stateDir: string): {
+export type TokenStore = {
   load(): Promise<StoredToken | null | StateFileError>
   save(t: StoredToken): Promise<void | StateFileError>
   clear(): Promise<void | StateFileError>
-} {
+}
+
+export function makeTokenStore(stateDir: string): TokenStore {
   const file = path.join(stateDir, 'token.json')
   return {
     load: () => readJsonFile(file, StoredTokenSchema),

@@ -1,10 +1,8 @@
 import type { GatewayConfig } from '../config'
 import { RegistrationCodeMissingError } from '../errors'
 import type { Logger } from '../log'
-import type { StoredToken, makeTokenStore } from '../state/token-store'
+import type { StoredToken, TokenStore } from '../state/token-store'
 import type { ServerClient } from './server-client'
-
-export type TokenStore = ReturnType<typeof makeTokenStore>
 
 export async function ensureRegistered(deps: {
   config: GatewayConfig

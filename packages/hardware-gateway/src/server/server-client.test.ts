@@ -6,7 +6,7 @@ import {
   ServerResponseError,
   ServerUnreachableError,
 } from '../errors'
-import { makeServerClient } from './server-client'
+import { POST_TIMEOUT_MS, makeServerClient } from './server-client'
 
 type Call = { url: string; init: RequestInit | undefined }
 
@@ -138,5 +138,46 @@ describe('server client', () => {
     expect(calls[0]?.url).toBe('https://b/api/hardware/gateway/stream')
     expect(headerOf(calls[0], 'authorization')).toBe('Bearer tok')
     expect(calls[0]?.init?.signal).toBe(ac.signal)
+  })
+
+  it('a post that never answers fails with ServerUnreachableError after 30s', async () => {
+    const hang = ((_url: string | URL | Request, init?: RequestInit) =>
+      new Promise<Response>((_resolve, reject) => {
+        init?.signal?.addEventListener('abort', () => reject(init.signal?.reason))
+      })) as typeof fetch
+    const client = makeServerClient({
+      baseUrl: 'https://b',
+      getToken: () => 'tok',
+      fetch: hang,
+      postTimeoutMs: 20,
+    })
+    expect(await client.postEvents([{ type: 'scan.finished' }])).toBeInstanceOf(
+      ServerUnreachableError,
+    )
+  })
+
+  it('postEvents sets a 30s timeout signal by default', async () => {
+    const { calls, fetchStub } = stub(() => new Response(null, { status: 204 }))
+    const client = makeServerClient({ baseUrl: 'https://b', getToken: () => 't', fetch: fetchStub })
+    await client.postEvents([{ type: 'scan.finished' }])
+    expect(POST_TIMEOUT_MS).toBe(30_000)
+    expect(calls[0]?.init?.signal).toBeInstanceOf(AbortSignal)
+  })
+
+  it('register rejects 200 and cancels the unread body', async () => {
+    let cancelled = false
+    const body = new ReadableStream({
+      cancel() {
+        cancelled = true
+      },
+    })
+    const { fetchStub } = stub(() => new Response(body, { status: 200 }))
+    const client = makeServerClient({
+      baseUrl: 'https://b',
+      getToken: () => null,
+      fetch: fetchStub,
+    })
+    expect(await client.register({ code: 'c', label: 'l' })).toBeInstanceOf(ServerResponseError)
+    expect(cancelled).toBe(true)
   })
 })

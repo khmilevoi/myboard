@@ -21,11 +21,15 @@ export type ServerClient = ReturnType<typeof makeServerClient>
 
 const BASE_PATH = '/api/hardware/gateway'
 
+export const POST_TIMEOUT_MS = 30_000
+
 export function makeServerClient(opts: {
   baseUrl: string
   getToken: () => string | null
   fetch?: FetchLike
+  postTimeoutMs?: number
 }) {
+  const postTimeoutMs = opts.postTimeoutMs ?? POST_TIMEOUT_MS
   const doFetch: FetchLike = opts.fetch ?? fetch
   const baseUrl = opts.baseUrl.replace(/\/+$/, '')
 
@@ -37,6 +41,7 @@ export function makeServerClient(opts: {
     signal?: AbortSignal
   }) => {
     const headers: Record<string, string> = {}
+    const signal = args.method === 'POST' ? AbortSignal.timeout(postTimeoutMs) : args.signal
     if (args.bearer) {
       const token = opts.getToken()
       if (token !== null) headers.authorization = `Bearer ${token}`
@@ -48,10 +53,15 @@ export function makeServerClient(opts: {
           method: args.method,
           headers,
           body: args.body === undefined ? undefined : JSON.stringify(args.body),
-          signal: args.signal,
+          signal,
         }),
       catch: (cause) => new ServerUnreachableError({ cause }),
     })
+  }
+
+  // Release the socket of a response whose body we will never read.
+  const discard = async (res: Response) => {
+    await res.body?.cancel().catch(() => undefined)
   }
 
   // Wrapped so the `unknown` body cannot collapse the error union.
@@ -73,8 +83,12 @@ export function makeServerClient(opts: {
     > {
       const res = await send({ path: '/register', method: 'POST', body, bearer: false })
       if (res instanceof Error) return res
-      if (res.status === 400) return new RegistrationCodeInvalidError()
-      if (res.status !== 201 && res.status !== 200) {
+      if (res.status === 400) {
+        await discard(res)
+        return new RegistrationCodeInvalidError()
+      }
+      if (res.status !== 201) {
+        await discard(res)
         return new ServerResponseError({ status: res.status })
       }
       const json = await readJson(res)
@@ -90,8 +104,14 @@ export function makeServerClient(opts: {
     ): Promise<void | GatewayRevokedError | ServerUnreachableError | ServerResponseError> {
       const res = await send({ path: '/events', method: 'POST', body: { events }, bearer: true })
       if (res instanceof Error) return res
-      if (res.status === 401) return new GatewayRevokedError()
-      if (res.status !== 204) return new ServerResponseError({ status: res.status })
+      if (res.status === 401) {
+        await discard(res)
+        return new GatewayRevokedError()
+      }
+      if (res.status !== 204) {
+        await discard(res)
+        return new ServerResponseError({ status: res.status })
+      }
     },
 
     async postReadings(
@@ -106,8 +126,14 @@ export function makeServerClient(opts: {
         bearer: true,
       })
       if (res instanceof Error) return res
-      if (res.status === 401) return new GatewayRevokedError()
-      if (res.status !== 200) return new ServerResponseError({ status: res.status })
+      if (res.status === 401) {
+        await discard(res)
+        return new GatewayRevokedError()
+      }
+      if (res.status !== 200) {
+        await discard(res)
+        return new ServerResponseError({ status: res.status })
+      }
       const json = await readJson(res)
       if (json instanceof Error) return json
       const parsed = GatewayReadingsResponseSchema.safeParse(json.body)
@@ -126,8 +152,12 @@ export function makeServerClient(opts: {
     > {
       const res = await send({ path: '/stream', method: 'GET', bearer: true, signal })
       if (res instanceof Error) return res
-      if (res.status === 401) return new GatewayRevokedError()
+      if (res.status === 401) {
+        await discard(res)
+        return new GatewayRevokedError()
+      }
       if (res.status !== 200 || res.body === null) {
+        await discard(res)
         return new ServerResponseError({ status: res.status })
       }
       return res.body
