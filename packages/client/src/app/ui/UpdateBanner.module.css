@@ -71,3 +71,21 @@
   cursor: default;
   opacity: 0.6;
 }
+
+/* The owner's phone is 360 px wide: the toast gets 336 px, ~30 px short of the full line with the
+   icon. Dropping the icon and tightening the padding keeps «Вышла новая версия» unclipped. */
+@media (max-width: 360px) {
+  .banner {
+    gap: 0.5rem;
+    padding-left: 0.75rem;
+  }
+
+  .icon {
+    display: none;
+  }
+
+  .button,
+  .later {
+    padding: 0.375rem 0.625rem;
+  }
+}
