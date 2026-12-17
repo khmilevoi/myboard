@@ -193,7 +193,8 @@ Full report: `packages/shared/hardware/bf950-spike.md` on branch `chore/bf950-sp
 
 Added on the hardware with this package: the user list is the vendor characteristic 0xFFFF/0001
 (write `00`, one notification `00 idx initials(3) birthYearLE16 month day heightCm sex activity`
-per user, then `01`); it needs encryption but no Consent. `listUsers` reports only the slot index.
+per user, then `01`); it needs encryption but no Consent. `listUsers` reports the slot index and the
+initials the scale displays; the birth date, height and sex in the same frame are never decoded.
 
 ## Open questions
 

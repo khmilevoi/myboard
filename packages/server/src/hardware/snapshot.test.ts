@@ -1,7 +1,7 @@
 import { HardwareSnapshotSchema } from '@shared/hardware/board-api'
 import { describe, expect, it } from 'vitest'
 
-import { setJson } from '../auth/records'
+import { accountKey, setJson } from '../auth/records'
 import { createMemoryOps, createMemoryPubSub } from '../test/memory-ops'
 import { makeGatewayConnections } from './connections'
 import { scanKey } from './keys'
@@ -93,6 +93,27 @@ describe('buildSnapshot', () => {
       { index: 2, binding: 'mine' },
       { index: 3, binding: 'none' },
     ])
+  })
+
+  it("names each slot by the scale's initials and the bound account's name", async () => {
+    const ops = await seed()
+    await putHardware(ops, { ...scale, scaleUsers: [{ index: 1, initials: 'AB' }, { index: 3 }] })
+    await setJson(ops, accountKey('acc-a'), {
+      id: 'acc-a',
+      name: 'Анна',
+      createdAt: 1,
+      inviteId: 'i1',
+      deviceLimit: 3,
+    })
+    // acc-b has no account record (deleted): its slot keeps no name.
+    const snapshot = await buildSnapshot(ops, makeGatewayConnections(), 'acc-b')
+    if (snapshot instanceof Error) throw snapshot
+    expect(snapshot.hardware.find((h) => h.id === 'h1')?.profiles).toEqual([
+      { index: 1, binding: 'other', initials: 'AB', accountName: 'Анна' },
+      { index: 2, binding: 'mine' },
+      { index: 3, binding: 'none' },
+    ])
+    expect(HardwareSnapshotSchema.safeParse(snapshot).success).toBe(true)
   })
 
   it('maps gateways explicitly, with bonded hardware that is not adopted', async () => {

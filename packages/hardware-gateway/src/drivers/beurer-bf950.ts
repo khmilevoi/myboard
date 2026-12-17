@@ -27,7 +27,8 @@ import {
 //
 // The user list is the vendor characteristic 0xFFFF/0001: write `00`, then one notification per
 // user, `00 idx i1 i2 i3 yearLE16 month day heightCm sex activity`, ended by `01` (`02`: no users).
-// It needs an encrypted link but no Consent. Only the slot index leaves the driver.
+// It needs an encrypted link but no Consent. Only the slot index and the initials leave the driver;
+// the birth date, height and sex in the same frame are never decoded.
 //
 // Not proven on the hardware, so not implemented: Register New User with a board-chosen code
 // (createUser), profile writes (updateUser), Delete User, the slot limit, and bone mass.
@@ -63,6 +64,21 @@ const UCP_USER_NOT_AUTHORIZED = 0x05
 const USER_LIST_ENTRY = 0x00
 const USER_LIST_END = 0x01
 const USER_LIST_EMPTY = 0x02
+const INITIALS_FROM = 2
+const INITIALS_TO = 5
+
+/** The `i1 i2 i3` bytes as printable ASCII without padding; undefined when nothing is left. */
+function decodeInitials(frame: Uint8Array): string | undefined {
+  const bytes = frame.subarray(INITIALS_FROM, INITIALS_TO)
+  let text = ''
+  for (const byte of bytes) {
+    if (byte === 0x00) break
+    if (byte < 0x20 || byte > 0x7e) return undefined
+    text += String.fromCharCode(byte)
+  }
+  const trimmed = text.trim()
+  return trimmed.length === 0 ? undefined : trimmed
+}
 
 /** Parses the vendor user-list notifications collected so far; null until the list ended. */
 export function decodeUserList(frames: Uint8Array[]): ScaleUserSummary[] | null {
@@ -74,7 +90,12 @@ export function decodeUserList(frames: Uint8Array[]): ScaleUserSummary[] | null 
     }
     const index = frame[1]
     if (status === USER_LIST_ENTRY && index !== undefined && index >= 1 && index <= 8) {
-      users.push({ index: index as ScaleUserIndex })
+      const initials = decodeInitials(frame)
+      users.push(
+        initials === undefined
+          ? { index: index as ScaleUserIndex }
+          : { index: index as ScaleUserIndex, initials },
+      )
     }
   }
   return null

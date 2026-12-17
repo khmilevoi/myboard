@@ -144,7 +144,10 @@ test('revoke and return: a revoked gateway leaves the scale waiting, the same Pi
 
     await expect(hardware.dialog.getByRole('heading', { name: 'Подключено' })).toBeVisible()
     await expect(row).toHaveAttribute('data-mode', 'attached')
-    await expect(hardware.profileRow(index, hardwareId)).toContainText(`Профиль ${index} · ваш`)
+    // The bound account's name leads the line; the slot number follows it.
+    await expect(hardware.profileRow(index, hardwareId)).toContainText(
+      new RegExp(`[Пп]рофиль ${index} · ваш`),
+    )
     await expect(
       hardware.dialog.getByRole('heading', { name: 'Уже были на этой борде' }),
     ).toHaveCount(0)

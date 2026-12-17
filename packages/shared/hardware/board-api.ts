@@ -1,7 +1,12 @@
 import { z } from 'zod'
 
 import { BleAddressSchema, HardwareModelSchema } from './models'
-import { ConsentCodeSchema, PairingPinSchema, ScaleUserIndexSchema } from './spike-assumptions'
+import {
+  ConsentCodeSchema,
+  PairingPinSchema,
+  ScaleUserIndexSchema,
+  ScaleUserInitialsSchema,
+} from './spike-assumptions'
 
 /** How long a pairing lives before the server forgets it. */
 export const PAIRING_TTL_MS = 3 * 60_000
@@ -75,7 +80,14 @@ export const HardwareSnapshotSchema = z.object({
         battery: z.number().nullable(),
         lastReadingAt: z.number().nullable(),
         profiles: z.array(
-          z.object({ index: ScaleUserIndexSchema, binding: z.enum(['mine', 'other', 'none']) }),
+          z.object({
+            index: ScaleUserIndexSchema,
+            binding: z.enum(['mine', 'other', 'none']),
+            /** What the scale displays for the slot, when the gateway could read it. */
+            initials: ScaleUserInitialsSchema.optional(),
+            /** The bound account's name; absent for an unbound slot or a deleted account. */
+            accountName: z.string().optional(),
+          }),
         ),
       })
       .strict(),

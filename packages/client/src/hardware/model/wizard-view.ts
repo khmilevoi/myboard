@@ -2,6 +2,7 @@ import type { HardwareSnapshot } from '@shared/hardware/board-api'
 import { HARDWARE_MODELS } from '@shared/hardware/models'
 import type { ScaleUserIndex } from '@shared/hardware/spike-assumptions'
 
+import { scaleProfileSlotParts, scaleProfileTitle } from './hardware-format'
 import type { WizardStep } from './wizard-model'
 
 /** «Поиск · Сопряжение · Профиль» (§4). */
@@ -57,6 +58,8 @@ export function wizardTitle(
 
 export type AttachOption = {
   index: ScaleUserIndex
+  /** «AB» as the scale shows it, the bound account's name, or «Профиль 1». */
+  title: string
   /** Only a profile nobody on this board is bound to can be attached. */
   selectable: boolean
   detail: string
@@ -79,6 +82,7 @@ export function attachOptions(
     .map((p) => ({
       index: p.index,
       selectable: p.binding === 'none',
-      detail: BINDING_DETAILS[p.binding],
+      title: scaleProfileTitle(p),
+      detail: [...scaleProfileSlotParts(p), BINDING_DETAILS[p.binding]].join(' · '),
     }))
 }

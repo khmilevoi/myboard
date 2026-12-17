@@ -27,7 +27,15 @@ export const SCALE_USER_SLOTS = 8
 export const ScaleUserIndexSchema = z.number().int().min(1).max(SCALE_USER_SLOTS)
 export type ScaleUserIndex = z.infer<typeof ScaleUserIndexSchema>
 
-export const ScaleUserSummarySchema = z.object({ index: ScaleUserIndexSchema })
+/** Initials as the scale displays them (BF 950: up to three ASCII letters, read without Consent). */
+export const ScaleUserInitialsSchema = z.string().trim().min(1).max(3)
+
+// `initials` is optional: a gateway that predates it reports bare indexes, and so does a model
+// that cannot read them.
+export const ScaleUserSummarySchema = z.object({
+  index: ScaleUserIndexSchema,
+  initials: ScaleUserInitialsSchema.optional(),
+})
 export type ScaleUserSummary = z.infer<typeof ScaleUserSummarySchema>
 
 // Confirmed with room to spare: the BF 950 advertises all the time, not only when woken.

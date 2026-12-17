@@ -178,10 +178,24 @@ describe('Beurer BF 950 driver', () => {
   it('lists the scale users from the vendor user list', async () => {
     const scale = makeFakeScale()
     const session = await open(scale)
-    expect(await session.listUsers()).toEqual([{ index: 1 }, { index: 3 }])
+    expect(await session.listUsers()).toEqual([
+      { index: 1, initials: 'AB' },
+      { index: 3, initials: 'CD' },
+    ])
     expect(scale.writes.at(-1)).toEqual({ ref: key(BF950_GATT.userList), value: [0x00] })
     expect(decodeUserList([hex('02')])).toEqual([])
     expect(decodeUserList(USER_LIST_FIXTURE.slice(0, 2))).toBeNull()
+  })
+
+  it('leaves out initials that are blank or not printable', () => {
+    expect(
+      decodeUserList([
+        hex('00 01 20 20 20 c6 07 06 0f b4 01 03'),
+        hex('00 02 41 00 00 c6 07 06 0f b4 01 03'),
+        hex('00 04 41 07 42 c6 07 06 0f b4 01 03'),
+        hex('01'),
+      ]),
+    ).toEqual([{ index: 1 }, { index: 2, initials: 'A' }, { index: 4 }])
   })
 
   it('collects the readings pushed after Consent, pairing 2A9D with 2A9C', async () => {

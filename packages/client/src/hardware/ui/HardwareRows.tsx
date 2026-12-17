@@ -126,16 +126,23 @@ export const GatewayItem = reatomMemo<ModelProps & { gateway: GatewayRowData }>(
   'GatewayItem',
 )
 
+/** «Анна · AB · профиль 1 · ваш»: the slot's name, then what the name leaves out. */
+const ProfileName = reatomMemo<{ profile: ProfileRow }>(
+  ({ profile }) => (
+    <p className={styles.profileName}>
+      {profile.title}
+      {profile.detail === '' ? null : <span>{` · ${profile.detail}`}</span>}
+    </p>
+  ),
+  'ProfileName',
+)
+
 const ProfileLine = reatomMemo<ModelProps & { hardwareId: string; profile: ProfileRow }>(
   ({ model, hardwareId, profile }) => {
     const confirm = model.confirm()
     const revealed = model.revealed()
     const testId = `hardware-profile-${hardwareId}-${profile.index}`
-    const name = (
-      <p className={styles.profileName}>
-        Профиль {profile.index} <span>· {profile.mine ? 'ваш' : 'другой аккаунт'}</span>
-      </p>
-    )
+    const name = <ProfileName profile={profile} />
 
     // Review focus 4: other accounts' profiles never get the code or the unbind buttons.
     if (!profile.mine) {
@@ -317,9 +324,7 @@ export const HardwareCard = reatomMemo<HardwareCardProps>(
               className={cn(styles.profile, styles.profileMuted)}
               data-testid={`hardware-profile-${row.id}-${profile.index}`}
             >
-              <p className={styles.profileName}>
-                Профиль {profile.index} <span>· {profile.mine ? 'ваш' : 'другой аккаунт'}</span>
-              </p>
+              <ProfileName profile={profile} />
             </div>
           ) : (
             <ProfileLine key={profile.index} model={model} hardwareId={row.id} profile={profile} />
