@@ -1,4 +1,5 @@
 import { Check, Clock, Minus, Undo2 } from 'lucide-react'
+import type { ReactNode } from 'react'
 import { reatomMemo } from 'widget-sdk/reatom/reatom-memo'
 
 import styles from './LabeledButtons.module.css'
@@ -13,6 +14,8 @@ export type LabeledButtonsProps = {
   debtLabel?: string
   forgiveLabel?: string
   showNotes?: boolean
+  /** Appended to the secondary row and never disabled with it (the litter's «Стул»). */
+  extra?: ReactNode
   onConfirm: () => void
   onUndo: () => void
   onDebt: () => void
@@ -30,12 +33,37 @@ export const LabeledButtons = reatomMemo<LabeledButtonsProps>(
     debtLabel = 'В долг',
     forgiveLabel = 'Простить',
     showNotes = false,
+    extra,
     onConfirm,
     onUndo,
     onDebt,
     onForgive,
   }) => {
     const confirmed = status === 'closed' && !inactive
+    const secondary = (
+      <div className={styles.secondary} data-slot="secondary" data-disabled={confirmed || inactive}>
+        <button
+          type="button"
+          className={styles.ghost}
+          data-slot="debt"
+          onClick={onDebt}
+          disabled={confirmed || inactive}
+        >
+          <Clock size={14} aria-hidden />
+          {debtLabel}
+        </button>
+        <button
+          type="button"
+          className={styles.forgive}
+          data-slot="forgive"
+          onClick={onForgive}
+          disabled={confirmed || inactive || !canForgive}
+        >
+          <Minus size={14} aria-hidden />
+          {forgiveLabel}
+        </button>
+      </div>
+    )
 
     return (
       <div
@@ -81,32 +109,14 @@ export const LabeledButtons = reatomMemo<LabeledButtonsProps>(
           </div>
         ) : null}
 
-        <div
-          className={styles.secondary}
-          data-slot="secondary"
-          data-disabled={confirmed || inactive}
-        >
-          <button
-            type="button"
-            className={styles.ghost}
-            data-slot="debt"
-            onClick={onDebt}
-            disabled={confirmed || inactive}
-          >
-            <Clock size={14} aria-hidden />
-            {debtLabel}
-          </button>
-          <button
-            type="button"
-            className={styles.forgive}
-            data-slot="forgive"
-            onClick={onForgive}
-            disabled={confirmed || inactive || !canForgive}
-          >
-            <Minus size={14} aria-hidden />
-            {forgiveLabel}
-          </button>
-        </div>
+        {extra ? (
+          <div className={styles.secondaryRow}>
+            {secondary}
+            {extra}
+          </div>
+        ) : (
+          secondary
+        )}
       </div>
     )
   },

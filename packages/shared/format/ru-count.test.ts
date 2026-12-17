@@ -1,20 +1,6 @@
 import { describe, expect, it } from 'vitest'
 
-import { formatGenitiveNumeral, pluralize } from './ru-count'
-
-describe('pluralize', () => {
-  const forms = ['устройство', 'устройства', 'устройств'] as const
-  it.each([
-    [1, 'устройство'],
-    [2, 'устройства'],
-    [5, 'устройств'],
-    [11, 'устройств'],
-    [21, 'устройство'],
-    [112, 'устройств'],
-  ])('%i -> %s', (count, expected) => {
-    expect(pluralize(count, ...forms)).toBe(expected)
-  })
-})
+import { formatGenitiveNumeral } from './ru-count'
 
 describe('formatGenitiveNumeral', () => {
   it.each([

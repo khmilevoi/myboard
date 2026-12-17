@@ -1,4 +1,5 @@
-import { formatGenitiveNumeral, pluralize } from '@shared/format/ru-count'
+import { pluralRu } from '@shared/format/ru'
+import { formatGenitiveNumeral } from '@shared/format/ru-count'
 import { SCALE_USER_SLOTS } from '@shared/hardware/spike-assumptions'
 import type { Profile } from 'module-health/domain/profile'
 
@@ -62,7 +63,7 @@ export function formatAge(birthDate: string, today: CalendarDay): string {
   const [year = 0, month = 0, day = 0] = birthDate.split('-').map(Number)
   const hadBirthday = today.month > month || (today.month === month && today.day >= day)
   const years = today.year - year - (hadBirthday ? 0 : 1)
-  return `${years} ${pluralize(years, 'год', 'года', 'лет')}`
+  return `${years} ${pluralRu(years, 'год', 'года', 'лет')}`
 }
 
 const SEX_LABELS: Record<Profile['sex'], string> = { male: 'мужской', female: 'женский' }
@@ -75,11 +76,11 @@ export function formatScaleProfileSummary(profile: Profile, today: CalendarDay):
 /** `До восьми профилей` */
 export function formatSlotsUpTo(): string {
   const n = SCALE_USER_SLOTS
-  return `До ${formatGenitiveNumeral(n)} ${pluralize(n, 'профиля', 'профилей', 'профилей')}`
+  return `До ${formatGenitiveNumeral(n)} ${pluralRu(n, 'профиля', 'профилей', 'профилей')}`
 }
 
 /** `на весах заняты все 8 профилей` */
 export function formatSlotsFull(): string {
   const n = SCALE_USER_SLOTS
-  return `на весах заняты все ${n} ${pluralize(n, 'профиль', 'профиля', 'профилей')}`
+  return `на весах заняты все ${n} ${pluralRu(n, 'профиль', 'профиля', 'профилей')}`
 }

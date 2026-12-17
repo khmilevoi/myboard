@@ -148,3 +148,44 @@ describe('health server', () => {
     expect(out).toBe(first)
   })
 })
+
+describe('health server nutrition', () => {
+  const WEEK = {
+    version: 1,
+    updatedAt: '2026-06-15T09:00:00Z',
+    weekStart: '2026-06-15',
+    targetKcal: 14000,
+    days: Array.from({ length: 7 }, (_, i) => ({
+      date: `2026-06-${15 + i}`,
+      kcal: i === 0 ? 2000 : null,
+      estimated: false,
+      complete: i === 0,
+      expenditureKcal: null,
+    })),
+    workouts: 1,
+    workoutGoal: 4,
+  }
+
+  it('stores an import under nutrition-v1 and reads it back', async () => {
+    const { context } = makeContext()
+    expect(await run('getNutrition', {}, context)).toBeNull()
+    expect(await run('importNutrition', WEEK, context)).toEqual({ stored: true })
+    expect(await run('getNutrition', {}, context)).toEqual(WEEK)
+  })
+
+  it('keeps the stored week when an older update arrives', async () => {
+    const { context } = makeContext({ 'nutrition-v1': WEEK })
+    const older = { ...WEEK, updatedAt: '2026-06-15T08:00:00Z' }
+    expect(await run('importNutrition', older, context)).toEqual({
+      stored: false,
+      reason: 'older',
+    })
+    expect(await run('getNutrition', {}, context)).toEqual(WEEK)
+  })
+
+  it('rejects a payload with extra fields before any handler runs', () => {
+    expect(schemas.importNutrition.payload.safeParse({ ...WEEK, accountId: 'b2' }).success).toBe(
+      false,
+    )
+  })
+})

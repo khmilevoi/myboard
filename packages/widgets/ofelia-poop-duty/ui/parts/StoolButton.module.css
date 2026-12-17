@@ -1,0 +1,53 @@
+/* A secondary button in the litter's action row, drawn like its «В долг» / «Простить» buttons. */
+.button {
+  position: relative;
+  flex: none;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 0.3125rem;
+  min-inline-size: 2.75rem;
+  block-size: 2.125rem;
+  padding: 0 0.625rem;
+  border: 1px solid var(--border);
+  border-radius: 0.625rem;
+  background: var(--surface);
+  color: var(--text);
+  font: inherit;
+  font-weight: 600;
+  font-size: 0.78rem;
+  cursor: pointer;
+}
+
+/* The row's buttons are 34 px tall; the hit area reaches 44 px without growing the row. */
+.button::before {
+  content: '';
+  position: absolute;
+  inset: -0.3125rem 0;
+}
+
+.button:focus-visible {
+  outline: 2px solid var(--ring);
+  outline-offset: 2px;
+}
+
+.sprite {
+  inline-size: 1.375rem;
+  block-size: 1.375rem;
+}
+
+.label {
+  white-space: nowrap;
+}
+
+/* The popover's own surface, so it does not depend on the board's Tailwind classes. */
+.popover {
+  z-index: 50;
+  inline-size: auto;
+  padding: 12px;
+  border: 1px solid var(--border);
+  border-radius: 14px;
+  background: var(--surface);
+  color: var(--text);
+  box-shadow: var(--shadow-overlay);
+}

@@ -1,8 +1,7 @@
 import { wrap } from '@reatom/core'
 import { ChevronLeft } from 'lucide-react'
 import { reatomMemo } from 'widget-sdk/reatom/reatom-memo'
-
-import { DialogTitle } from '@/components/ui/dialog'
+import { DialogTitle } from 'widget-sdk/ui/dialog'
 
 import type { HardwareModel } from '../model/hardware-model'
 import type { WizardModel } from '../model/wizard-model'

@@ -1,7 +1,7 @@
-// Display helpers shared by the account menu, the profile and devices dialogs, and the crop
-// dialog's previews.
+import { MONTHS_GENITIVE } from '@shared/format/ru'
 
-export { pluralize } from '@shared/format/ru-count'
+// Display helpers shared by the account menu, the profile dialog and the devices dialog: initials,
+// first names and long dates. Plurals and month names come from `@shared/format/ru`.
 
 export function initialsOf(name: string): string {
   const parts = name.trim().split(/\s+/).filter(Boolean)
@@ -13,21 +13,6 @@ export function initialsOf(name: string): string {
 export function firstNameOf(name: string): string {
   return name.trim().split(/\s+/)[0] ?? ''
 }
-
-const MONTHS_GENITIVE = [
-  'января',
-  'февраля',
-  'марта',
-  'апреля',
-  'мая',
-  'июня',
-  'июля',
-  'августа',
-  'сентября',
-  'октября',
-  'ноября',
-  'декабря',
-]
 
 /**
  * "12 июня 2026", in local time. Spelled out by hand rather than through Intl, whose ru-RU long

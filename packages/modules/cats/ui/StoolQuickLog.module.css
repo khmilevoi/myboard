@@ -1,0 +1,137 @@
+/* The litter card's quick stool popover body: at most 4 × 56 px of scores plus padding, so it fits a
+   360 px phone. Colours follow the stool sheet (`StoolSheet.module.css`). */
+.root {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  inline-size: 252px;
+  max-inline-size: calc(100vw - 32px);
+  font-family: var(--font-ui);
+  color: var(--text);
+}
+
+.cats {
+  display: grid;
+  grid-auto-columns: minmax(0, 1fr);
+  grid-auto-flow: column;
+  gap: 6px;
+}
+
+.cat,
+.score,
+.flag {
+  border: 1.5px solid var(--border);
+  border-radius: 12px;
+  background: var(--surface);
+  color: var(--text);
+  font: inherit;
+  cursor: pointer;
+}
+
+.cat {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  min-inline-size: 0;
+  min-block-size: 44px;
+  padding: 0 8px;
+  font-size: 13px;
+  font-weight: 600;
+}
+
+.cat[aria-checked='true'] {
+  border-color: var(--primary);
+  background: var(--accent-soft);
+}
+
+.catName {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.scale {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 6px;
+}
+
+.score {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 1px;
+  min-block-size: 56px;
+  padding: 5px 2px 4px;
+}
+
+.score:disabled {
+  opacity: 0.4;
+  cursor: not-allowed;
+}
+
+.sprite {
+  inline-size: 32px;
+  block-size: 32px;
+}
+
+.number {
+  font-size: 12px;
+  font-weight: 700;
+  line-height: 1.1;
+}
+
+.star {
+  margin-inline-start: 2px;
+  font-size: 10px;
+  color: var(--success);
+}
+
+/* Dark `--success` is a fill, too dark for a glyph on the popover. */
+:global(:root[data-theme='dark']) .star {
+  color: var(--text);
+}
+
+.flags {
+  display: flex;
+  gap: 6px;
+}
+
+.flag {
+  flex: 1;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  min-block-size: 44px;
+  font-size: 13px;
+  font-weight: 600;
+  color: var(--text-dim);
+}
+
+.flag[aria-pressed='true'] {
+  border-color: var(--border-strong);
+  color: var(--text);
+  box-shadow: var(--shadow-card);
+}
+
+.flag[data-tone='alarm'][aria-pressed='true'] {
+  border-color: color-mix(in oklch, var(--destructive) 45%, transparent);
+  background: var(--destructive-soft);
+  color: var(--destructive);
+}
+
+.cat:focus-visible,
+.score:focus-visible,
+.flag:focus-visible {
+  outline: 2px solid var(--ring);
+  outline-offset: 2px;
+}
+
+.failure {
+  margin: 0;
+  font-size: 12.5px;
+  font-weight: 600;
+  color: var(--destructive);
+}

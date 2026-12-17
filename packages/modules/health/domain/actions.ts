@@ -4,6 +4,7 @@ import { z } from 'zod'
 import { MAX_RANGE_MONTHS, MAX_TIMESTAMP, monthSpan } from './keys'
 import { MeasurementSchema } from './measurement'
 import { METRIC_KINDS } from './metrics'
+import { NutritionWeekSchema } from './nutrition'
 import { ProfileSchema } from './profile'
 
 const OkSchema = z.object({ ok: z.literal(true) })
@@ -31,6 +32,18 @@ export const healthActionSchemas = {
   latestMeasurement: {
     payload: z.object({ kind: MetricKindSchema }),
     result: MeasurementSchema.nullable(),
+  },
+  getNutrition: { payload: z.object({}), result: NutritionWeekSchema.nullable() },
+  /**
+   * Stores the viewer's own week. `stored: false` means an equal-or-newer week is already there
+   * (or the file is stamped in the future) and nothing changed.
+   */
+  importNutrition: {
+    payload: NutritionWeekSchema,
+    result: z.object({
+      stored: z.boolean(),
+      reason: z.enum(['older', 'future']).optional(),
+    }),
   },
 } as const
 

@@ -10,6 +10,7 @@ import {
 } from './cat'
 import { EntityIdSchema } from './ids'
 import { IsoDateSchema } from './roster'
+import { StoolEntrySchema } from './stool'
 
 const OkSchema = z.object({ ok: z.literal(true) })
 // The litter id becomes a storage-key segment on the server, so its schema is
@@ -33,7 +34,12 @@ export const catsActionSchemas = {
     result: OkSchema,
   },
   addCat: {
-    payload: z.object({ name: CatProfileSchema.shape.name, litter: LitterChoiceSchema }),
+    payload: z.object({
+      name: CatProfileSchema.shape.name,
+      litter: LitterChoiceSchema,
+      birthDate: CatProfileSchema.shape.birthDate.optional(),
+      sex: CatProfileSchema.shape.sex.optional(),
+    }),
     result: z.object({ ok: z.literal(true), catId: EntityIdSchema }),
   },
   archiveCat: { payload: CatPayloadSchema, result: OkSchema },
@@ -54,6 +60,19 @@ export const catsActionSchemas = {
   },
   weigh: {
     payload: CatPayloadSchema.extend({ kg: WeighingSchema.shape.kg, at: WeighingSchema.shape.at }),
+    result: OkSchema,
+  },
+  logStool: {
+    payload: CatPayloadSchema.extend({
+      at: StoolEntrySchema.shape.at,
+      score: StoolEntrySchema.shape.score,
+      blood: StoolEntrySchema.shape.blood,
+      mucus: StoolEntrySchema.shape.mucus,
+    }),
+    result: OkSchema,
+  },
+  removeStool: {
+    payload: CatPayloadSchema.extend({ entryId: z.string().min(1).max(100) }),
     result: OkSchema,
   },
 } as const
