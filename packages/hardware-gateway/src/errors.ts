@@ -94,6 +94,13 @@ export class ScaleUnreachableError extends errore.createTaggedError({
   reasonCode = 'scale_unreachable'
 }
 
+export class BondRejectedError extends errore.createTaggedError({
+  name: 'BondRejectedError',
+  message: 'Hardware rejected the stored bond',
+}) {
+  reasonCode = 'bond_rejected'
+}
+
 export class DriverNotImplementedError extends errore.createTaggedError({
   name: 'DriverNotImplementedError',
   message: 'Driver does not implement $operation',
