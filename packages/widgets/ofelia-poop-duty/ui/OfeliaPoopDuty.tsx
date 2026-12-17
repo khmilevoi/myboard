@@ -1,8 +1,9 @@
-import { wrap } from '@reatom/core'
+import { computed, wrap } from '@reatom/core'
 import { Cat } from 'lucide-react'
 import { catsModule, type LitterModel } from 'module-cats'
 import { makeLitterChoice } from 'module-cats/card-choice'
 import { EMPTY_LITTER_TEXT } from 'module-cats/format'
+import { makeLitterStool } from 'module-cats/litter-stool'
 import { CatCardHeader } from 'module-cats/ui/CatCardHeader'
 import { useManageCats } from 'module-cats/ui/use-manage-cats'
 import { useMemo } from 'react'
@@ -100,16 +101,21 @@ export const OfeliaPoopDuty = reatomMemo(() => {
   const manage = useManageCats()
   // One module handle and one litter choice per mount: the load starts when `model` gains this
   // component as a subscriber, and the model is kept once it arrives.
-  const { handle, choice } = useMemo(() => {
+  const { handle, choice, stool } = useMemo(() => {
     const handle = reatomModule({ modules, module: catsModule, name: 'ofeliaPoopDuty.module' })
     const choice = makeLitterChoice({
       model: handle.model,
       storage: storage.instance.server,
       name: 'ofeliaPoopDuty.card',
     })
-    return { handle, choice }
+    const stool = makeLitterStool({
+      model: handle.model,
+      cats: computed(() => choice.current()?.cats ?? [], 'ofeliaPoopDuty.stool.cats'),
+      name: 'ofeliaPoopDuty.stool',
+    })
+    return { handle, choice, stool }
   }, [modules, storage])
-  const card = useMemo<OfeliaCard>(() => ({ choice, manage }), [choice, manage])
+  const card = useMemo<OfeliaCard>(() => ({ choice, manage, stool }), [choice, manage, stool])
   const onRetry = useMemo(() => wrap(() => handle.retry()), [handle])
 
   // Read unconditionally so the hook set stays fixed whichever branch returns.

@@ -11,6 +11,7 @@ import { ActionButtons } from '../parts/ActionButtons'
 import { ActionErrorNote } from '../parts/ActionErrorNote'
 import { Avatar } from '../parts/Avatar'
 import { DebtChips } from '../parts/DebtChips'
+import { StoolButton } from '../parts/StoolButton'
 
 import styles from './StandardTier.module.css'
 
@@ -72,6 +73,7 @@ export const StandardTier = reatomMemo<StandardTierProps>(({ chrome }) => {
         onUndo={actions.onUndo}
         onDebt={actions.onDebt}
         onForgive={actions.onForgive}
+        extra={<StoolButton />}
       />
       <ActionErrorNote message={actionErrorMessage} />
     </div>
