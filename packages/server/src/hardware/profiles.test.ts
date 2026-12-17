@@ -182,12 +182,12 @@ describe('scale profiles', () => {
     expect((await snapshot(a.cookie)).hardware[0]?.profiles).toEqual([
       { index: 1, binding: 'none' },
       { index: 2, binding: 'none' },
-      { index: 3, binding: 'mine' },
+      // The bound account's name travels with the slot.
+      { index: 3, binding: 'mine', accountName: 'Ann' },
     ])
-    expect((await snapshot(b.cookie)).hardware[0]?.profiles).toContainEqual({
-      index: 3,
-      binding: 'other',
-    })
+    expect((await snapshot(b.cookie)).hardware[0]?.profiles).toContainEqual(
+      expect.objectContaining({ index: 3, binding: 'other' }),
+    )
     // A repeated `created` (the gateway resends a batch) changes nothing.
     await post(gateway, { type: 'scaleUser.created', commandId, index: 3 })
 
@@ -300,10 +300,9 @@ describe('scale profiles', () => {
     expect(await stream.nextCommand('bindings.sync')).toMatchObject({
       bindings: [{ hardwareId, index: 2, consentCode: '0007' }],
     })
-    expect((await snapshot(b.cookie)).hardware[0]?.profiles).toContainEqual({
-      index: 2,
-      binding: 'mine',
-    })
+    expect((await snapshot(b.cookie)).hardware[0]?.profiles).toContainEqual(
+      expect.objectContaining({ index: 2, binding: 'mine' }),
+    )
   })
 
   it('fails a command whose index was bound meanwhile, and ignores another gateway’s reply', async () => {
@@ -323,10 +322,9 @@ describe('scale profiles', () => {
 
     const stranger = await register(a.cookie)
     await post(stranger, { type: 'scaleUser.created', commandId: first, index: 4 })
-    expect((await snapshot(a.cookie)).hardware[0]?.profiles).not.toContainEqual({
-      index: 4,
-      binding: 'mine',
-    })
+    expect((await snapshot(a.cookie)).hardware[0]?.profiles).not.toContainEqual(
+      expect.objectContaining({ index: 4, binding: 'mine' }),
+    )
 
     await post(gateway, { type: 'scaleUser.created', commandId: second, index: 4 })
     await post(gateway, { type: 'scaleUser.created', commandId: first, index: 4 })
@@ -337,10 +335,9 @@ describe('scale profiles', () => {
       ok: false,
       reason: 'scale_profile_bound',
     })
-    expect((await snapshot(a.cookie)).hardware[0]?.profiles).toContainEqual({
-      index: 4,
-      binding: 'other',
-    })
+    expect((await snapshot(a.cookie)).hardware[0]?.profiles).toContainEqual(
+      expect.objectContaining({ index: 4, binding: 'other' }),
+    )
   })
 
   it('requires the gateway online to create or attach, but not to unbind or reveal', async () => {
