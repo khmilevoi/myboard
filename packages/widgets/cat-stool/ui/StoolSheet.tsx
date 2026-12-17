@@ -149,7 +149,7 @@ export const StoolSheet = reatomMemo<StoolSheetProps>(({ form, name, open, onOpe
               <Input
                 id={whenId}
                 type="datetime-local"
-                className={styles.whenInput}
+                className={`${sheet.dateInput} ${styles.whenInput}`}
                 value={whenText}
                 max={maxWhen ?? undefined}
                 aria-invalid={whenError !== null}
@@ -171,7 +171,7 @@ export const StoolSheet = reatomMemo<StoolSheetProps>(({ form, name, open, onOpe
                 {failure}
               </p>
             )}
-            <Button type="submit" className={styles.save} disabled={!canSend || saving}>
+            <Button type="submit" className={sheet.save} disabled={!canSend || saving}>
               Сохранить
             </Button>
           </div>

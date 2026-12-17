@@ -96,28 +96,3 @@
 :global(:root[data-theme='dark']) .delta {
   color: var(--text);
 }
-
-.dateInput {
-  block-size: 42px;
-  padding: 0 12px;
-  border: 1px solid var(--border);
-  border-radius: 11px;
-  background: var(--secondary);
-  box-shadow: none;
-  font-family: var(--font-mono);
-  font-size: 14px;
-  color: var(--text);
-}
-
-.dateInput:focus-visible {
-  border-color: var(--primary);
-  background: var(--surface);
-  box-shadow: 0 0 0 3px color-mix(in oklch, var(--ring) 45%, transparent);
-}
-
-.save {
-  block-size: 44px;
-  border-radius: 11px;
-  font-size: 13.5px;
-  font-weight: 600;
-}

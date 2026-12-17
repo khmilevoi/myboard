@@ -111,12 +111,12 @@
   color: var(--text-dim);
 }
 
-.whenInput {
+/* The look is the sheets' shared `.dateInput`; only the size differs. */
+.when .whenInput {
   inline-size: auto;
   min-inline-size: 0;
   max-inline-size: 210px;
-  min-block-size: 44px;
-  font-weight: 600;
+  block-size: 44px;
 }
 
 .error {
@@ -124,9 +124,4 @@
   font-size: 12.5px;
   font-weight: 600;
   color: var(--destructive);
-}
-
-.save {
-  inline-size: 100%;
-  min-block-size: 44px;
 }

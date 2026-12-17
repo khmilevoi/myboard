@@ -48,3 +48,22 @@ body {
   z-index: 50;
   translate: -50% -50%;
 }
+
+/* The board's Tailwind paints the shared `Button` (default variant: `bg-primary
+   text-primary-foreground`, `disabled:opacity-50`); without Tailwind the harness showed a grey
+   native button, so it mirrors that variant here. Zero specificity, so the sheet's own classes win. */
+:where([data-slot='button']) {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  border: 1px solid transparent;
+  background: var(--primary);
+  color: var(--primary-foreground);
+  font-family: var(--font-ui);
+  cursor: pointer;
+}
+
+:where([data-slot='button']:disabled) {
+  opacity: 0.5;
+  pointer-events: none;
+}
