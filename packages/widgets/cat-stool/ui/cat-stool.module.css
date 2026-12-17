@@ -1,0 +1,52 @@
+/* The «Стул» card's frame and its not-ready states. */
+.widget {
+  position: relative;
+  block-size: 100%;
+  font-family: var(--font-ui);
+  color: var(--text);
+  font-variant-numeric: tabular-nums;
+}
+
+.center {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 12px;
+  block-size: 100%;
+  padding: 18px;
+  overflow: hidden;
+  text-align: center;
+}
+
+.note {
+  margin: 0;
+  font-size: 13px;
+  line-height: 1.45;
+  color: var(--text-dim);
+}
+
+.error {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 12px;
+}
+
+.secondary {
+  min-block-size: 44px;
+  padding: 0 16px;
+  border: 1px solid var(--border);
+  border-radius: 10px;
+  background: var(--surface);
+  color: var(--text);
+  font-family: var(--font-ui);
+  font-size: 13px;
+  font-weight: 600;
+  cursor: pointer;
+}
+
+.secondary:focus-visible {
+  outline: 2px solid var(--ring);
+  outline-offset: 2px;
+}

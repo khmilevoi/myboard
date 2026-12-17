@@ -26,6 +26,7 @@ describe('widget registry', () => {
   it('uses a shared widget icon name type', () => {
     const iconNames: WidgetIconName[] = widgetTypes.map((type) => type.icon)
     expect(iconNames).toEqual([
+      'NotebookPen',
       'PawPrint',
       'Clock',
       'Utensils',

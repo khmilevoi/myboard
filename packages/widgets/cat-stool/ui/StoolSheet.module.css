@@ -1,0 +1,132 @@
+/* The «Стул» sheet's fields (design section 2); its chrome is `module-cats/ui/sheet.module.css`.
+   The design's `--accent` is the code's `--primary`, `--surface-2` is `--secondary` and `--text-2`
+   is `--text-dim`. */
+
+.body {
+  gap: 14px;
+}
+
+.label {
+  display: block;
+  margin-block-end: 8px;
+  font-family: var(--font-mono);
+  font-size: 11px;
+  font-weight: 500;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  color: var(--text-3);
+}
+
+/* 4 + 3: four equal columns that fit a 360 px phone (~300 px of content). */
+.scale {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 6px;
+}
+
+.option {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 2px;
+  min-inline-size: 0;
+  min-block-size: 76px;
+  padding: 6px 2px 5px;
+  border: 1.5px solid var(--border);
+  border-radius: 12px;
+  background: var(--surface);
+  color: var(--text);
+  font-family: var(--font-ui);
+  cursor: pointer;
+}
+
+.option[aria-checked='true'] {
+  border-color: var(--primary);
+  background: var(--accent-soft);
+  box-shadow: 0 0 0 3px color-mix(in oklch, var(--ring) 22%, transparent);
+}
+
+.option:focus-visible {
+  outline: 2px solid var(--ring);
+  outline-offset: 2px;
+}
+
+.optionSprite {
+  inline-size: 40px;
+  block-size: 40px;
+}
+
+.optionScore {
+  font-size: 12px;
+  font-weight: 700;
+  line-height: 1.1;
+}
+
+.star {
+  margin-inline-start: 2px;
+  font-size: 10px;
+  color: var(--success);
+}
+
+/* Dark `--success` is a fill, too dark for a glyph on the sheet. */
+:global(:root[data-theme='dark']) .star {
+  color: var(--text);
+}
+
+.optionLabel {
+  max-inline-size: 100%;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font-size: 10px;
+  font-weight: 500;
+  line-height: 1.1;
+  color: var(--text-3);
+}
+
+.description {
+  margin: 10px 0 0;
+  padding: 10px 12px;
+  border-radius: 12px;
+  background: var(--secondary);
+  font-size: 12.5px;
+  line-height: 1.45;
+  color: var(--text-dim);
+}
+
+.description > b {
+  color: var(--text);
+}
+
+.when {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+}
+
+.whenLabel {
+  font-size: 13px;
+  font-weight: 500;
+  color: var(--text-dim);
+}
+
+.whenInput {
+  inline-size: auto;
+  min-inline-size: 0;
+  max-inline-size: 210px;
+  min-block-size: 44px;
+  font-weight: 600;
+}
+
+.error {
+  margin: -6px 0 0;
+  font-size: 12.5px;
+  font-weight: 600;
+  color: var(--destructive);
+}
+
+.save {
+  inline-size: 100%;
+  min-block-size: 44px;
+}

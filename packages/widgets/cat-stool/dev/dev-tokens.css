@@ -1,0 +1,50 @@
+/* Standalone harness only: the board's design tokens, which the host supplies on the board. The
+   shared token set itself, plus the host's soft status fills (`packages/client/src/app/global.css`). */
+@import '../../../client/src/shared/theme/tokens.css';
+
+:root[data-theme='light'],
+:root:not([data-theme]) {
+  --destructive-soft: oklch(0.968 0.028 27);
+  --success-soft: oklch(0.95 0.05 155);
+}
+
+:root[data-theme='dark'] {
+  --destructive-soft: oklch(0.3 0.07 25);
+  --success-soft: oklch(0.28 0.07 155);
+}
+
+*,
+*::before,
+*::after {
+  box-sizing: border-box;
+}
+
+body {
+  margin: 0;
+  background: var(--board);
+  color: var(--text);
+  font-family: var(--font-ui);
+}
+
+.harness-frame {
+  margin: 24px;
+  overflow: hidden;
+  border: 1px solid var(--border);
+  border-radius: 14px;
+  background: var(--surface);
+}
+
+/* The board's Tailwind places a dialog; the harness has no Tailwind, so it places them here. */
+[data-slot='dialog-overlay'] {
+  position: fixed;
+  inset: 0;
+  z-index: 50;
+}
+
+[data-slot='dialog-content'] {
+  position: fixed;
+  top: 50%;
+  left: 50%;
+  z-index: 50;
+  translate: -50% -50%;
+}

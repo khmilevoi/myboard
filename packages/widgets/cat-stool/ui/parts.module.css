@@ -1,0 +1,477 @@
+/* The «Стул» card's parts. The design's `--accent` is the code's `--primary`, `--surface-2` is
+   `--secondary` and `--text-2` is `--text-dim`. There is no warning token: a `watch` status and a
+   `warn` alert use the note fill the cat cards already warn with (`--accent-soft`, the «Кошки»
+   card's stale-weight note); red is `--destructive` on `--destructive-soft`. */
+
+.drop {
+  flex: none;
+  inline-size: 9px;
+  block-size: 12px;
+  color: var(--destructive);
+}
+
+.sprite {
+  display: block;
+  object-fit: contain;
+  user-select: none;
+}
+
+/* Status pill */
+.pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  padding: 2px 8px;
+  border-radius: 999px;
+  font-size: 11.5px;
+  font-weight: 600;
+  line-height: 1.4;
+  white-space: nowrap;
+  vertical-align: middle;
+}
+
+.pill[data-status='ok'] {
+  background: var(--success-soft);
+  color: var(--on-success);
+}
+
+/* Dark `--on-success` is text for a success fill, unreadable here (as in the «Кошки» card). */
+:global(:root[data-theme='dark']) .pill[data-status='ok'] {
+  color: var(--text);
+}
+
+.pill[data-status='watch'] {
+  background: var(--accent-soft);
+  color: var(--text);
+}
+
+.pill[data-status='loose'],
+.pill[data-status='blood'] {
+  background: var(--destructive-soft);
+  color: var(--destructive);
+}
+
+/* Latest entry */
+.latest {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  min-inline-size: 0;
+}
+
+.latestSprite {
+  flex: none;
+  display: grid;
+  place-items: center;
+  inline-size: 64px;
+  block-size: 64px;
+  padding: 4px;
+  border-radius: 14px;
+  background: var(--secondary);
+}
+
+.latest[data-size='compact'] .latestSprite {
+  inline-size: 52px;
+  block-size: 52px;
+  border-radius: 12px;
+}
+
+.latestSprite > img {
+  inline-size: 100%;
+  block-size: 100%;
+}
+
+.latestText {
+  flex: 1;
+  min-inline-size: 0;
+}
+
+.score {
+  display: flex;
+  align-items: center;
+  flex-wrap: nowrap;
+  gap: 6px;
+  margin: 0;
+  font-size: 22px;
+  font-weight: 700;
+  letter-spacing: -0.01em;
+  line-height: 1.2;
+}
+
+.of {
+  font-size: 12px;
+  font-weight: 500;
+  letter-spacing: 0;
+  color: var(--text-3);
+}
+
+.meta {
+  display: flex;
+  align-items: center;
+  gap: 5px;
+  min-inline-size: 0;
+  margin: 3px 0 0;
+  font-size: 12px;
+  color: var(--text-dim);
+  white-space: nowrap;
+}
+
+.authorName {
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+/* Week strip */
+.week {
+  display: grid;
+  grid-template-columns: repeat(7, minmax(0, 1fr));
+  gap: 4px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.day {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 3px;
+  min-inline-size: 0;
+  padding: 5px 0 6px;
+  border-radius: 10px;
+  background: var(--secondary);
+}
+
+.day[data-today='true'] {
+  outline: 1.5px solid var(--primary);
+  outline-offset: -1.5px;
+  background: var(--accent-soft);
+}
+
+.weekday {
+  font-family: var(--font-mono);
+  font-size: 9.5px;
+  font-weight: 600;
+  color: var(--text-3);
+}
+
+.day[data-today='true'] .weekday {
+  color: var(--primary);
+}
+
+.daySprite {
+  inline-size: 26px;
+  block-size: 26px;
+}
+
+.dayScore {
+  display: inline-flex;
+  align-items: baseline;
+  gap: 1px;
+  font-size: 11px;
+  font-weight: 700;
+  line-height: 1.2;
+  white-space: nowrap;
+}
+
+.dayScore:not([data-status]) {
+  color: var(--text-3);
+}
+
+.dayScore[data-status='loose'],
+.dayScore[data-status='blood'] {
+  color: var(--destructive);
+}
+
+.dayCount {
+  font-size: 9px;
+  font-weight: 600;
+  color: var(--text-3);
+}
+
+.bloodDot {
+  position: absolute;
+  inset-block-start: 4px;
+  inset-inline-end: 4px;
+  inline-size: 7px;
+  block-size: 7px;
+  border-radius: 50%;
+  background: var(--destructive);
+}
+
+/* Alerts */
+.alerts {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.alert {
+  display: flex;
+  align-items: flex-start;
+  gap: 8px;
+  padding: 9px 11px;
+  border-radius: 11px;
+  font-size: 12.5px;
+  font-weight: 500;
+  line-height: 1.35;
+}
+
+.alert > .drop {
+  margin-block-start: 2px;
+}
+
+.alert[data-level='alarm'] {
+  background: var(--destructive-soft);
+  color: var(--destructive);
+}
+
+.alert[data-level='warn'] {
+  background: var(--accent-soft);
+  color: var(--text);
+}
+
+/* Buttons */
+.primary {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  inline-size: 100%;
+  min-block-size: 44px;
+  padding: 0 16px;
+  border: 0;
+  border-radius: 10px;
+  background: var(--primary);
+  color: var(--primary-foreground);
+  font-family: var(--font-ui);
+  font-size: 13.5px;
+  font-weight: 600;
+  cursor: pointer;
+}
+
+.primary > svg {
+  inline-size: 15px;
+  block-size: 15px;
+}
+
+.primary:focus-visible,
+.danger:focus-visible,
+.ghost:focus-visible,
+.iconButton:focus-visible {
+  outline: 2px solid var(--ring);
+  outline-offset: 2px;
+}
+
+.muted {
+  margin: 0;
+  font-size: 12.5px;
+  line-height: 1.45;
+  color: var(--text-dim);
+  text-align: center;
+}
+
+/* Summary */
+.stats {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 6px;
+  margin: 0;
+}
+
+.stat {
+  display: flex;
+  flex-direction: column-reverse;
+  justify-content: flex-end;
+  min-inline-size: 0;
+  padding: 8px 10px;
+  border-radius: 11px;
+  background: var(--secondary);
+}
+
+.stat > dd {
+  margin: 0;
+  font-size: 17px;
+  font-weight: 700;
+}
+
+.stat > dt {
+  font-size: 11px;
+  font-weight: 500;
+  color: var(--text-3);
+}
+
+.stat[data-alarm='true'] > dd {
+  color: var(--destructive);
+}
+
+/* Chart */
+.chart {
+  position: relative;
+  flex: none;
+  block-size: 120px;
+  padding: 10px 12px 10px 24px;
+  border-radius: 12px;
+  background: var(--secondary);
+}
+
+.axis {
+  position: absolute;
+  inset-inline-start: -16px;
+  font-family: var(--font-mono);
+  font-size: 9px;
+  font-weight: 500;
+  line-height: 1;
+  color: var(--text-3);
+  transform: translateY(-50%);
+}
+
+.plot {
+  position: relative;
+  block-size: 100%;
+}
+
+.band {
+  position: absolute;
+  inset-inline: 0;
+  border-radius: 4px;
+  background: var(--success-soft);
+}
+
+.point {
+  position: absolute;
+  inline-size: 8px;
+  block-size: 8px;
+  border-radius: 50%;
+  background: var(--text-dim);
+  transform: translate(-50%, -50%);
+}
+
+.point[data-blood='true'] {
+  background: var(--destructive);
+  box-shadow: 0 0 0 2px var(--destructive-soft);
+}
+
+/* History */
+.history {
+  display: flex;
+  flex-direction: column;
+}
+
+.dayHeading {
+  margin: 0;
+  padding: 10px 0 4px;
+  font-family: var(--font-mono);
+  font-size: 11px;
+  font-weight: 600;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+  color: var(--text-3);
+}
+
+.rows {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.row {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  min-block-size: 48px;
+  padding: 4px 0;
+  border-block-end: 1px solid var(--border);
+}
+
+.rowSprite {
+  flex: none;
+  inline-size: 34px;
+  block-size: 34px;
+}
+
+.rowText {
+  flex: 1;
+  min-inline-size: 0;
+}
+
+.rowTitle {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  margin: 0;
+  font-size: 13px;
+  font-weight: 600;
+  white-space: nowrap;
+}
+
+.rowTime {
+  margin: 1px 0 0;
+  font-size: 11.5px;
+  color: var(--text-3);
+}
+
+.iconButton {
+  flex: none;
+  display: inline-grid;
+  place-items: center;
+  inline-size: 44px;
+  block-size: 44px;
+  margin-inline-end: -10px;
+  padding: 0;
+  border: 0;
+  border-radius: 10px;
+  background: transparent;
+  color: var(--text-3);
+  cursor: pointer;
+}
+
+.iconButton > svg {
+  inline-size: 16px;
+  block-size: 16px;
+}
+
+.confirm {
+  display: inline-flex;
+  flex: none;
+  gap: 6px;
+}
+
+.danger,
+.ghost {
+  min-block-size: 44px;
+  padding: 0 12px;
+  border-radius: 10px;
+  font-family: var(--font-ui);
+  font-size: 13px;
+  font-weight: 600;
+  cursor: pointer;
+}
+
+.danger {
+  border: 0;
+  background: var(--destructive);
+  color: #fff;
+}
+
+.ghost {
+  border: 1px solid var(--border);
+  background: var(--surface);
+  color: var(--text);
+}
+
+.failure {
+  margin: 6px 0 0;
+  font-size: 12.5px;
+  font-weight: 600;
+  color: var(--destructive);
+}
+
+/* Dark `--success-soft` is a strong fill; at full strength the band outweighs the dots. */
+:global(:root[data-theme='dark']) .band {
+  opacity: 0.55;
+}
