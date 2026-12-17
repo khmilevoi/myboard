@@ -55,3 +55,24 @@ export function parseGatewayConfig(
     sessionIntervalMs,
   }
 }
+
+export type BluezConfig = {
+  /** BlueZ adapter name, `hci0` by default. */
+  adapter: string
+  /** Path of the MGMT connection-parameter helper (native/mgmt-conn-params.c). */
+  mgmtHelper: string
+}
+
+export const DEFAULT_ADAPTER = 'hci0'
+export const DEFAULT_MGMT_HELPER = '/usr/local/bin/mgmt-conn-params'
+
+export function parseBluezConfig(
+  env: Record<string, string | undefined>,
+): BluezConfig | GatewayConfigError {
+  const adapter = env.HARDWARE_GATEWAY_ADAPTER?.trim() || DEFAULT_ADAPTER
+  if (!/^hci\d{1,2}$/.test(adapter)) {
+    return new GatewayConfigError({ reason: 'HARDWARE_GATEWAY_ADAPTER must look like hci0' })
+  }
+  const mgmtHelper = env.HARDWARE_GATEWAY_MGMT_HELPER?.trim() || DEFAULT_MGMT_HELPER
+  return { adapter, mgmtHelper }
+}
