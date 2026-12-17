@@ -27,6 +27,8 @@ RUN --mount=type=cache,id=pnpm-store,target=/pnpm-store \
     pnpm install --frozen-lockfile --filter hardware-gateway --filter shared --store-dir /pnpm-store
 
 COPY packages/shared ./packages/shared
+# Dependency-free domain code reached through the `@modules/*` path alias (see image-sources.test.ts).
+COPY packages/modules/health/domain ./packages/modules/health/domain
 COPY packages/hardware-gateway ./packages/hardware-gateway
 COPY --from=mgmt-helper /mgmt-conn-params /usr/local/bin/mgmt-conn-params
 

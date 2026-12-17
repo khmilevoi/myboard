@@ -105,7 +105,7 @@ Install or update, from a checkout on the release ref (`origin/main` for product
 ```bash
 git fetch origin
 git archive origin/main package.json pnpm-lock.yaml pnpm-workspace.yaml patches \
-    packages/shared packages/hardware-gateway deploy/hardware-gateway \
+    packages/shared packages/modules/health/domain packages/hardware-gateway deploy/hardware-gateway \
   | ssh pihost.local 'mkdir -p ~/myboard-hardware-gateway/src && tar -x -C ~/myboard-hardware-gateway/src'
 ssh pihost.local 'cd ~/myboard-hardware-gateway/src &&
   docker compose -f deploy/hardware-gateway/compose.yml up -d --build'
