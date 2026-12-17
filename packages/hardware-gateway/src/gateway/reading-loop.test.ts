@@ -163,8 +163,43 @@ describe('makeReadingLoop', () => {
     await stopping
   })
 
-  it('hardware without bindings or updates gets no session', async () => {
+  it('an unbound scale gets one session that lists its users and nothing else', async () => {
     const t = setup({ bindings: [] })
+    t.loop.start()
+    await settle()
+    expect(t.sessions()).toBe(1)
+    expect(t.events).toContainEqual({
+      type: 'scaleUsers',
+      hardwareId: 'h1',
+      users: [{ index: 1 }, { index: 2 }, { index: 3 }],
+    })
+    const ops = t.driver.calls.map((c) => c.op)
+    expect(ops).not.toContain('consent')
+    expect(ops).not.toContain('collect')
+    t.loop.requestSession('h1')
+    await settle(INTERVAL * 3)
+    expect(t.sessions()).toBe(1)
+    expect(vi.getTimerCount()).toBe(0)
+    await t.loop.stop()
+  })
+
+  it('an unbound scale whose user list fails is retried at the next interval', async () => {
+    const t = setup({ bindings: [] })
+    t.driver.failNext('listUsers', new DriverProtocolError({ reason: 'garbled' }))
+    t.loop.start()
+    await settle()
+    expect(t.sessions()).toBe(1)
+    expect(t.events.some((e) => e.type === 'scaleUsers')).toBe(false)
+    await settle(INTERVAL)
+    expect(t.sessions()).toBe(2)
+    expect(t.events.some((e) => e.type === 'scaleUsers')).toBe(true)
+    await settle(INTERVAL * 3)
+    expect(t.sessions()).toBe(2)
+    await t.loop.stop()
+  })
+
+  it('hardware not attached to this gateway gets no session', async () => {
+    const t = setup({ bindings: [], hardware: false })
     t.loop.start()
     t.loop.requestSession('h1')
     await settle(INTERVAL * 3)

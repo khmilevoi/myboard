@@ -49,7 +49,9 @@ The BF 950 advertises continuously, so an advertisement says nothing about a fre
 weighing made while a connection is open delivers nothing. The gateway therefore reads in short
 sessions (about 20 s): one per attached scale that has a binding or a pending profile update, due
 `sessionIntervalMs` after the previous one ended, plus on-demand sessions (a fresh `bindings.sync`,
-a `scaleUser.update`). One BLE session runs at a time. A session reads the battery, sends Consent
+a `scaleUser.update`). A scale with no binding gets sessions only until its user list has been
+reported once per process: the list needs no Consent, and the board can attach an existing profile
+only by an index it has seen. One BLE session runs at a time. A session reads the battery, sends Consent
 for each bound profile, lists scale users, applies queued profile updates, collects the stored
 measurements and buffers them. Discovery runs only inside scan windows opened by `scan.start`.
 
