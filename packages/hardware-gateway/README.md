@@ -88,13 +88,66 @@ docker run -d --name hardware-gateway --restart unless-stopped \
   myboard-hardware-gateway
 ```
 
-`deploy/hardware-gateway/compose.yml` is the same as a Compose project. `rpi` cannot deploy it
-yet: every rpi project needs an `[ingress]` service with a published port, and a host-network
-container publishes none. Either rpi learns ingress-less projects, or the gateway runs as this
-Compose project on the Pi outside rpi.
+`deploy/hardware-gateway/compose.yml` is the same as a Compose project. `rpi` cannot deploy it:
+every rpi project needs an `[ingress]` service with a published port, and a host-network container
+publishes none. It runs as that Compose project on the Pi, outside rpi.
+
+## Deploying on the Pi
+
+The gateway lives in `~/myboard-hardware-gateway` of `piuser` on `pihost.local`, as compose project
+`myboard-hardware-gateway` (container `myboard-hardware-gateway-hardware-gateway-1`, state volume
+`myboard-hardware-gateway_gateway_state`). `src/` holds only the files the image needs, shipped from
+a checkout with `git archive`; the Pi needs no GitHub access. The configuration is
+`src/deploy/hardware-gateway/.env` (not in git); re-shipping `src/` leaves it in place.
+
+Install or update, from a checkout on the release ref (`origin/main` for production):
+
+```bash
+git fetch origin
+git archive origin/main package.json pnpm-lock.yaml pnpm-workspace.yaml patches \
+    packages/shared packages/hardware-gateway deploy/hardware-gateway \
+  | ssh pihost.local 'mkdir -p ~/myboard-hardware-gateway/src && tar -x -C ~/myboard-hardware-gateway/src'
+ssh pihost.local 'cd ~/myboard-hardware-gateway/src &&
+  docker compose -f deploy/hardware-gateway/compose.yml up -d --build'
+```
+
+First install only: create the `.env` before `up` (from `.env.example`), with the board's URL and a
+registration code minted in the board's «Оборудование» dialog (codes are one-time and expire):
+
+```bash
+ssh pihost.local 'cd ~/myboard-hardware-gateway/src/deploy/hardware-gateway &&
+  printf "HARDWARE_GATEWAY_SERVER_URL=https://board.iiskelo.com\nHARDWARE_GATEWAY_CODE=<code>\nHARDWARE_GATEWAY_LABEL=Pi\n" > .env &&
+  chmod 600 .env'
+```
+
+Day to day, on the Pi in `~/myboard-hardware-gateway/src`:
+
+```bash
+docker compose -f deploy/hardware-gateway/compose.yml restart        # restart
+docker compose -f deploy/hardware-gateway/compose.yml logs -f --tail 100
+docker compose -f deploy/hardware-gateway/compose.yml down           # stop, keeps the token
+```
+
+Pointing it at another board (dev -> production, say): delete the gateway on the old board, then
+drop the state volume, because `token.json` belongs to the old board and the stored token wins over
+any new code:
+
+```bash
+docker compose -f deploy/hardware-gateway/compose.yml down -v       # -v drops gateway_state
+# edit .env: new HARDWARE_GATEWAY_SERVER_URL and a fresh HARDWARE_GATEWAY_CODE from that board
+docker compose -f deploy/hardware-gateway/compose.yml up -d
+```
+
+A gateway deleted on the board gets a `401`, removes its token and exits; with `restart:
+unless-stopped` it then restarts and tries the code in `.env`, which was used up at the first
+registration. Put a fresh code into `.env` and `up -d` again.
+
+The host side is not managed here and must survive any Pi rebuild: `Privacy = device` in
+`/etc/bluetooth/main.conf` (see Host requirements). The scale's bond lives in the host's BlueZ
+(`/var/lib/bluetooth`), not in the gateway volume, so dropping the volume keeps it.
 
 `src/tools/bf950-session.ts` runs one real reading session without a board (pair if needed, clock,
-Consent, user list, collect) � the hardware check used for this package:
+Consent, user list, collect) - the hardware check used for this package:
 
 ```bash
 docker run --rm --net=host --cap-add NET_ADMIN \
@@ -150,5 +203,5 @@ per user, then `01`); it needs encryption but no Consent. `listUsers` reports on
    interval.
 4. Whether the scale refuses a second bond (one central tested); whether a weighing taken during an
    open connection is stored or lost.
-5. Deployment: `rpi` support for an ingress-less, host-network service, or the Compose project in
-   `deploy/hardware-gateway/` run outside rpi.
+5. Deployment: `rpi` support for an ingress-less, host-network service would replace the manual
+   Compose project described in [Deploying on the Pi](#deploying-on-the-pi).
