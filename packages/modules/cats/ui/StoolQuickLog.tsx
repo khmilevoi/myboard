@@ -17,7 +17,8 @@ export type StoolQuickLogProps = {
 
 /**
  * The quick stool entry a litter card opens in a popover: a shared litter's cats first, then the
- * seven scores in a 4 + 3 grid and the blood and mucus chips. A score saves at once, now.
+ * seven scores in a 4 + 3 grid and the blood and mucus chips. A score saves at once, now. The
+ * cat's entry logged today shows as the pressed score; the chips start from its flags.
  */
 export const StoolQuickLog = reatomMemo<StoolQuickLogProps>(({ stool, onSaved }) => {
   const needsChoice = stool.needsChoice()
@@ -25,6 +26,7 @@ export const StoolQuickLog = reatomMemo<StoolQuickLogProps>(({ stool, onSaved })
   const blood = stool.blood()
   const mucus = stool.mucus()
   const failure = stool.failure()
+  const selected = stool.today()?.score ?? null
   const saving = !stool.log.ready()
   const ready = catId !== null && !saving
 
@@ -59,7 +61,9 @@ export const StoolQuickLog = reatomMemo<StoolQuickLogProps>(({ stool, onSaved })
             key={item.score}
             type="button"
             className={styles.score}
+            data-slot="stool-score"
             aria-label={`${item.score} · ${item.label}`}
+            aria-pressed={selected === item.score}
             disabled={!ready}
             onClick={() => onScore(item.score)}
           >

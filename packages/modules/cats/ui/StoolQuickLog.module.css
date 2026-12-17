@@ -66,6 +66,12 @@
   padding: 5px 2px 4px;
 }
 
+/* Today's entry, drawn like the stool sheet's chosen score. */
+.score[aria-pressed='true'] {
+  border-color: var(--primary);
+  background: var(--accent-soft);
+}
+
 .score:disabled {
   opacity: 0.4;
   cursor: not-allowed;

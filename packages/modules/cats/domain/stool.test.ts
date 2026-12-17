@@ -7,6 +7,7 @@ import {
   stoolDays,
   stoolStatus,
   stoolSummary,
+  todayLatestStool,
   worstStoolScore,
   type StoolEntry,
   type StoolEvent,
@@ -72,6 +73,48 @@ describe('activeStools', () => {
     const a = entry('2026-12-16T08:00', 2, { createdBy: null })
     const removal: StoolEvent = { id: 'r1', ts: 9, op: 'remove', entryId: a.id, createdBy: null }
     expect(activeStools([a, removal])).toHaveLength(1)
+  })
+})
+
+describe('todayLatestStool', () => {
+  const today = D('2026-12-17')
+
+  it('takes the greatest `at` of the day, a tie going to the later write, unsorted input', () => {
+    const early = entry('2026-12-17T07:00', 5)
+    const first = entry('2026-12-17T09:00', 3)
+    const second = entry('2026-12-17T09:00', 4)
+    expect(todayLatestStool([second, early, first], today, ZONE)).toBe(second)
+  })
+
+  it('counts the day in the duty zone, not UTC', () => {
+    // 00:30 in Warsaw is still the 16th in UTC; 23:30 on the 16th in Warsaw is not today.
+    const justAfterMidnight = entry('2026-12-17T00:30', 2)
+    const lateYesterday = entry('2026-12-16T23:30', 6)
+    expect(todayLatestStool([lateYesterday, justAfterMidnight], today, ZONE)).toBe(
+      justAfterMidnight,
+    )
+    expect(todayLatestStool([lateYesterday], today, ZONE)).toBeNull()
+    expect(todayLatestStool([entry('2026-12-18T00:10', 3)], today, ZONE)).toBeNull()
+  })
+
+  it('skips a removed entry once `activeStools` folded it away', () => {
+    const kept = entry('2026-12-17T08:00', 2)
+    const removed = entry('2026-12-17T10:00', 7)
+    const removal: StoolEvent = {
+      id: 'r-today',
+      ts: 1_000,
+      op: 'remove',
+      entryId: removed.id,
+      createdBy: KARINA,
+    }
+    expect(todayLatestStool(activeStools([kept, removed, removal]), today, ZONE)).toBe(kept)
+  })
+
+  it('picks the newest across several cats’ entries', () => {
+    const ofelia = entry('2026-12-17T08:00', 2)
+    const busya = entry('2026-12-17T11:00', 5)
+    expect(todayLatestStool([ofelia, busya], today, ZONE)).toBe(busya)
+    expect(todayLatestStool([], today, ZONE)).toBeNull()
   })
 })
 

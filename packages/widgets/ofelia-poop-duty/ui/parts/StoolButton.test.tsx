@@ -1,5 +1,6 @@
 // @vitest-environment jsdom
 import { fireEvent, render, screen, waitFor, within } from '@testing-library/react'
+import type { StoolEvent } from 'module-cats/domain/stool'
 import { describe, expect, it } from 'vitest'
 
 import { ofeliaContext } from '../ofelia-context'
@@ -14,10 +15,30 @@ import { StandardTier } from '../tiers/StandardTier'
 
 type Call = { action: string; payload: unknown }
 
-function renderCard(options: { shared?: boolean; closed?: boolean } = {}) {
+const HOUR = 3_600_000
+const log = (
+  id: string,
+  at: number,
+  score: number,
+  flags: { blood?: boolean; mucus?: boolean } = {},
+): StoolEvent => ({
+  id,
+  ts: at,
+  op: 'log',
+  at,
+  score,
+  blood: flags.blood ?? false,
+  mucus: flags.mucus ?? false,
+  createdBy: { accountId: 'a1', name: 'Карина' },
+})
+
+function renderCard(
+  options: { shared?: boolean; closed?: boolean; stools?: Record<string, StoolEvent[]> } = {},
+) {
   const calls: Call[] = []
   const card = makeOfeliaCard({
     options: options.shared ? [SHARED_LITTER] : undefined,
+    stools: options.stools,
     invoke: async (action, payload) => {
       calls.push({ action, payload })
       return { ok: true }
@@ -91,5 +112,82 @@ describe('StoolButton', () => {
 
     await waitFor(() => expect(calls).toHaveLength(1))
     expect(calls[0].payload).toMatchObject({ catId: 'busya', score: 5 })
+  })
+
+  it('shows a faded ideal sprite and selects nothing with nothing logged today', async () => {
+    renderCard({ stools: { ofelia: [log('y', FIXTURE_NOW_MS - 30 * HOUR, 6, { blood: true })] } })
+    const button = screen.getByRole('button', { name: 'Записать стул' })
+    expect(button).toHaveAttribute('data-today', 'none')
+    expect(button).not.toHaveAttribute('title')
+
+    const popover = openPopover()
+    const scores = within(popover).getAllByRole('button', { name: /^\d ·/ })
+    expect(scores.every((score) => score.getAttribute('aria-pressed') === 'false')).toBe(true)
+    expect(within(popover).getByRole('button', { name: 'кровь' })).toHaveAttribute(
+      'aria-pressed',
+      'false',
+    )
+    // Not the «1» score: the popover itself.
+    await waitFor(() => expect(document.activeElement).toBe(popover.closest('[role="dialog"]')))
+  })
+
+  it('shows today’s latest score on the button and selected in the popover, chips prefilled', async () => {
+    const { calls } = renderCard({
+      stools: {
+        ofelia: [
+          log('early', FIXTURE_NOW_MS - 5 * HOUR, 6),
+          log('latest', FIXTURE_NOW_MS - HOUR, 3, { blood: true }),
+        ],
+      },
+    })
+    const button = screen.getByRole('button', { name: 'Записать стул' })
+    await waitFor(() => expect(button).toHaveAttribute('data-today', '3'))
+    expect(button).toHaveAttribute('title', 'Сегодня: 3 · норма · кровь')
+
+    const popover = openPopover()
+    const three = within(popover).getByRole('button', { name: /^3 ·/ })
+    expect(three).toHaveAttribute('aria-pressed', 'true')
+    expect(within(popover).getByRole('button', { name: /^6 ·/ })).toHaveAttribute(
+      'aria-pressed',
+      'false',
+    )
+    expect(within(popover).getByRole('button', { name: 'кровь' })).toHaveAttribute(
+      'aria-pressed',
+      'true',
+    )
+    expect(within(popover).getByRole('button', { name: 'слизь' })).toHaveAttribute(
+      'aria-pressed',
+      'false',
+    )
+    await waitFor(() => expect(document.activeElement).toBe(three))
+
+    // A chip alone writes nothing; a score appends a new entry with the chips as they stand.
+    fireEvent.click(within(popover).getByRole('button', { name: 'слизь' }))
+    expect(calls).toEqual([])
+    fireEvent.click(within(popover).getByRole('button', { name: /^4 ·/ }))
+    await waitFor(() => expect(calls).toHaveLength(1))
+    expect(calls[0].payload).toMatchObject({ score: 4, blood: true, mucus: true })
+  })
+
+  it('shows the newest of the litter’s cats today on a shared litter’s button', async () => {
+    renderCard({
+      shared: true,
+      stools: {
+        ofelia: [log('o', FIXTURE_NOW_MS - 3 * HOUR, 2)],
+        busya: [log('b', FIXTURE_NOW_MS - HOUR, 5)],
+      },
+    })
+    const button = screen.getByRole('button', { name: 'Записать стул' })
+    await waitFor(() => expect(button).toHaveAttribute('data-today', '5'))
+    expect(button).toHaveAttribute('title', 'Сегодня: 5 · кашица')
+
+    const popover = openPopover()
+    fireEvent.click(within(popover).getByRole('radio', { name: 'Офелия' }))
+    await waitFor(() =>
+      expect(within(popover).getByRole('button', { name: /^2 ·/ })).toHaveAttribute(
+        'aria-pressed',
+        'true',
+      ),
+    )
   })
 })

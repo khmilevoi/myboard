@@ -13,11 +13,13 @@ import {
   CATS_REGISTRY_KEY,
   LITTERS_REGISTRY_KEY,
   catProfileKey,
+  catStoolKey,
   ledgerKey,
   litterSettingsKey,
 } from '../domain/keys'
 import type { LedgerEntry } from '../domain/ledger'
 import type { CatRegistryEvent, LitterRegistryEvent } from '../domain/registry'
+import type { StoolEvent } from '../domain/stool'
 import { makeCatsModel, type CatsModel } from './cats-model'
 import type { CatsModuleContext, LitterModel } from './litter-model'
 
@@ -32,6 +34,8 @@ export type MakeTestCatsModelOptions = {
   litterRegistry?: LitterRegistryEvent[]
   /** Seeds `cat/<id>/profile` for each entry. Omitted, no profile key exists. */
   profiles?: Record<string, CatProfile>
+  /** Seeds `cat/<id>/stool` for each entry. Omitted, no stool key exists. */
+  stools?: Record<string, StoolEvent[]>
   /** The server-time "today". Omitted, the clock has not synced yet. */
   todayIso?: string
   /** The server time, epoch ms. Omitted, `nowMs()` reads null. */
@@ -67,6 +71,8 @@ export function makeTestCatsModel(options: MakeTestCatsModelOptions = {}): TestC
   if (options.litterRegistry) void storage.set(LITTERS_REGISTRY_KEY, options.litterRegistry)
   for (const [catId, profile] of Object.entries(options.profiles ?? {}))
     void storage.set(catProfileKey(catId), profile)
+  for (const [catId, events] of Object.entries(options.stools ?? {}))
+    void storage.set(catStoolKey(catId), events)
 
   const calls: TestModelCalls = []
   const answer = options.invoke ?? (async () => ({ ok: true }))

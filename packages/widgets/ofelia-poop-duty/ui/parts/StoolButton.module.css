@@ -36,6 +36,11 @@
   block-size: 1.375rem;
 }
 
+/* Nothing logged today: the ideal sprite, faded, so it reads as a prompt rather than a record. */
+.idle {
+  opacity: 0.45;
+}
+
 .label {
   white-space: nowrap;
 }
@@ -50,4 +55,9 @@
   background: var(--surface);
   color: var(--text);
   box-shadow: var(--shadow-overlay);
+}
+
+/* Focused on open when no score is pressed; it is not a control, so it draws no ring. */
+.popover:focus {
+  outline: none;
 }
