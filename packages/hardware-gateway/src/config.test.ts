@@ -36,4 +36,17 @@ describe('parseGatewayConfig', () => {
       GatewayConfigError,
     )
   })
+  it('defaults sessionIntervalMs to 5 minutes', () => {
+    expect(parseGatewayConfig(base)).toMatchObject({ sessionIntervalMs: 300_000 })
+    expect(
+      parseGatewayConfig({ ...base, HARDWARE_GATEWAY_SESSION_INTERVAL_MS: '120000' }),
+    ).toMatchObject({ sessionIntervalMs: 120_000 })
+  })
+  it('rejects an interval under 60 s', () => {
+    for (const bad of ['59999', '0', '-1', 'abc', '1.5e5', '90000.5']) {
+      expect(
+        parseGatewayConfig({ ...base, HARDWARE_GATEWAY_SESSION_INTERVAL_MS: bad }),
+      ).toBeInstanceOf(GatewayConfigError)
+    }
+  })
 })

@@ -18,6 +18,7 @@ async function setup(overrides: Partial<GatewayConfig> = {}) {
     stateDir,
     label: 'pi',
     registrationCode: null,
+    sessionIntervalMs: 300_000,
     ...overrides,
   }
   const store = makeTokenStore(stateDir)

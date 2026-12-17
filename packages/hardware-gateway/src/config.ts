@@ -7,7 +7,11 @@ export type GatewayConfig = {
   stateDir: string
   label: string
   registrationCode: string | null
+  sessionIntervalMs: number
 }
+
+export const DEFAULT_SESSION_INTERVAL_MS = 300_000
+export const MIN_SESSION_INTERVAL_MS = 60_000
 
 export function parseGatewayConfig(
   env: Record<string, string | undefined>,
@@ -27,11 +31,20 @@ export function parseGatewayConfig(
     return new GatewayConfigError({ reason: 'HARDWARE_GATEWAY_LABEL must be 1-60 characters' })
   }
 
+  const rawInterval = env.HARDWARE_GATEWAY_SESSION_INTERVAL_MS?.trim()
+  const sessionIntervalMs = rawInterval ? Number(rawInterval) : DEFAULT_SESSION_INTERVAL_MS
+  if (!/^\d+$/.test(rawInterval ?? '0') || sessionIntervalMs < MIN_SESSION_INTERVAL_MS) {
+    return new GatewayConfigError({
+      reason: `HARDWARE_GATEWAY_SESSION_INTERVAL_MS must be an integer >= ${MIN_SESSION_INTERVAL_MS}`,
+    })
+  }
+
   const code = env.HARDWARE_GATEWAY_CODE?.trim()
   return {
     serverUrl: rawUrl.replace(/\/+$/, ''),
     stateDir,
     label,
     registrationCode: code ? code : null,
+    sessionIntervalMs,
   }
 }
