@@ -252,8 +252,12 @@ test('phone: the window and the wizard are full-screen sheets with a pinned prim
     await stream.nextCommand('scan.start')
     await postGatewayEvents(gateway, [scaleScanResult()])
     await hardware.scanResult(SCALE_ADDRESS).getByRole('button', { name: 'Выбрать' }).click()
-    await stream.nextCommand('pair')
+    const pairCommand = await stream.nextCommand('pair')
     await expect(hardware.wizardStep).toHaveAttribute('data-step', 'pairing')
+    // A model that asks for a PIN: the field and the pinned «Сопрячь» appear only then.
+    await postGatewayEvents(gateway, [
+      { type: 'pairing.progress', pairingId: pairCommand.pairingId, stage: 'pin_required' },
+    ])
 
     const wizardBox = await boxOf(hardware.dialog)
     expect(wizardBox.width).toBeCloseTo(PHONE.width, 0)
