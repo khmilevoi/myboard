@@ -1,6 +1,6 @@
 import { wrap } from '@reatom/core'
 import { pluralRu } from '@shared/format/ru'
-import { Camera, Cpu, LogOut, Monitor, Plus, UserRound } from 'lucide-react'
+import { Camera, Cpu, LogOut, Monitor, Plus, RefreshCw, UserRound } from 'lucide-react'
 import { useCallback, useEffect, useRef, useState, type ChangeEvent } from 'react'
 import { type AvatarCropModel, makeAvatarCropModel } from 'widget-sdk/files/avatar-crop-model'
 import { cn } from 'widget-sdk/lib/utils'
@@ -13,6 +13,7 @@ import {
   DropdownMenuTrigger,
 } from 'widget-sdk/ui/dropdown-menu'
 
+import { applyUpdate, updateApplying, updateReady } from '@/app/model/pwa-update'
 import type { HardwareModel } from '@/hardware/model/hardware-model'
 import { HardwareDialog } from '@/hardware/ui/HardwareDialog'
 import { hostRuntime, http } from '@/runtime'
@@ -113,6 +114,9 @@ export const AccountMenu = reatomMemo<AccountMenuProps>(
       />
     )
     const hasPending = pending.length > 0
+    // A waiting release: the toast can be dismissed, this dot and the menu row stay until reload.
+    const hasUpdate = updateReady()
+    const applying = updateApplying()
     const deviceCountLabel = `${devices.length} ${pluralRu(devices.length, 'устройство', 'устройства', 'устройств')}`
     const pendingLabel = `${pending.length} ${pluralRu(pending.length, 'запрос', 'запроса', 'запросов')} на подключение`
 
@@ -136,6 +140,11 @@ export const AccountMenu = reatomMemo<AccountMenuProps>(
               )}
               {hasPending ? (
                 <span className={styles.badge} data-testid="account-menu-badge" />
+              ) : hasUpdate ? (
+                <span
+                  className={cn(styles.badge, styles.badgeUpdate)}
+                  data-testid="account-menu-update-badge"
+                />
               ) : null}
             </button>
           </DropdownMenuTrigger>
@@ -192,6 +201,28 @@ export const AccountMenu = reatomMemo<AccountMenuProps>(
                     <Plus size={13} strokeWidth={2.4} aria-hidden />
                   </span>
                   <span className={styles.pendingLabel}>{pendingLabel}</span>
+                </DropdownMenuItem>
+              </div>
+            ) : null}
+
+            {hasUpdate ? (
+              <div className={styles.pendingSection}>
+                <DropdownMenuItem
+                  className={styles.pendingItem}
+                  data-testid="account-menu-update"
+                  disabled={applying}
+                  onSelect={wrap((event: Event) => {
+                    // Keep the menu open: the row turns into «Обновляем…» until the page reloads.
+                    event.preventDefault()
+                    applyUpdate()
+                  })}
+                >
+                  <span className={styles.pendingIcon}>
+                    <RefreshCw size={13} strokeWidth={2.4} aria-hidden />
+                  </span>
+                  <span className={styles.pendingLabel}>
+                    {applying ? 'Обновляем…' : 'Обновить приложение'}
+                  </span>
                 </DropdownMenuItem>
               </div>
             ) : null}

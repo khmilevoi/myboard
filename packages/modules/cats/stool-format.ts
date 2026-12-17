@@ -41,6 +41,12 @@ export function stoolPillText(entry: Pick<StoolEntry, 'score' | 'blood' | 'mucus
   return stoolScaleItem(entry.score).label
 }
 
+/** The litter button's note on today's latest entry: «Сегодня: 3 · норма», then its flags. */
+export function stoolTodayText(entry: Pick<StoolEntry, 'score' | 'blood' | 'mucus'>): string {
+  const flags = [entry.blood && 'кровь', entry.mucus && 'слизь'].filter(Boolean)
+  return [`Сегодня: ${entry.score}`, stoolScaleItem(entry.score).label, ...flags].join(' · ')
+}
+
 const WEEKDAYS_SHORT = ['пн', 'вт', 'ср', 'чт', 'пт', 'сб', 'вс'] as const
 const WEEKDAYS_ON = [
   'в понедельник',

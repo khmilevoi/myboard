@@ -106,6 +106,26 @@ export function stoolDay(at: number, timeZone: string): Temporal.PlainDate {
   return Temporal.Instant.fromEpochMilliseconds(at).toZonedDateTimeISO(timeZone).toPlainDate()
 }
 
+/** The newest of `entries` (greatest `at`, a tie going to the later write `ts`); null for none. */
+export function newestStool(entries: readonly StoolEntry[]): StoolEntry | null {
+  return entries.reduce<StoolEntry | null>(
+    (latest, entry) => (latest === null || newestFirst(entry, latest) < 0 ? entry : latest),
+    null,
+  )
+}
+
+/**
+ * The newest of `entries` logged on `today` in `timeZone` (`newestStool`); null when none falls on
+ * that day. `entries` need not be sorted.
+ */
+export function todayLatestStool(
+  entries: readonly StoolEntry[],
+  today: Temporal.PlainDate,
+  timeZone: string,
+): StoolEntry | null {
+  return newestStool(entries.filter((entry) => stoolDay(entry.at, timeZone).equals(today)))
+}
+
 export type StoolDay = {
   /** ISO calendar date. */
   date: string

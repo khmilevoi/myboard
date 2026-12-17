@@ -32,6 +32,7 @@ import {
   stoolAlerts,
   stoolDays,
   stoolSummary,
+  todayLatestStool,
   type StoolAlert,
   type StoolDay,
   type StoolEntry,
@@ -58,6 +59,11 @@ export type CatModel = {
   /** The active stool entries (removals applied), newest first; null while loading. */
   stools: Computed<StoolEntry[] | null>
   latestStool: Computed<StoolEntry | null>
+  /**
+   * The newest active entry logged today in the duty time zone by server time
+   * (`todayLatestStool`); null without one, while loading or before the clock syncs.
+   */
+  todayStool: Computed<StoolEntry | null>
   /**
    * Server time, ticking at least hourly while something reads it (`makeClock`), so "no stool for
    * 48 h" and the day windows move on while a card stays open. null before the clock syncs.
@@ -187,6 +193,13 @@ export function makeCatModel(context: CatsModuleContext, catId: string): CatMode
     return now === null ? null : plainDateIn(DUTY_TIME_ZONE, now)
   }, name('stoolToday'))
 
+  const todayStool = computed(() => {
+    const entries = stools()
+    const today = stoolToday()
+    if (entries === null || today === null) return null
+    return todayLatestStool(entries, today, DUTY_TIME_ZONE)
+  }, name('todayStool'))
+
   const stoolWeek = computed(() => {
     const entries = stools()
     const today = stoolToday()
@@ -288,6 +301,7 @@ export function makeCatModel(context: CatsModuleContext, catId: string): CatMode
       goals,
       stools,
       latestStool,
+      todayStool,
       nowMs,
       readNowMs: () => timer.nowMs(),
       stoolWeek,
