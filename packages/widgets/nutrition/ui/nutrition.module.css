@@ -1,0 +1,709 @@
+/*
+  Design: design/13 Виджет - Питание.dc.html. Token map from the design system to the app's tokens
+  (the same as the weight card): --text-2 → --text-dim, --accent → --accent-2,
+  --surface-2 → --secondary, --skel → --muted. The balance sign and the remaining number are never
+  coloured: there is no daily norm, and a weekly figure is not judged.
+*/
+
+.widget {
+  --hatch: color-mix(in oklch, var(--accent-2) 55%, transparent);
+
+  position: relative;
+  container-type: size;
+  block-size: 100%;
+  overflow: hidden;
+  background: var(--surface);
+  color: var(--text);
+  font: 400 14px/1.45 var(--font-ui);
+  font-variant-numeric: tabular-nums;
+}
+
+.widget p,
+.widget h3 {
+  margin: 0;
+}
+
+/* A day without updates dims the numbers; the note says since when. */
+.widget[data-stale] .number,
+.widget[data-stale] .bar {
+  opacity: 0.55;
+}
+
+/* ---------- shared pieces ---------- */
+
+.label {
+  font: 500 11px var(--font-mono);
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  color: var(--text-dim);
+}
+
+.small {
+  font-size: 12.5px;
+  color: var(--text-dim);
+}
+
+.small b {
+  color: var(--text);
+  font-weight: 600;
+}
+
+.strong {
+  font-weight: 600;
+  font-size: 13px;
+}
+
+.mono {
+  font: 500 12px var(--font-mono);
+  color: var(--text-dim);
+  white-space: nowrap;
+}
+
+.head {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.head > :last-child:not(:first-child) {
+  margin-inline-start: auto;
+}
+
+.valueRow {
+  display: flex;
+  align-items: baseline;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+
+.value {
+  display: inline-flex;
+  align-items: baseline;
+  gap: 8px;
+}
+
+.number {
+  font-family: var(--font-mono);
+  font-weight: 500;
+  letter-spacing: -0.03em;
+  line-height: 1;
+  font-size: 30px;
+}
+
+.unit {
+  font-size: 13px;
+  color: var(--text-dim);
+}
+
+.value[data-size='lg'] .number {
+  font-size: 36px;
+}
+
+.value[data-size='lg'] .unit {
+  font-size: 14px;
+}
+
+.value[data-size='xl'] .number {
+  font-size: 44px;
+}
+
+.value[data-size='xl'] .unit {
+  font-size: 16px;
+}
+
+.remaining {
+  margin-inline-start: auto;
+  font-size: 13px;
+  font-weight: 600;
+  color: var(--text-dim);
+  white-space: nowrap;
+}
+
+.progress {
+  display: flex;
+  block-size: 6px;
+  border-radius: 999px;
+  background: var(--secondary);
+  box-shadow: inset 0 0 0 1px var(--border);
+  overflow: hidden;
+}
+
+.progress[data-thick] {
+  block-size: 8px;
+}
+
+.progress > span {
+  display: block;
+  block-size: 100%;
+  border-radius: 999px;
+  background: var(--accent-2);
+}
+
+/* ---------- bars ---------- */
+
+.bars {
+  display: flex;
+  gap: 6px;
+  align-items: flex-end;
+}
+
+.barColumn {
+  flex: 1;
+  min-inline-size: 0;
+  display: flex;
+  flex-direction: column;
+  align-items: stretch;
+  gap: 4px;
+}
+
+.barWrap {
+  display: flex;
+  flex-direction: column;
+  justify-content: flex-end;
+}
+
+.bar {
+  display: block;
+  border-radius: 5px 5px 2px 2px;
+  background: var(--accent-2);
+}
+
+.bar[data-today] {
+  background:
+    repeating-linear-gradient(135deg, var(--hatch) 0 3px, transparent 3px 7px), var(--accent-soft);
+  box-shadow: inset 0 0 0 1.5px var(--accent-2);
+}
+
+.gapBar {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  border-radius: 5px;
+  border: 1.5px dashed var(--border-strong);
+  font: 600 12px var(--font-mono);
+  color: var(--text-dim);
+}
+
+.flatBar {
+  display: block;
+  block-size: 3px;
+  border-radius: 2px;
+  background: var(--border);
+}
+
+.barValue {
+  font: 500 10.5px var(--font-mono);
+  color: var(--text-dim);
+  text-align: center;
+  white-space: nowrap;
+  overflow: hidden;
+}
+
+.barValue[data-blank] {
+  color: transparent;
+}
+
+.barDays {
+  display: flex;
+  gap: 6px;
+  margin-block-start: 6px;
+  font: 500 10.5px var(--font-mono);
+  color: var(--text-dim);
+}
+
+.barDays span {
+  flex: 1;
+  text-align: center;
+}
+
+.barDays [data-now] {
+  color: var(--accent-2);
+  font-weight: 700;
+}
+
+/* ---------- notes, pips, rows ---------- */
+
+.note {
+  display: flex;
+  align-items: flex-start;
+  gap: 9px;
+  padding: 9px 12px;
+  border-radius: 10px;
+  background: var(--accent-soft);
+  font-size: 12.5px;
+  line-height: 1.4;
+  text-wrap: pretty;
+}
+
+.note > span {
+  flex: 1;
+  min-inline-size: 0;
+}
+
+.note svg {
+  flex: none;
+  inline-size: 14px;
+  block-size: 14px;
+  margin-block-start: 2px;
+  color: var(--accent-2);
+}
+
+.note[data-stale] {
+  background: var(--secondary);
+  box-shadow: inset 0 0 0 1px var(--border-strong);
+}
+
+.note[data-stale] svg {
+  color: var(--text-dim);
+}
+
+.pips {
+  display: inline-flex;
+  gap: 4px;
+}
+
+.pips span {
+  inline-size: 14px;
+  block-size: 6px;
+  border-radius: 3px;
+  background: var(--secondary);
+  box-shadow: inset 0 0 0 1px var(--border-strong);
+}
+
+.pips span[data-on] {
+  background: var(--accent-2);
+  box-shadow: none;
+}
+
+.chip,
+.flag {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  font: 500 11px var(--font-mono);
+  color: var(--text-dim);
+}
+
+.flag {
+  font-size: 10.5px;
+}
+
+.tag {
+  font: 500 10.5px var(--font-mono);
+  color: var(--text-dim);
+  border: 1px dashed var(--border-strong);
+  border-radius: 5px;
+  padding: 1px 6px;
+}
+
+.tag[data-accent] {
+  color: var(--accent-2);
+  border: 1px solid var(--accent-2);
+}
+
+.rows {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+}
+
+.row {
+  display: flex;
+  align-items: baseline;
+  gap: 10px;
+  padding: 9px 0;
+  border-block-end: 1px solid var(--border);
+  font-size: 13px;
+}
+
+.row:last-child {
+  border-block-end: 0;
+}
+
+.rowDay {
+  inline-size: 30px;
+  font-weight: 600;
+}
+
+.rowDayDim {
+  font-weight: 600;
+  color: var(--text-dim);
+  white-space: nowrap;
+}
+
+.rowValue {
+  margin-inline-start: auto;
+  font-family: var(--font-mono);
+  font-weight: 500;
+}
+
+.workoutsRow {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin-block-start: auto;
+  padding-block-start: 10px;
+  border-block-start: 1px solid var(--border);
+}
+
+.freshness {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  min-inline-size: 0;
+  overflow: hidden;
+  margin-inline-start: auto;
+  font-size: 12.5px;
+  color: var(--text-dim);
+  white-space: nowrap;
+}
+
+.freshness svg {
+  flex: none;
+  inline-size: 14px;
+  block-size: 14px;
+}
+
+.hole {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  text-align: center;
+  border: 1px dashed var(--border-strong);
+  border-radius: 11px;
+  padding: 14px;
+}
+
+/* The empty week fills the card, so a tall card is not left mostly blank. */
+.card > .hole {
+  flex: 1;
+}
+
+.hole b {
+  font: 600 13.5px var(--font-ui);
+}
+
+.button,
+.iconButton {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  border: 1px solid var(--border);
+  background: var(--surface);
+  color: var(--text);
+  cursor: pointer;
+}
+
+.button {
+  min-block-size: 38px;
+  padding: 0 14px;
+  border-radius: 10px;
+  font: 600 13px var(--font-ui);
+}
+
+.iconButton {
+  inline-size: 30px;
+  block-size: 30px;
+  padding: 0;
+  border-radius: 8px;
+  background: var(--secondary);
+  color: var(--text-dim);
+}
+
+.button svg,
+.iconButton svg {
+  inline-size: 16px;
+  block-size: 16px;
+}
+
+.button:disabled,
+.iconButton:disabled {
+  opacity: 0.6;
+  cursor: progress;
+}
+
+.importBox {
+  display: inline-flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 4px;
+}
+
+.importStatus {
+  font-size: 12px;
+  color: var(--text-dim);
+  max-inline-size: 28ch;
+  text-align: center;
+}
+
+.importStatus[data-error] {
+  color: var(--destructive);
+}
+
+/* ---------- card shells ---------- */
+
+.card {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  block-size: 100%;
+  padding: 16px 18px;
+  overflow: auto;
+}
+
+.cardHeader {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  color: var(--text-dim);
+  font: 600 13px var(--font-ui);
+}
+
+.headerIcon {
+  flex: none;
+  inline-size: 16px;
+  block-size: 16px;
+}
+
+.headerTitle {
+  flex: 1;
+  min-inline-size: 0;
+  font: inherit;
+}
+
+.headerSpacer {
+  flex: 1;
+}
+
+.compactFooter {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin-block-start: auto;
+}
+
+.compactFooter > .chip {
+  margin-inline-start: auto;
+}
+
+/* The tall standard card (the owner's phone) adds the day list; a short one leaves it out. */
+.tall {
+  display: flex;
+  flex-direction: column;
+  padding-block-start: 4px;
+  border-block-start: 1px solid var(--border);
+}
+
+@container (max-height: 520px) {
+  .tall,
+  .card .barValue {
+    display: none;
+  }
+}
+
+.tiny {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 7px;
+  block-size: 100%;
+  padding: 44px 12px 14px;
+  text-align: center;
+}
+
+.tinyProgress {
+  inline-size: min(110px, 80%);
+}
+
+/* The owner's phone: the standard card is ~310px wide there, so the total and the remaining
+   budget shrink to stay on one line. */
+@container (max-width: 360px) {
+  .value[data-size='lg'] .number {
+    font-size: 30px;
+  }
+
+  .value[data-size='lg'] .unit {
+    font-size: 13px;
+  }
+
+  .bars,
+  .barDays {
+    gap: 4px;
+  }
+
+  .barValue {
+    font-size: 9.5px;
+  }
+}
+
+/* ---------- large / fullscreen ---------- */
+
+.large {
+  display: flex;
+  flex-direction: column;
+  block-size: 100%;
+  overflow: auto;
+}
+
+.large > .cardHeader {
+  padding: 14px 20px;
+  border-block-end: 1px solid var(--border);
+  flex-wrap: wrap;
+}
+
+.large .headerTitle {
+  flex: none;
+  color: var(--text);
+  font-size: 15px;
+}
+
+.largeBody {
+  display: grid;
+  grid-template-columns: minmax(0, 1.4fr) minmax(0, 1fr);
+  gap: 24px;
+  padding: 20px;
+}
+
+.largeMain,
+.largeSide,
+.panel {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  min-inline-size: 0;
+}
+
+.largeSide {
+  gap: 20px;
+}
+
+.panel {
+  gap: 8px;
+}
+
+.balanceRow {
+  display: flex;
+  align-items: baseline;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+
+.balanceRows {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+}
+
+.balanceItem {
+  display: flex;
+  align-items: baseline;
+  gap: 10px;
+  padding: 8px 0;
+  border-block-end: 1px solid var(--border);
+  font-size: 13px;
+}
+
+.balanceItem:last-child {
+  border-block-end: 0;
+}
+
+.balanceDay {
+  inline-size: 96px;
+  flex: none;
+  font-weight: 600;
+}
+
+.balanceDetail {
+  flex: 1;
+  min-inline-size: 0;
+  font: 500 12px var(--font-mono);
+  color: var(--text-dim);
+}
+
+.balanceResult {
+  font: 600 13px var(--font-mono);
+  white-space: nowrap;
+}
+
+.balanceItem[data-off] .balanceDay {
+  font-weight: 500;
+  color: var(--text-dim);
+}
+
+.balanceItem[data-off] .balanceDetail {
+  font: 400 12.5px var(--font-ui);
+}
+
+.balanceItem[data-off] .balanceResult {
+  font: 500 11.5px var(--font-mono);
+  color: var(--text-dim);
+}
+
+@container (max-width: 679px) {
+  .largeBody {
+    grid-template-columns: minmax(0, 1fr);
+    padding: 16px;
+  }
+
+  .large > .cardHeader {
+    padding: 12px 16px;
+  }
+
+  .balanceDay {
+    inline-size: auto;
+  }
+
+  .wideOnly {
+    display: none;
+  }
+}
+
+/* ---------- states ---------- */
+
+.message {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 12px;
+  block-size: 100%;
+  padding: 44px 16px 16px;
+  text-align: center;
+}
+
+.messageTitle {
+  font: 600 14px var(--font-ui);
+}
+
+.skeleton {
+  display: block;
+  border-radius: 6px;
+  background: var(--muted);
+}
+
+.skeletonValue {
+  inline-size: 60%;
+  block-size: 30px;
+}
+
+.skeletonBar {
+  inline-size: 100%;
+  block-size: 8px;
+}
+
+.skeletonChart {
+  inline-size: 100%;
+  block-size: 56px;
+}
+
+@media (pointer: coarse) {
+  .iconButton {
+    inline-size: 40px;
+    block-size: 40px;
+  }
+}
