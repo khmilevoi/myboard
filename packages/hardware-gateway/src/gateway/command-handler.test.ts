@@ -11,7 +11,7 @@ import { makeBleQueue, makeHardwareState } from './hardware-state'
 
 const address = 'AA:BB:CC:DD:EE:01' as BleAddress
 const other = 'AA:BB:CC:DD:EE:02' as BleAddress
-const profile = { heightCm: 180, birthDate: '2000-01-18', sex: 'male' as const }
+const profile = { heightCm: 170, birthDate: '1990-06-15', sex: 'female' as const }
 const info = (a: BleAddress, name: string) => ({
   address: a,
   name,

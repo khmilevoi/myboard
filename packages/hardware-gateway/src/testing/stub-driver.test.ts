@@ -7,7 +7,7 @@ import { makeStubDriver } from './stub-driver'
 
 const ADDRESS = 'AA:BB:CC:DD:EE:01'
 const conn = { address: ADDRESS } as unknown as BleConnection
-const profile = { heightCm: 180, birthDate: '2000-01-18', sex: 'male' as const }
+const profile = { heightCm: 170, birthDate: '1990-06-15', sex: 'female' as const }
 const signal = new AbortController().signal
 
 async function open(driver: ReturnType<typeof makeStubDriver>): Promise<DriverSession> {

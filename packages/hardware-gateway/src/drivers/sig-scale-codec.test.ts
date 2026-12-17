@@ -14,14 +14,14 @@ import {
 const hex = (s: string) => Uint8Array.from(s.split(' ').map((b) => Number.parseInt(b, 16)))
 const toHex = (b: Uint8Array) => [...b].map((x) => x.toString(16).padStart(2, '0')).join(' ')
 
-const W = '0e 14 3f ea 07 0c 11 0f 00 1f 01 fb 00 fe 06'
-const C = '98 03 c4 00 74 1d 9a 01 1c 30 60 22 f6 ff'
+const W = '0e a4 38 ea 07 0c 11 0f 00 1f 01 e0 00 08 07'
+const C = '98 03 d2 00 58 1b 90 01 f8 2a 40 1f f6 ff'
 
 describe('SIG scale codec', () => {
   it("decodes the spike's 2A9D fixture", () => {
     const m = decodeWeightMeasurement(hex(W))
     if (m instanceof Error) throw m
-    expect(m.weightKg).toBeCloseTo(80.74, 5)
+    expect(m.weightKg).toBeCloseTo(72.5, 5)
     expect(m.takenAt).toEqual({
       year: 2026,
       month: 12,
@@ -31,18 +31,18 @@ describe('SIG scale codec', () => {
       seconds: 31,
     })
     expect(m.userIndex).toBe(1)
-    expect(m.bmi).toBeCloseTo(25.1, 5)
-    expect(m.heightM).toBeCloseTo(1.79, 5)
+    expect(m.bmi).toBeCloseTo(22.4, 5)
+    expect(m.heightM).toBeCloseTo(1.8, 5)
   })
 
   it("decodes the spike's 2A9C fixture", () => {
     const m = decodeBodyComposition(hex(C))
     if (m instanceof Error) throw m
-    expect(m.bodyFatPct).toBeCloseTo(19.6, 5)
-    expect(m.basalMetabolismKj).toBe(7540)
-    expect(m.musclePct).toBeCloseTo(41.0, 5)
-    expect(m.softLeanMassKg).toBeCloseTo(61.58, 5)
-    expect(m.bodyWaterMassKg).toBeCloseTo(44.0, 5)
+    expect(m.bodyFatPct).toBeCloseTo(21, 5)
+    expect(m.basalMetabolismKj).toBe(7000)
+    expect(m.musclePct).toBeCloseTo(40.0, 5)
+    expect(m.softLeanMassKg).toBeCloseTo(55.0, 5)
+    expect(m.bodyWaterMassKg).toBeCloseTo(40.0, 5)
     expect(m.impedanceOhm).toBeNull()
     expect(m.weightKg).toBeNull()
     expect(m.takenAt).toBeNull()
@@ -67,12 +67,12 @@ describe('SIG scale codec', () => {
     expect(out[0]?.index).toBe(1)
     expect(out[0]?.takenAt).toBe(new Date(2026, 11, 17, 15, 0, 31).getTime())
     expect(out[0]?.metrics).toEqual({
-      weight: 80.74,
-      bmi: 25.1,
-      'body-fat': 19.6,
-      muscle: 41,
-      'body-water': 54.5,
-      'basal-metabolism': 1802,
+      weight: 72.5,
+      bmi: 22.4,
+      'body-fat': 21,
+      muscle: 40,
+      'body-water': 55.2,
+      'basal-metabolism': 1673,
     })
     expect(a.flush()).toEqual([])
   })
@@ -86,15 +86,15 @@ describe('SIG scale codec', () => {
   it('a 2A9D followed by another 2A9D yields two measurements', () => {
     const a = makeMeasurementAssembler()
     a.weight(hex(W))
-    a.weight(hex('0e 14 3f ea 07 0c 11 10 00 1f 01 fb 00 fe 06'))
+    a.weight(hex('0e a4 38 ea 07 0c 11 10 00 1f 01 e0 00 08 07'))
     const out = a.flush()
     expect(out).toHaveLength(2)
-    expect(out[1]?.metrics).toEqual({ weight: 80.74, bmi: 25.1 })
+    expect(out[1]?.metrics).toEqual({ weight: 72.5, bmi: 22.4 })
   })
 
   it('drops a 2A9D without user id or time stamp', () => {
     const a = makeMeasurementAssembler()
-    a.weight(hex('00 14 3f'))
+    a.weight(hex('00 a4 38'))
     expect(a.flush()).toEqual([])
   })
 
@@ -117,11 +117,11 @@ describe('SIG scale codec', () => {
   })
 
   it('treats a zero SIG date time as unknown and drops the record', () => {
-    const w = decodeWeightMeasurement(hex('06 14 3f 00 00 00 00 00 00 00 01'))
+    const w = decodeWeightMeasurement(hex('06 a4 38 00 00 00 00 00 00 00 01'))
     if (w instanceof Error) throw w
     expect(w.takenAt).toBeNull()
     const a = makeMeasurementAssembler()
-    a.weight(hex('06 14 3f 00 00 00 00 00 00 00 01'))
+    a.weight(hex('06 a4 38 00 00 00 00 00 00 00 01'))
     expect(a.flush()).toEqual([])
     const c = decodeBodyComposition(hex('02 00 ff ff 00 00 00 00 00 00 00'))
     if (c instanceof Error) throw c
@@ -140,15 +140,15 @@ describe('SIG scale codec', () => {
   it('a failed 2A9D leaves the next 2A9C an orphan', () => {
     const a = makeMeasurementAssembler()
     a.weight(hex(W))
-    expect(a.weight(hex('0e 14'))).toBeInstanceOf(DriverProtocolError)
+    expect(a.weight(hex('0e a4'))).toBeInstanceOf(DriverProtocolError)
     expect(a.bodyComposition(hex(C))).toBeUndefined()
     const out = a.flush()
     expect(out).toHaveLength(1)
-    expect(out[0]?.metrics).toEqual({ weight: 80.74, bmi: 25.1 })
+    expect(out[0]?.metrics).toEqual({ weight: 72.5, bmi: 22.4 })
   })
 
   it('rejects a multi-packet 2A9C', () => {
-    expect(decodeBodyComposition(hex('98 13 c4 00'))).toBeInstanceOf(DriverProtocolError)
+    expect(decodeBodyComposition(hex('98 13 d2 00'))).toBeInstanceOf(DriverProtocolError)
   })
 
   it('maps impedance special values to null and keeps zero', () => {
@@ -166,11 +166,11 @@ describe('SIG scale codec', () => {
     a.weight(hex(W))
     a.bodyComposition(hex(C))
     a.bodyComposition(hex('00 00 ff ff'))
-    expect(a.flush()[0]?.metrics['body-fat']).toBe(19.6)
+    expect(a.flush()[0]?.metrics['body-fat']).toBe(21)
   })
 
   it('encodes Consent', () => {
-    expect(toHex(encodeConsent(1, '4817'))).toBe('02 01 d1 12')
+    expect(toHex(encodeConsent(1, '1234'))).toBe('02 01 d2 04')
   })
 
   it('decodes a UCP success response', () => {
@@ -183,7 +183,7 @@ describe('SIG scale codec', () => {
   })
 
   it('rejects a truncated 2A9D with DriverProtocolError', () => {
-    expect(decodeWeightMeasurement(hex('0e 14 3f ea 07'))).toBeInstanceOf(DriverProtocolError)
+    expect(decodeWeightMeasurement(hex('0e a4 38 ea 07'))).toBeInstanceOf(DriverProtocolError)
     expect(decodeBodyComposition(hex('98'))).toBeInstanceOf(DriverProtocolError)
   })
 })

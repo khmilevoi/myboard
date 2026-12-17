@@ -16,7 +16,7 @@ const INTERVAL = 60_000
 const address = 'AA:BB:CC:DD:EE:01' as BleAddress
 const info = { address, name: 'BF950', serviceUuids: [], manufacturerData: {} }
 const hw = { hardwareId: 'h1', address, model: 'beurer-bf950' as const }
-const profile = { heightCm: 180, birthDate: '2000-01-18', sex: 'male' as const }
+const profile = { heightCm: 170, birthDate: '1990-06-15', sex: 'female' as const }
 
 afterEach(() => vi.useRealTimers())
 

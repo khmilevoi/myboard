@@ -27,12 +27,12 @@ const adv = (name: string | null, services: string[]) => ({
 const hex = (s: string) => Uint8Array.from(s.split(' ').map((b) => Number.parseInt(b, 16)))
 const key = (r: GattRef) => `${r.service}|${r.characteristic}`
 
-// Fixtures from the real scale (bf950-spike.md and the W3 hardware run).
-const WEIGHT_FIXTURE = hex('0e 14 3f ea 07 0c 11 0f 00 1f 01 fb 00 fe 06')
-const BODY_FIXTURE = hex('98 03 c4 00 74 1d 9a 01 1c 30 60 22 f6 ff')
+// Fixtures in the real scale's wire format (bf950-spike.md); the values are synthetic placeholders.
+const WEIGHT_FIXTURE = hex('0e a4 38 ea 07 0c 11 0f 00 1f 01 e0 00 08 07')
+const BODY_FIXTURE = hex('98 03 d2 00 58 1b 90 01 f8 2a 40 1f f6 ff')
 const USER_LIST_FIXTURE = [
-  hex('00 01 41 4b 20 d0 07 01 12 b3 00 03'),
-  hex('00 03 4b 54 20 cf 07 02 1c a4 01 03'),
+  hex('00 01 41 42 20 c6 07 06 0f b4 01 03'),
+  hex('00 03 43 44 20 c4 07 03 0a a0 00 02'),
   hex('01'),
 ]
 
@@ -203,12 +203,12 @@ describe('Beurer BF 950 driver', () => {
         index: 1,
         takenAt: new Date(2026, 11, 17, 15, 0, 31).getTime(),
         metrics: {
-          weight: 80.74,
-          bmi: 25.1,
-          'body-fat': 19.6,
-          muscle: 41,
-          'body-water': 54.5,
-          'basal-metabolism': 1802,
+          weight: 72.5,
+          bmi: 22.4,
+          'body-fat': 21,
+          muscle: 40,
+          'body-water': 55.2,
+          'basal-metabolism': 1673,
         },
       },
     ])
