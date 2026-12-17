@@ -18,6 +18,29 @@ export type WidgetBoardAccess = {
   expand(instanceId: string): void
 }
 
+/** Why a manual scale refresh did not run a session, or did not finish one. */
+export type ScaleRefreshFailure =
+  | 'no_hardware'
+  | 'gateway_offline'
+  | 'rate_limited'
+  | 'scale_unreachable'
+  | 'gateway_outdated'
+  | 'timeout'
+  | 'error'
+
+/** How `WidgetHardwareAccess.refreshScale` ended; `newReadings` are the viewer's own. */
+export type ScaleRefreshOutcome =
+  | { kind: 'finished'; newReadings: number }
+  | { kind: 'failed'; reason: ScaleRefreshFailure }
+
+export type WidgetHardwareAccess = {
+  /**
+   * Asks the gateway owning the viewer's scale for a reading session now and resolves once it
+   * ended (a session takes about 10 s; the answer can take up to a minute and a half).
+   */
+  refreshScale(): Promise<ScaleRefreshOutcome>
+}
+
 export type WidgetRuntimeProps<Events extends WidgetEventMap = WidgetEventMap> = {
   instanceId: string
   typeId: string
@@ -34,6 +57,8 @@ export type WidgetRuntimeProps<Events extends WidgetEventMap = WidgetEventMap> =
   modules: WidgetModules
   /** Host-only; harnesses leave it out. */
   board?: WidgetBoardAccess
+  /** Host-only: the board's hardware (gateway, scales); harnesses leave it out. */
+  hardware?: WidgetHardwareAccess
 }
 
 declare const widgetEvents: unique symbol
