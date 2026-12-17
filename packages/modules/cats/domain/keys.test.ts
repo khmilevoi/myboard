@@ -10,6 +10,7 @@ import {
   catAvatarSlotKey,
   catGoalKey,
   catProfileKey,
+  catStoolKey,
   catWeightKey,
   commentsKey,
   ledgerKey,
@@ -28,6 +29,7 @@ describe('cats keys', () => {
     expect(catProfileKey('ofelia')).toBe('cat/ofelia/profile')
     expect(catGoalKey('ofelia')).toBe('cat/ofelia/goal')
     expect(catWeightKey('ofelia')).toBe('cat/ofelia/weight')
+    expect(catStoolKey('ofelia')).toBe('cat/ofelia/stool')
   })
 
   it('pins the registry keys', () => {
