@@ -17,6 +17,7 @@ export const catStoolWidget = defineWidgetClient({
   description: 'Консистенция по шкале Purina, кровь и слизь',
   defaultSize: { w: 4, h: 8, minW: 2, minH: 3 },
   icon: 'NotebookPen',
+  group: 'pets',
   modules: [catsModule],
   tiers: {
     tiny: { minWidthPx: 0, minHeightPx: 0 },
