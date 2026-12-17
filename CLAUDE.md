@@ -154,6 +154,24 @@ cross-component UI state in `model/` atoms/actions/computeds; leave only refs, D
 tiny view glue in `ui/`. For React error boundaries, keep the class implementation internal and
 export a `reatomMemo` wrapper component.
 
+## Design lives in one artifact
+
+The canonical design is the claude.ai artifact
+**<https://claude.ai/artifact/QTRV3d6h8heE2xt3kVeXBX>**; `design/` is its snapshot (sync rules in
+`design/README.md`). This is a hard rule:
+
+- **Every design you show the owner for approval is made in that artifact** — a new section on the
+  page that owns the topic (`00 Навигация.dc.html` has the ownership table), built from
+  `01 Дизайн-система.dc.html`. Never a local HTML mockup, a chat visual, a scratch file, or a new
+  canvas/artifact: those have been rejected every time.
+- Reaching it needs a session with the Artifact tool (the Claude desktop app or claude.ai). From a
+  CLI session the `claude_ai_Claude_Docs` and `claude-design` MCPs **cannot** open it (access denied /
+  standalone projects unsupported), and loading the page in Chrome is unreliable. If you cannot open
+  it, say so at once and ask the owner to open it for you (the artifact page's own chat) — do not
+  substitute a mockup of your own.
+- After approval, sync `design/` from the artifact in a separate `chore(design): sync from artifact`
+  commit, then build the UI.
+
 ## Testing
 
 Vitest for unit and component tests (Testing Library + jsdom for React), Playwright for e2e.
