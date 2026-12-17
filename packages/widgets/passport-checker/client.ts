@@ -9,6 +9,7 @@ export const passportCheckerWidget = defineWidgetClient<PassportCheckerEvents>({
   // management controls, timestamp, and refresh action visible together.
   defaultSize: { w: 3, h: 3, minW: 3, minH: 3 },
   icon: 'IdCard',
+  group: 'documents',
   tiers: {
     tiny: { minWidthPx: 0, minHeightPx: 0 },
     compact: { minWidthPx: 0, minHeightPx: 280 },

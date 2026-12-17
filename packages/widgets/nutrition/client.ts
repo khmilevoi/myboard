@@ -6,6 +6,7 @@ export const nutritionWidget = defineWidgetClient({
   description: 'Неделя: съедено, остаток и тренировки',
   defaultSize: { w: 4, h: 8, minW: 2, minH: 2 },
   icon: 'Utensils',
+  group: 'health',
   modules: [healthModule],
   loadComponent: async () => {
     const { Nutrition } = await import('./ui/Nutrition')

@@ -45,6 +45,16 @@ describe('AddWidgetMenu', () => {
     expect(screen.getByText('Лоток')).toBeInTheDocument()
   })
 
+  it('shows widgets under section headings', async () => {
+    await openCatalog()
+    const pets = screen.getByRole('region', { name: 'Питомцы' })
+    expect(within(pets).getByText('Лоток')).toBeInTheDocument()
+    expect(within(pets).queryByText('Часы')).not.toBeInTheDocument()
+    expect(
+      within(screen.getByRole('region', { name: 'Общее' })).getByText('Часы'),
+    ).toBeInTheDocument()
+  })
+
   it('closes the catalog when its add button is clicked', async () => {
     await openCatalog()
     fireEvent.click(screen.getByRole('button', { name: 'Добавить: Часы' }))
@@ -62,5 +72,6 @@ describe('AddWidgetMenu', () => {
       expect(screen.queryByText('Часы')).not.toBeInTheDocument()
     })
     expect(screen.getByText('Лоток')).toBeInTheDocument()
+    expect(screen.queryByRole('region', { name: 'Общее' })).not.toBeInTheDocument()
   })
 })
