@@ -12,6 +12,8 @@ export type GatewayConfig = {
 
 export const DEFAULT_SESSION_INTERVAL_MS = 300_000
 export const MIN_SESSION_INTERVAL_MS = 60_000
+// setTimeout stores its delay in a signed 32-bit int; above this it fires after 1 ms.
+export const MAX_SESSION_INTERVAL_MS = 2_147_483_647
 
 export function parseGatewayConfig(
   env: Record<string, string | undefined>,
@@ -33,9 +35,14 @@ export function parseGatewayConfig(
 
   const rawInterval = env.HARDWARE_GATEWAY_SESSION_INTERVAL_MS?.trim()
   const sessionIntervalMs = rawInterval ? Number(rawInterval) : DEFAULT_SESSION_INTERVAL_MS
-  if (!/^\d+$/.test(rawInterval ?? '0') || sessionIntervalMs < MIN_SESSION_INTERVAL_MS) {
+  const valid = /^\d+$/.test(rawInterval || '0')
+  if (
+    !valid ||
+    sessionIntervalMs < MIN_SESSION_INTERVAL_MS ||
+    sessionIntervalMs > MAX_SESSION_INTERVAL_MS
+  ) {
     return new GatewayConfigError({
-      reason: `HARDWARE_GATEWAY_SESSION_INTERVAL_MS must be an integer >= ${MIN_SESSION_INTERVAL_MS}`,
+      reason: `HARDWARE_GATEWAY_SESSION_INTERVAL_MS must be an integer between ${MIN_SESSION_INTERVAL_MS} and ${MAX_SESSION_INTERVAL_MS}`,
     })
   }
 

@@ -20,7 +20,13 @@ const profile = { heightCm: 180, birthDate: '2000-01-18', sex: 'male' as const }
 
 afterEach(() => vi.useRealTimers())
 
-function setup(opts: { bindings?: number[]; hardware?: boolean } = {}) {
+function setup(
+  opts: {
+    bindings?: number[]
+    hardware?: boolean
+    slow?: { readBattery?: number; collect?: number }
+  } = {},
+) {
   vi.useFakeTimers()
   const transport = makeFakeTransport()
   transport.addHardware(info, { bonded: true })
@@ -45,6 +51,26 @@ function setup(opts: { bindings?: number[]; hardware?: boolean } = {}) {
   const added: GatewayReading[][] = []
   const log = makeRecordingLogger()
   const order: string[] = []
+  const sleep = (ms: number) => new Promise<void>((resolve) => setTimeout(resolve, ms))
+  // Same stub, with chosen session steps taking time (the fake timers drive the wait).
+  const slowDriver: typeof driver = {
+    ...driver,
+    openSession: async (...args) => {
+      const session = await driver.openSession(...args)
+      if (session instanceof Error) return session
+      return {
+        ...session,
+        readBattery: async () => {
+          if (opts.slow?.readBattery) await sleep(opts.slow.readBattery)
+          return session.readBattery()
+        },
+        collect: async (o) => {
+          if (opts.slow?.collect) await sleep(opts.slow.collect)
+          return session.collect(o)
+        },
+      }
+    },
+  }
   const buffer: ReadingBuffer = {
     add: async (r) => {
       order.push('add')
@@ -59,7 +85,7 @@ function setup(opts: { bindings?: number[]; hardware?: boolean } = {}) {
   const broker = makePinBroker({ onPinRequired: () => undefined })
   const loop = makeReadingLoop({
     transport,
-    registry: makeDriverRegistry([driver]),
+    registry: makeDriverRegistry([slowDriver]),
     state,
     queue: makeBleQueue(),
     agent: broker.agent,
@@ -123,6 +149,20 @@ describe('makeReadingLoop', () => {
     await t.loop.stop()
   })
 
+  it('counts the interval from the end of a slow session, not its start', async () => {
+    const t = setup({ slow: { collect: 20_000 } })
+    t.loop.start()
+    await settle(20_000)
+    expect(t.sessions()).toBe(1)
+    await settle(INTERVAL - 1)
+    expect(t.sessions()).toBe(1) // start + INTERVAL has passed; the old timing would have fired
+    await settle(1)
+    expect(t.sessions()).toBe(2)
+    const stopping = t.loop.stop()
+    await settle(20_000)
+    await stopping
+  })
+
   it('hardware without bindings or updates gets no session', async () => {
     const t = setup({ bindings: [] })
     t.loop.start()
@@ -169,6 +209,54 @@ describe('makeReadingLoop', () => {
     })
     expect(t.driver.calls.filter((c) => c.op === 'updateUser')).toHaveLength(1)
     expect(t.state.hasUpdates('h1')).toBe(false)
+    await t.loop.stop()
+  })
+
+  it('a pending update for an unbound index is applied with its own consent code', async () => {
+    const t = setup({ bindings: [1] })
+    t.state.queueUpdate({
+      id: 'u',
+      type: 'scaleUser.update',
+      hardwareId: 'h1',
+      address,
+      index: 2,
+      consentCode: 'code2',
+      profile,
+      revision: 7,
+    })
+    t.loop.start()
+    await settle()
+    expect(t.events).toContainEqual({
+      type: 'scaleUser.updated',
+      hardwareId: 'h1',
+      index: 2,
+      revision: 7,
+    })
+    expect(t.state.hasUpdates('h1')).toBe(false)
+    expect(JSON.stringify(t.log.lines)).not.toContain('code2')
+    await t.loop.stop()
+  })
+
+  it('an unbound update whose consent fails is dropped with a warning', async () => {
+    const t = setup({ bindings: [1] })
+    t.state.queueUpdate({
+      id: 'u',
+      type: 'scaleUser.update',
+      hardwareId: 'h1',
+      address,
+      index: 2,
+      consentCode: 'code2',
+      profile,
+      revision: 7,
+    })
+    t.driver.failNext('consent', new ConsentRejectedError()) // binding 1
+    t.driver.failNext('consent', new ConsentRejectedError()) // the update's own
+    t.loop.start()
+    await settle()
+    expect(t.events.some((e) => e.type === 'scaleUser.updated')).toBe(false)
+    expect(t.state.hasUpdates('h1')).toBe(false)
+    expect(t.log.lines.some((l) => l.level === 'warn' && l.msg.includes('dropping'))).toBe(true)
+    expect(JSON.stringify(t.log.lines)).not.toContain('code2')
     await t.loop.stop()
   })
 
@@ -243,6 +331,32 @@ describe('makeReadingLoop', () => {
     t.transport.setReachable(address, true)
     await settle(INTERVAL)
     expect(t.sessions()).toBe(1)
+    await t.loop.stop()
+  })
+
+  it('stop between session steps makes no further driver calls', async () => {
+    const t = setup({ slow: { readBattery: 10_000 } })
+    t.loop.start()
+    await settle(1_000)
+    const stopping = t.loop.stop()
+    await settle(10_000)
+    await stopping
+    const ops = t.driver.calls.map((c) => c.op)
+    expect(ops).toContain('readBattery')
+    expect(ops).not.toContain('consent')
+    expect(ops).not.toContain('listUsers')
+    expect(ops).not.toContain('collect')
+  })
+
+  it('hardware unattached by a later bindings.sync gets no further session', async () => {
+    const t = setup()
+    t.loop.start()
+    await settle()
+    expect(t.sessions()).toBe(1)
+    t.state.applySync({ id: 's2', type: 'bindings.sync', hardware: [], bindings: [] })
+    await settle(INTERVAL * 3)
+    expect(t.sessions()).toBe(1)
+    expect(vi.getTimerCount()).toBe(0)
     await t.loop.stop()
   })
 

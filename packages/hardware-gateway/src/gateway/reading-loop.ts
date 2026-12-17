@@ -71,12 +71,14 @@ export function makeReadingLoop(deps: ReadingLoopDeps): ReadingLoop {
       if (error instanceof BleOperationError) gone = true
     }
 
+    const stopped = () => stopper.signal.aborted
+
     const battery = await session.readBattery()
     if (battery instanceof Error) failed('reading the battery', battery)
     else emit({ type: 'battery', hardwareId, percent: battery })
 
     for (const binding of bindings) {
-      if (gone) break
+      if (gone || stopped()) break
       const consent = await session.consent(binding)
       if (consent instanceof ConsentRejectedError) {
         // Never log the consent code.
@@ -85,20 +87,39 @@ export function makeReadingLoop(deps: ReadingLoopDeps): ReadingLoop {
       else consented.add(binding.index)
     }
 
-    if (!gone) {
+    if (!gone && !stopped()) {
       const users = await session.listUsers()
       if (users instanceof Error) failed('listing scale users', users)
       else emit({ type: 'scaleUsers', hardwareId, users })
     }
 
     const updates = state.takeUpdates(hardwareId)
-    const requeue = (cmd: ScaleUserUpdateCommand) => state.requeueUpdate(cmd)
+    // requeueUpdate refuses an index that is no longer bound; the server resends on stream open.
+    const requeue = (cmd: ScaleUserUpdateCommand) => {
+      state.requeueUpdate(cmd)
+      if (!state.bindingsFor(hardwareId).some((b) => b.index === cmd.index)) {
+        log.warn('dropping a profile update without a binding', { hardwareId, index: cmd.index })
+      }
+    }
     for (const cmd of updates) {
-      if (gone || !consented.has(cmd.index)) {
-        if (bindings.some((b) => b.index === cmd.index)) requeue(cmd)
-        else
-          log.warn('dropping a profile update without a binding', { hardwareId, index: cmd.index })
+      if (gone || stopped()) {
+        requeue(cmd)
         continue
+      }
+      if (!consented.has(cmd.index)) {
+        // The update carries its own code, so an unbound index can still be written.
+        const consent = await session.consent({ index: cmd.index, consentCode: cmd.consentCode })
+        if (consent instanceof ConsentRejectedError) {
+          log.warn('consent rejected by the scale', { hardwareId, index: cmd.index })
+          requeue(cmd)
+          continue
+        }
+        if (consent instanceof Error) {
+          failed('consent', consent)
+          requeue(cmd)
+          continue
+        }
+        consented.add(cmd.index)
       }
       const updated = await session.updateUser(
         { index: cmd.index, consentCode: cmd.consentCode },
@@ -111,7 +132,7 @@ export function makeReadingLoop(deps: ReadingLoopDeps): ReadingLoop {
       }
       emit({ type: 'scaleUser.updated', hardwareId, index: cmd.index, revision: cmd.revision })
     }
-    if (gone) return
+    if (gone || stopped()) return
 
     const measurements = await session.collect({
       quietMs: COLLECT_QUIET_MS,

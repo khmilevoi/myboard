@@ -42,6 +42,21 @@ describe('parseGatewayConfig', () => {
       parseGatewayConfig({ ...base, HARDWARE_GATEWAY_SESSION_INTERVAL_MS: '120000' }),
     ).toMatchObject({ sessionIntervalMs: 120_000 })
   })
+  it('treats an empty or blank interval as unset', () => {
+    for (const blank of ['', '  ']) {
+      expect(
+        parseGatewayConfig({ ...base, HARDWARE_GATEWAY_SESSION_INTERVAL_MS: blank }),
+      ).toMatchObject({ sessionIntervalMs: 300_000 })
+    }
+  })
+  it('rejects an interval above the setTimeout limit', () => {
+    expect(
+      parseGatewayConfig({ ...base, HARDWARE_GATEWAY_SESSION_INTERVAL_MS: '2147483648' }),
+    ).toBeInstanceOf(GatewayConfigError)
+    expect(
+      parseGatewayConfig({ ...base, HARDWARE_GATEWAY_SESSION_INTERVAL_MS: '2147483647' }),
+    ).toMatchObject({ sessionIntervalMs: 2_147_483_647 })
+  })
   it('rejects an interval under 60 s', () => {
     for (const bad of ['59999', '0', '-1', 'abc', '1.5e5', '90000.5']) {
       expect(
