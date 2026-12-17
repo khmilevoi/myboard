@@ -326,6 +326,19 @@ describe('scale users', () => {
     expect(requested).toEqual(['h1'])
   })
 
+  it('bindings.sync requests a session for newly attached hardware without bindings', async () => {
+    const { send, requested } = setup()
+    const attachOnly: GatewayCommand = {
+      id: 'sync',
+      type: 'bindings.sync',
+      hardware: [{ hardwareId: 'h1', address, model: 'beurer-bf950' }],
+      bindings: [],
+    }
+    send(attachOnly)
+    send(attachOnly)
+    expect(requested).toEqual(['h1'])
+  })
+
   it('unpair removes the bond', async () => {
     const { send, transport, events } = setup()
     send({ id: 'x', type: 'unpair', hardwareId: 'h1', address })

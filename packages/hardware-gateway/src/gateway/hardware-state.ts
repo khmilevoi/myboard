@@ -8,7 +8,7 @@ export type ScaleUserUpdateCommand = Extract<GatewayCommand, { type: 'scaleUser.
 export type AttachedHardware = { hardwareId: string; address: BleAddress; model: HardwareModel }
 
 export type HardwareState = {
-  applySync(cmd: BindingsSyncCommand): { newlyBound: string[] }
+  applySync(cmd: BindingsSyncCommand): { newlyBound: string[]; newlyAttached: string[] }
   hardwareByAddress(address: BleAddress): AttachedHardware | null
   hardwareById(hardwareId: string): AttachedHardware | null
   attached(): AttachedHardware[]
@@ -37,6 +37,10 @@ export function makeHardwareState(): HardwareState {
     applySync(cmd) {
       const before = new Set(bindings.map((b) => profileKey(b.hardwareId, b.index)))
       const newlyBound = new Set<string>()
+      const attachedBefore = new Set(hardware.map((h) => h.hardwareId))
+      const newlyAttached = cmd.hardware
+        .map((h) => h.hardwareId)
+        .filter((id) => !attachedBefore.has(id))
       for (const b of cmd.bindings) {
         if (!before.has(profileKey(b.hardwareId, b.index))) newlyBound.add(b.hardwareId)
       }
@@ -50,7 +54,7 @@ export function makeHardwareState(): HardwareState {
       for (const key of updates.keys()) {
         if (!stillBound.has(key)) updates.delete(key)
       }
-      return { newlyBound: [...newlyBound] }
+      return { newlyBound: [...newlyBound], newlyAttached }
     },
     hardwareByAddress: (address) => hardware.find((h) => h.address === address) ?? null,
     hardwareById: (hardwareId) => hardware.find((h) => h.hardwareId === hardwareId) ?? null,
