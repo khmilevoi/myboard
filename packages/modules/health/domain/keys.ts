@@ -8,6 +8,9 @@ import type { MetricKind } from './metrics'
  */
 export const PROFILE_KEY = 'profile'
 
+/** The owner's latest imported nutrition week (v1 shape, see nutrition.ts). */
+export const NUTRITION_KEY = 'nutrition-v1'
+
 export const MAX_RANGE_MONTHS = 60
 
 /** The largest epoch milliseconds a `Date` can hold; beyond it every date field is NaN. */

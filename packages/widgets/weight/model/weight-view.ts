@@ -9,8 +9,7 @@ import type {
   WidgetModules,
 } from 'widget-runtime'
 import { reatomModule } from 'widget-sdk/modules/reatom-module'
-
-import { makeClock } from './clock'
+import { makeClock } from 'widget-sdk/reatom/make-clock'
 
 export type WeightPeriod = '30d' | '90d' | '1y'
 

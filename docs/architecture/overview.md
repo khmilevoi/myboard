@@ -58,6 +58,16 @@ and carries each module's scopes into the scoped owner list. A widget names the 
 its `client.ts`; codegen rejects a reference to a module that has no package, and reserves the
 widget directory name `module`.
 
+The `health` module (account scope only) is shared by the Вес and Питание widgets. Besides the
+scale readings it stores one weekly nutrition record per account under `nutrition-v1`
+(`packages/modules/health/domain/nutrition.ts`): a strict v1 JSON shape (unknown fields rejected,
+seven consecutive dates from a Europe/Warsaw Monday). It arrives only through the
+`importNutrition` module action, which the Питание card calls with a file the owner picks; the
+account comes from the session, never from the payload, and an older `updatedAt` or week never
+replaces a newer one. Every figure the card shows (week total, remaining = target − eaten, the
+balance over complete days that have both food and expenditure) is derived in that same domain
+file.
+
 ## Storage system (offline-first + sync)
 
 `packages/widget-runtime/src/storage` owns per-widget instance and shared scopes, the Dexie and HTTP

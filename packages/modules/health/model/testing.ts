@@ -3,8 +3,9 @@ import { createFakeStorage, makeFakeFileSlots } from 'widget-runtime/storage/tes
 import { createFakeTimer } from 'widget-runtime/timer/fakes'
 
 import { ingestMeasurement } from '../domain/ingest'
-import { PROFILE_KEY } from '../domain/keys'
+import { NUTRITION_KEY, PROFILE_KEY } from '../domain/keys'
 import type { Measurement } from '../domain/measurement'
+import type { NutritionWeek } from '../domain/nutrition'
 import type { Profile } from '../domain/profile'
 import { makeHealthModel, type HealthModel, type HealthModuleContext } from './health-model'
 
@@ -13,6 +14,8 @@ export type MakeTestHealthModelOptions = {
   measurements?: Measurement[]
   /** Seeds the profile key. Omitted, the key is absent. */
   profile?: Profile
+  /** Seeds the nutrition key. Omitted, the key is absent. */
+  nutrition?: NutritionWeek
   /** Backs the account scope (client and server). Omitted, an in-memory fake. */
   storage?: StorageApi
   /** Answers every API call. Omitted, every call resolves to `{ ok: true }`. */
@@ -36,6 +39,10 @@ export function makeTestHealthModel(options: MakeTestHealthModelOptions = {}): T
   const ready = (async (): Promise<Error | void> => {
     if (options.profile) {
       const written = await storage.set(PROFILE_KEY, options.profile)
+      if (written instanceof Error) return written
+    }
+    if (options.nutrition) {
+      const written = await storage.set(NUTRITION_KEY, options.nutrition)
       if (written instanceof Error) return written
     }
     for (const measurement of options.measurements ?? []) {
