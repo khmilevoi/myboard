@@ -5,7 +5,8 @@ import { StorageError, makeFileSlotFromApi } from 'widget-runtime'
 import { createFakeStorage, makeFakeFileSlotApi } from 'widget-runtime/storage/test/fakes'
 
 import { defaultCatProfile, type GoalEntry, type Weighing } from '../domain/cat'
-import { catGoalKey, catProfileKey, catWeightKey } from '../domain/keys'
+import { catGoalKey, catProfileKey, catStoolKey, catWeightKey } from '../domain/keys'
+import type { StoolEvent } from '../domain/stool'
 import { makeKeysDownStorage, makeTestCatsModel, type MakeTestCatsModelOptions } from './testing'
 
 const D = (iso: string) => Temporal.PlainDate.from(iso)
@@ -274,6 +275,124 @@ describe('makeCatModel read failures', () => {
       const off = cat.profile.subscribe(() => {})
       const read = wrap(() => ({ profile: cat.profile(), error: cat.loadError() }))
       await vi.waitFor(() => expect(read()).toEqual({ profile: null, error: null }))
+      off()
+    })
+  })
+})
+
+describe('makeCatModel stool log', () => {
+  const KARINA = { accountId: 'a1', name: 'Карина' }
+  // 2026-12-17 12:00 Europe/Warsaw.
+  const NOW = Date.UTC(2026, 11, 17, 11, 0, 0)
+  const HOUR = 3_600_000
+  const log = (id: string, at: number, score: number, blood = false): StoolEvent => ({
+    id,
+    ts: at,
+    op: 'log',
+    at,
+    score,
+    blood,
+    mucus: false,
+    createdBy: KARINA,
+  })
+  const EVENTS: StoolEvent[] = [
+    log('s1', NOW - 50 * HOUR, 5, true),
+    log('s2', NOW - 60 * HOUR, 2),
+    log('s3', NOW - 55 * HOUR, 3),
+    { id: 'r1', ts: NOW, op: 'remove', entryId: 's3', createdBy: KARINA },
+  ]
+
+  function makeStoolCat(seed: unknown, nowMs: number | null = NOW) {
+    const storage = createFakeStorage()
+    if (seed !== undefined) void storage.set(catStoolKey('ofelia'), seed)
+    const { model, calls } = makeTestCatsModel({
+      storage,
+      nowMs: nowMs ?? undefined,
+      profiles: { ofelia: defaultCatProfile('Офелия', 'ofelia') },
+    })
+    return { cat: model.cat('ofelia'), calls }
+  }
+
+  it('reads the active entries newest first, with the week, summary and alerts at server time', async () => {
+    const { cat } = makeStoolCat(EVENTS)
+
+    await context.start(async () => {
+      const offs = [
+        cat.stoolWeek.subscribe(() => {}),
+        cat.stoolSummary.subscribe(() => {}),
+        cat.stoolAlerts.subscribe(() => {}),
+        cat.latestStool.subscribe(() => {}),
+      ]
+      const read = wrap(() => ({
+        ids: cat.stools()?.map((entry) => entry.id),
+        latest: cat.latestStool()?.id,
+        week: cat.stoolWeek()?.map((day) => day.worst),
+        summary: cat.stoolSummary(),
+        alerts: cat.stoolAlerts().map((alert) => alert.kind),
+      }))
+
+      await vi.waitFor(() =>
+        expect(read()).toEqual({
+          ids: ['s1', 's2'],
+          latest: 's1',
+          // Both entries fall on the 15th: its worst is the bloody 5.
+          week: [null, null, null, null, 5, null, null],
+          summary: { count: 2, average: 3.5, normalShare: 0.5, bloodDays: 1 },
+          alerts: ['blood', 'noStool'],
+        }),
+      )
+      for (const off of offs) off()
+    })
+  })
+
+  it('reads an absent or junk key as an empty log, and waits for the clock', async () => {
+    const { cat } = makeStoolCat('junk', null)
+
+    await context.start(async () => {
+      const offs = [cat.stools.subscribe(() => {}), cat.stoolWeek.subscribe(() => {})]
+      const read = wrap(() => ({ stools: cat.stools(), week: cat.stoolWeek() }))
+      await vi.waitFor(() => expect(read()).toEqual({ stools: [], week: null }))
+      expect(wrap(() => cat.stoolAlerts())()).toEqual([])
+      for (const off of offs) off()
+    })
+  })
+
+  it('sends logStool and removeStool with the cat id', async () => {
+    const { cat, calls } = makeStoolCat(undefined)
+
+    await wrap(() => cat.logStool({ at: NOW, score: 2, blood: false, mucus: true }))()
+    await wrap(() => cat.removeStool('s1'))()
+
+    expect(calls).toEqual([
+      {
+        action: 'logStool',
+        payload: { catId: 'ofelia', at: NOW, score: 2, blood: false, mucus: true },
+      },
+      { action: 'removeStool', payload: { catId: 'ofelia', entryId: 's1' } },
+    ])
+  })
+
+  it('a failed stool read is the load error, and a retry loads the log', async () => {
+    const base = createFakeStorage()
+    void base.set(catStoolKey('ofelia'), EVENTS)
+    const failure = new StorageError({ reason: 'boom' })
+    const { storage, recover } = makeKeysDownStorage(base, [catStoolKey('ofelia')], failure)
+    const { model } = makeTestCatsModel({
+      storage,
+      nowMs: NOW,
+      profiles: { ofelia: defaultCatProfile('Офелия', 'ofelia') },
+    })
+    const cat = model.cat('ofelia')
+
+    await context.start(async () => {
+      const off = cat.loadError.subscribe(() => {})
+      const read = wrap(() => ({ count: cat.stools()?.length ?? null, error: cat.loadError() }))
+      const retry = wrap(() => cat.retry())
+      await vi.waitFor(() => expect(read()).toEqual({ count: null, error: failure }))
+
+      recover()
+      await retry()
+      expect(read()).toEqual({ count: 2, error: null })
       off()
     })
   })

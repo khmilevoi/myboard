@@ -58,6 +58,7 @@ describe('catalog search model', () => {
       'Общее',
     ])
     expect(groups.find((group) => group.id === 'pets')?.types.map((t) => t.id)).toEqual([
+      'cat-stool',
       'cats',
       'ofelia-poop-duty',
       'ofelia-stats',

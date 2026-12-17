@@ -120,7 +120,7 @@ export const WeighDialog = reatomMemo<WeighDialogProps>(({ form, name, open, onO
               <Input
                 id={dateId}
                 type="date"
-                className={styles.dateInput}
+                className={sheet.dateInput}
                 value={date?.toString() ?? ''}
                 max={maxDate?.toString()}
                 aria-describedby={dateNoteId}
@@ -141,7 +141,7 @@ export const WeighDialog = reatomMemo<WeighDialogProps>(({ form, name, open, onO
             )}
             <Button
               type="submit"
-              className={styles.save}
+              className={sheet.save}
               disabled={error !== null || sendableDate === null || saving}
             >
               Сохранить вес

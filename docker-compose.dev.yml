@@ -37,6 +37,7 @@ x-workspace-volumes: &workspace-volumes
   - widgets_passport_checker_node_modules:/app/packages/widgets/passport-checker/node_modules
   - widgets_weight_node_modules:/app/packages/widgets/weight/node_modules
   - widgets_nutrition_node_modules:/app/packages/widgets/nutrition/node_modules
+  - widgets_cat_stool_node_modules:/app/packages/widgets/cat-stool/node_modules
 
 services:
   valkey:
@@ -176,6 +177,7 @@ volumes:
   widgets_passport_checker_node_modules:
   widgets_weight_node_modules:
   widgets_nutrition_node_modules:
+  widgets_cat_stool_node_modules:
   redisinsight:
   browser_profile_dev:
 

@@ -25,6 +25,7 @@ import {
   LITTERS_REGISTRY_KEY,
   catGoalKey,
   catProfileKey,
+  catStoolKey,
   catWeightKey,
   commentsKey,
   ledgerKey,
@@ -41,6 +42,12 @@ import {
   type LitterRegistryEventDraft,
 } from './domain/registry'
 import { DEFAULT_LITTER_SETTINGS, DUTY_TIME_ZONE, plainDateIn } from './domain/roster'
+import {
+  STOOL_CLOCK_SKEW_MS,
+  StoolEventsSchema,
+  activeStools,
+  type StoolEventDraft,
+} from './domain/stool'
 import { readLitterSettings } from './litter-settings'
 
 const OK = { ok: true } as const
@@ -354,6 +361,70 @@ const catsServer = defineModuleServer(catsContract, {
         kg,
         createdBy: context.viewer,
       })
+      if (written instanceof Error) return written
+      return OK
+    },
+
+    // Stamped from the session like a weighing. `at` is the instant the user picked; a time past
+    // the server clock (beyond skew) would sit at the top of the log as the latest stool.
+    logStool: async ({ catId, at, score, blood, mucus }, context) => {
+      const storage = context.api.storage.shared
+      const registry = await readRegistryWith(storage, catId)
+      if (registry instanceof Error) return registry
+
+      if (at > context.now() + STOOL_CLOCK_SKEW_MS) {
+        return new PublicWidgetError({
+          code: 'future_stool',
+          status: 422,
+          publicMessage: 'A stool cannot be logged in the future',
+          meta: { catId, at },
+        })
+      }
+
+      const event: StoolEventDraft = {
+        op: 'log',
+        at,
+        score,
+        blood,
+        mucus,
+        createdBy: context.viewer,
+      }
+      const written = await storage.append(catStoolKey(catId), event)
+      if (written instanceof Error) return written
+      return OK
+    },
+
+    // Only an entry's author removes it. The removal is an event of its own; `activeStools`
+    // re-checks the author, since the key is also writable through the generic storage route.
+    removeStool: async ({ catId, entryId }, context) => {
+      const storage = context.api.storage.shared
+      const registry = await readRegistryWith(storage, catId)
+      if (registry instanceof Error) return registry
+
+      const events = await readEvents(storage, catStoolKey(catId), StoolEventsSchema)
+      if (events instanceof Error) return events
+      const entry = activeStools(events).find((candidate) => candidate.id === entryId)
+      if (entry === undefined) {
+        return new PublicWidgetError({
+          code: 'unknown_stool',
+          status: 404,
+          publicMessage: 'Unknown stool entry',
+          meta: { catId, entryId },
+        })
+      }
+
+      const author = entry.createdBy?.accountId
+      if (context.viewer === null || author === undefined || author !== context.viewer.accountId) {
+        return new PublicWidgetError({
+          code: 'not_stool_author',
+          status: 403,
+          publicMessage: 'Only the author can remove a stool entry',
+          meta: { catId, entryId },
+        })
+      }
+
+      const event: StoolEventDraft = { op: 'remove', entryId, createdBy: context.viewer }
+      const written = await storage.append(catStoolKey(catId), event)
       if (written instanceof Error) return written
       return OK
     },

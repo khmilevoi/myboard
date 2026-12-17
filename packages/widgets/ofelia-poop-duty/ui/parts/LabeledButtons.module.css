@@ -2,6 +2,7 @@
   display: flex;
   flex-direction: column;
   gap: 0.4375rem;
+  container: labeled-buttons / inline-size;
 }
 
 .primary {
@@ -70,6 +71,25 @@
 
 .secondary[data-disabled='true'] {
   opacity: 0.35;
+}
+
+/* The secondary row with an `extra` button beside it, outside the row so a confirmed day's
+   dimming does not reach it. */
+.secondaryRow {
+  display: flex;
+  gap: 0.4375rem;
+}
+
+.secondaryRow > .secondary {
+  flex: 1;
+  min-inline-size: 0;
+}
+
+/* Too narrow for «Стул» beside the two day buttons: the extra keeps only its sprite. */
+@container labeled-buttons (max-width: 17.5rem) {
+  .secondaryRow [data-slot='stool-label'] {
+    display: none;
+  }
 }
 
 .ghost {

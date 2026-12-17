@@ -14,6 +14,7 @@ import { AvatarWithBadge } from './AvatarWithBadge'
 import { CommentThread } from './CommentThread'
 import { HistoryList } from './HistoryList'
 import { MobileTabs } from './MobileTabs'
+import { StoolButton } from './StoolButton'
 import { WeekStrip } from './WeekStrip'
 
 import styles from './RichLayout.module.css'
@@ -120,6 +121,7 @@ export const RichLayout = reatomMemo<RichLayoutProps>(({ chrome }) => {
               onUndo={actions.onUndo}
               onDebt={actions.onDebt}
               onForgive={actions.onForgive}
+              extra={<StoolButton />}
             />
             <ActionErrorNote message={actionErrorMessage} />
           </div>
