@@ -25,6 +25,7 @@ import {
   LITTERS_REGISTRY_KEY,
   catGoalKey,
   catProfileKey,
+  catStoolKey,
   catWeightKey,
   commentsKey,
   ledgerKey,
@@ -41,6 +42,12 @@ import {
   type LitterRegistryEventDraft,
 } from './domain/registry'
 import { DEFAULT_LITTER_SETTINGS, DUTY_TIME_ZONE, plainDateIn } from './domain/roster'
+import {
+  STOOL_CLOCK_SKEW_MS,
+  StoolEventsSchema,
+  activeStools,
+  type StoolEventDraft,
+} from './domain/stool'
 import { readLitterSettings } from './litter-settings'
 
 const OK = { ok: true } as const
@@ -265,13 +272,18 @@ const catsServer = defineModuleServer(catsContract, {
     // The profile is written before the registry `add`: a request that fails between the two
     // leaves a profile no registry entry names, which nothing reads, never a registry id with no
     // profile behind it (the model skips such ids anyway).
-    addCat: async ({ name, litter }, context) => {
+    addCat: async ({ name, litter, birthDate, sex }, context) => {
       const storage = context.api.storage.shared
       const litterId = await resolveLitter(storage, litter)
       if (litterId instanceof Error) return litterId
 
       const catId = crypto.randomUUID()
-      const saved = await storage.set(catProfileKey(catId), defaultCatProfile(name, litterId))
+      const profile = {
+        ...defaultCatProfile(name, litterId),
+        ...(birthDate === undefined ? {} : { birthDate }),
+        ...(sex === undefined ? {} : { sex }),
+      }
+      const saved = await storage.set(catProfileKey(catId), profile)
       if (saved instanceof Error) return saved
 
       const added = await appendCatEvent(storage, { catId, op: 'add' })
@@ -333,11 +345,86 @@ const catsServer = defineModuleServer(catsContract, {
       const registry = await readRegistryWith(storage, catId)
       if (registry instanceof Error) return registry
 
+      // The history is append-only: a weighing dated after today would stay the current weight.
+      const today = plainDateIn(DUTY_TIME_ZONE, context.now())
+      if (Temporal.PlainDate.compare(Temporal.PlainDate.from(at), today) > 0) {
+        return new PublicWidgetError({
+          code: 'future_weighing',
+          status: 422,
+          publicMessage: 'A weighing cannot be dated after today',
+          meta: { catId, at },
+        })
+      }
+
       const written = await storage.append(catWeightKey(catId), {
         at,
         kg,
         createdBy: context.viewer,
       })
+      if (written instanceof Error) return written
+      return OK
+    },
+
+    // Stamped from the session like a weighing. `at` is the instant the user picked; a time past
+    // the server clock (beyond skew) would sit at the top of the log as the latest stool.
+    logStool: async ({ catId, at, score, blood, mucus }, context) => {
+      const storage = context.api.storage.shared
+      const registry = await readRegistryWith(storage, catId)
+      if (registry instanceof Error) return registry
+
+      if (at > context.now() + STOOL_CLOCK_SKEW_MS) {
+        return new PublicWidgetError({
+          code: 'future_stool',
+          status: 422,
+          publicMessage: 'A stool cannot be logged in the future',
+          meta: { catId, at },
+        })
+      }
+
+      const event: StoolEventDraft = {
+        op: 'log',
+        at,
+        score,
+        blood,
+        mucus,
+        createdBy: context.viewer,
+      }
+      const written = await storage.append(catStoolKey(catId), event)
+      if (written instanceof Error) return written
+      return OK
+    },
+
+    // Only an entry's author removes it. The removal is an event of its own; `activeStools`
+    // re-checks the author, since the key is also writable through the generic storage route.
+    removeStool: async ({ catId, entryId }, context) => {
+      const storage = context.api.storage.shared
+      const registry = await readRegistryWith(storage, catId)
+      if (registry instanceof Error) return registry
+
+      const events = await readEvents(storage, catStoolKey(catId), StoolEventsSchema)
+      if (events instanceof Error) return events
+      const entry = activeStools(events).find((candidate) => candidate.id === entryId)
+      if (entry === undefined) {
+        return new PublicWidgetError({
+          code: 'unknown_stool',
+          status: 404,
+          publicMessage: 'Unknown stool entry',
+          meta: { catId, entryId },
+        })
+      }
+
+      const author = entry.createdBy?.accountId
+      if (context.viewer === null || author === undefined || author !== context.viewer.accountId) {
+        return new PublicWidgetError({
+          code: 'not_stool_author',
+          status: 403,
+          publicMessage: 'Only the author can remove a stool entry',
+          meta: { catId, entryId },
+        })
+      }
+
+      const event: StoolEventDraft = { op: 'remove', entryId, createdBy: context.viewer }
+      const written = await storage.append(catStoolKey(catId), event)
       if (written instanceof Error) return written
       return OK
     },

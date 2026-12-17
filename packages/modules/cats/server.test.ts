@@ -15,6 +15,7 @@ import {
   LITTERS_REGISTRY_KEY,
   catGoalKey,
   catProfileKey,
+  catStoolKey,
   catWeightKey,
   ledgerKey,
   litterSettingsKey,
@@ -531,6 +532,23 @@ const litterIdsIn = (store: Map<string, unknown>) =>
   (store.get(LITTERS_REGISTRY_KEY) as { litterId: string }[]).map((event) => event.litterId)
 
 describe('cats server: registries, profile, goal and weight', () => {
+  it('applies a birth date and sex on top of the default profile', async () => {
+    const { store, context } = makeRegistryContext()
+
+    const result = await run(
+      'addCat',
+      { name: 'Буся', litter: { kind: 'new' }, birthDate: '2026-03-15', sex: 'female' },
+      context,
+    )
+
+    const { catId } = addedCat(result)
+    expect(store.get(catProfileKey(catId))).toEqual({
+      ...defaultCatProfile('Буся', litterIdsIn(store)[1]),
+      birthDate: '2026-03-15',
+      sex: 'female',
+    })
+  })
+
   it('adds a cat with a new litter: litter first, then the profile, then the registry add', async () => {
     const { store, context, writes } = makeRegistryContext()
 
@@ -574,6 +592,7 @@ describe('cats server: registries, profile, goal and weight', () => {
     expect(store.get(profileKeys[0])).toEqual(defaultCatProfile('Буся', OFELIA_ID))
     expect(writes).toEqual([`set ${profileKeys[0]}`, `append ${CATS_REGISTRY_KEY}`])
     expect(foldCatRegistry(CatRegistryEventsSchema.parse(store.get(CATS_REGISTRY_KEY)))).toEqual({
+      order: [OFELIA_ID],
       active: [OFELIA_ID],
       archived: [],
     })
@@ -590,7 +609,7 @@ describe('cats server: registries, profile, goal and weight', () => {
 
       await vi.waitFor(() =>
         expect(read()).toEqual([
-          { id: OFELIA_ID, name: 'Офелия', avatar: null, litterId: OFELIA_ID },
+          { id: OFELIA_ID, name: 'Офелия', avatar: null, litterId: OFELIA_ID, tone: 'a' },
         ]),
       )
       off()
@@ -669,12 +688,17 @@ describe('cats server: registries, profile, goal and weight', () => {
 
     expect(await run('archiveCat', { catId: 'busya' }, context)).toEqual({ ok: true })
     expect(registry()).toEqual({
+      order: [OFELIA_ID, 'busya'],
       active: [OFELIA_ID],
       archived: [{ catId: 'busya', archivedAt: expect.any(Number) }],
     })
 
     expect(await run('restoreCat', { catId: 'busya' }, context)).toEqual({ ok: true })
-    expect(registry()).toEqual({ active: [OFELIA_ID, 'busya'], archived: [] })
+    expect(registry()).toEqual({
+      order: [OFELIA_ID, 'busya'],
+      active: [OFELIA_ID, 'busya'],
+      archived: [],
+    })
   })
 
   it('keeps one cat active when the last two are archived concurrently', async () => {
@@ -707,6 +731,16 @@ describe('cats server: registries, profile, goal and weight', () => {
         createdBy: KARINA,
       },
     ])
+  })
+
+  it('refuses a weighing dated after today, and appends nothing', async () => {
+    const { store, context } = makeRegistryContext()
+
+    const result = await run('weigh', { catId: OFELIA_ID, kg: 4.32, at: '2026-06-17' }, context)
+
+    expect(result).toBeInstanceOf(PublicWidgetError)
+    expect(result).toMatchObject({ code: 'future_weighing', status: 422 })
+    expect(store.get(catWeightKey(OFELIA_ID))).toBeUndefined()
   })
 
   it('appends a goal', async () => {
@@ -775,5 +809,113 @@ describe('cats server: registries, profile, goal and weight', () => {
     ],
   ] as const)('the %s payload schema rejects a forged id', (event, payload) => {
     expect(catsActionSchemas[event].payload.safeParse(payload).success).toBe(false)
+  })
+})
+
+describe('cats server: stool', () => {
+  const LESHA = { accountId: 'a2', name: 'Леша' }
+  const STOOL = { catId: OFELIA_ID, at: NOW - 60_000, score: 3, blood: false, mucus: true }
+
+  const asViewer = (context: ModuleServerContext<'shared'>, viewer: typeof KARINA | null) =>
+    ({ ...context, viewer }) as ModuleServerContext<'shared'>
+
+  it('appends a stool stamped with the viewer, never with a payload author', async () => {
+    const { store, context } = makeRegistryContext()
+
+    expect(
+      await run('logStool', { ...STOOL, createdBy: { accountId: 'x', name: 'X' } }, context),
+    ).toEqual({ ok: true })
+    expect(store.get(catStoolKey(OFELIA_ID))).toEqual([
+      {
+        id: expect.any(String),
+        ts: expect.any(Number),
+        op: 'log',
+        at: NOW - 60_000,
+        score: 3,
+        blood: false,
+        mucus: true,
+        createdBy: KARINA,
+      },
+    ])
+  })
+
+  it('accepts a few minutes of clock skew but refuses a future stool', async () => {
+    const { store, context } = makeRegistryContext()
+
+    expect(await run('logStool', { ...STOOL, at: NOW + 60_000 }, context)).toEqual({ ok: true })
+    const result = await run('logStool', { ...STOOL, at: NOW + 3_600_000 }, context)
+
+    expect(result).toBeInstanceOf(PublicWidgetError)
+    expect(result).toMatchObject({ code: 'future_stool', status: 422 })
+    expect(store.get(catStoolKey(OFELIA_ID))).toHaveLength(1)
+  })
+
+  it('refuses an unknown cat', async () => {
+    const { store, context } = makeRegistryContext()
+
+    for (const [event, payload] of [
+      ['logStool', { ...STOOL, catId: 'ghost' }],
+      ['removeStool', { catId: 'ghost', entryId: 'id-1' }],
+    ] as const) {
+      const result = await run(event, payload, context)
+      expect(result, event).toMatchObject({ code: 'unknown_cat', status: 404 })
+    }
+    expect(store.get(catStoolKey(OFELIA_ID))).toBeUndefined()
+  })
+
+  it.each([{ score: 0 }, { score: 8 }, { score: 2.5 }, { blood: 'yes' }, { at: -1 }])(
+    'the logStool payload schema rejects %o',
+    (patch) => {
+      expect(catsActionSchemas.logStool.payload.safeParse({ ...STOOL, ...patch }).success).toBe(
+        false,
+      )
+    },
+  )
+
+  it("removes the viewer's own entry with a removal event", async () => {
+    const { store, context } = makeRegistryContext()
+    await run('logStool', STOOL, context)
+    const [logged] = store.get(catStoolKey(OFELIA_ID)) as { id: string }[]
+
+    expect(await run('removeStool', { catId: OFELIA_ID, entryId: logged.id }, context)).toEqual({
+      ok: true,
+    })
+    expect((store.get(catStoolKey(OFELIA_ID)) as unknown[]).at(-1)).toEqual({
+      id: expect.any(String),
+      ts: expect.any(Number),
+      op: 'remove',
+      entryId: logged.id,
+      createdBy: KARINA,
+    })
+  })
+
+  it("refuses to remove someone else's entry with a 403, and an unknown one with a 404", async () => {
+    const { store, context } = makeRegistryContext()
+    await run('logStool', STOOL, context)
+    const [logged] = store.get(catStoolKey(OFELIA_ID)) as { id: string }[]
+
+    for (const viewer of [LESHA, null]) {
+      const result = await run(
+        'removeStool',
+        { catId: OFELIA_ID, entryId: logged.id },
+        asViewer(context, viewer),
+      )
+      expect(result).toBeInstanceOf(PublicWidgetError)
+      expect(result).toMatchObject({ code: 'not_stool_author', status: 403 })
+    }
+
+    const unknown = await run('removeStool', { catId: OFELIA_ID, entryId: 'nope' }, context)
+    expect(unknown).toMatchObject({ code: 'unknown_stool', status: 404 })
+    expect(store.get(catStoolKey(OFELIA_ID))).toHaveLength(1)
+  })
+
+  it('answers 404 for an entry already removed', async () => {
+    const { context, store } = makeRegistryContext()
+    await run('logStool', STOOL, context)
+    const [logged] = store.get(catStoolKey(OFELIA_ID)) as { id: string }[]
+    await run('removeStool', { catId: OFELIA_ID, entryId: logged.id }, context)
+
+    const again = await run('removeStool', { catId: OFELIA_ID, entryId: logged.id }, context)
+    expect(again).toMatchObject({ code: 'unknown_stool', status: 404 })
   })
 })

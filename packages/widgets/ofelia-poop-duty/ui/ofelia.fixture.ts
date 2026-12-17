@@ -1,11 +1,17 @@
-import { atom } from '@reatom/core'
+import { atom, computed } from '@reatom/core'
+import type { CatSummary, LitterModel } from 'module-cats'
+import type { LitterCardChoice, LitterOption } from 'module-cats/card-choice'
+import { defaultCatProfile } from 'module-cats/domain/cat'
 import { DEFAULT_LITTER_SETTINGS, otherPerson } from 'module-cats/domain/roster'
 import type { Person } from 'module-cats/domain/roster'
+import { makeLitterStool } from 'module-cats/litter-stool'
+import { makeTestCatsModel } from 'module-cats/testing'
+import type { CatSwitcherManage } from 'module-cats/ui/CatSwitcher'
 import type { BoardMember } from 'widget-runtime'
 
 import type { CommentView } from '../model/ofelia-comments'
 import type { HistoryDayGroup } from '../model/ofelia-duty'
-import type { OfeliaContextValue } from './ofelia-context'
+import type { OfeliaCard, OfeliaContextValue } from './ofelia-context'
 import type {
   DebtBalanceEntry,
   OfeliaActions,
@@ -151,7 +157,87 @@ export function makeOfeliaView(o: OfeliaViewOverrides = {}): OfeliaViewModel {
   }
 }
 
+const OFELIA_CAT: CatSummary = {
+  id: 'ofelia',
+  name: 'Офелия',
+  avatar: null,
+  litterId: 'ofelia',
+  tone: 'a',
+}
+const BUSYA_CAT: CatSummary = {
+  id: 'busya',
+  name: 'Буся',
+  avatar: null,
+  litterId: 'busya',
+  tone: 'b',
+}
+
+export const OFELIA_LITTER: LitterOption = {
+  id: 'ofelia',
+  title: 'Лоток · Офелия',
+  catIds: ['ofelia'],
+  cats: [OFELIA_CAT],
+}
+export const BUSYA_LITTER: LitterOption = {
+  id: 'busya',
+  title: 'Лоток · Буся',
+  catIds: ['busya'],
+  cats: [BUSYA_CAT],
+}
+/** One litter shared by Ofelia and Busya. */
+export const SHARED_LITTER: LitterOption = {
+  id: 'shared',
+  title: 'Лоток · Офелия и Буся',
+  catIds: ['ofelia', 'busya'],
+  cats: [
+    { ...OFELIA_CAT, litterId: 'shared' },
+    { ...BUSYA_CAT, litterId: 'shared' },
+  ],
+}
+
+/** 2026-12-17 12:00 in Warsaw: the stool sheet's default "when". */
+export const FIXTURE_NOW_MS =
+  Temporal.PlainDateTime.from('2026-12-17T12:00').toZonedDateTime('Europe/Warsaw').epochMilliseconds
+
+type OfeliaCardOverrides = {
+  options?: LitterOption[]
+  currentId?: string
+  choose?: (id: string) => Promise<void>
+  manage?: CatSwitcherManage
+  /** Answers the stool sheet's cats-module calls; omitted, every call succeeds. */
+  invoke?: (action: string, payload: unknown) => Promise<unknown>
+}
+
+/** A card choice over fixed litters, the first one current; its litter has the default rotation. */
+export function makeOfeliaCard(o: OfeliaCardOverrides = {}): OfeliaCard {
+  const options = o.options ?? [OFELIA_LITTER]
+  const current = options.find((option) => option.id === o.currentId) ?? options[0] ?? null
+  const settings = computed(() => DEFAULT_LITTER_SETTINGS, 'fixture.litterSettings')
+  const choice: LitterCardChoice = {
+    options: computed(() => options, 'fixture.litterOptions'),
+    current: computed(() => current, 'fixture.litterCurrent'),
+    canSwitch: computed(() => options.length > 1, 'fixture.litterCanSwitch'),
+    choose: o.choose ?? (async () => {}),
+    litter: computed(() => ({ settings }) as unknown as LitterModel, 'fixture.litterModel'),
+  }
+  const { model } = makeTestCatsModel({
+    nowMs: FIXTURE_NOW_MS,
+    invoke: o.invoke,
+    profiles: {
+      ofelia: defaultCatProfile('Офелия', 'ofelia'),
+      busya: defaultCatProfile('Буся', 'busya'),
+    },
+  })
+  const stool = makeLitterStool({
+    model: atom(model, 'fixture.catsModel'),
+    cats: computed(() => current?.cats ?? [], 'fixture.litterCats'),
+    name: 'fixture.stool',
+  })
+  return { choice, manage: o.manage ?? { kind: 'hint' }, stool }
+}
+
 type MakeOfeliaValueOptions = {
+  card?: OfeliaCard
   view?: OfeliaViewModel
   history?: HistoryDayGroup[]
   today?: Temporal.PlainDate
@@ -165,6 +251,7 @@ type MakeOfeliaValueOptions = {
 
 export function makeOfeliaValue(o: MakeOfeliaValueOptions = {}): OfeliaContextValue {
   return {
+    card: o.card ?? makeOfeliaCard(),
     view: o.view ?? makeOfeliaView(),
     history: atom<HistoryDayGroup[]>(o.history ?? [], 'fixture.history'),
     today: atom<Temporal.PlainDate | null>(

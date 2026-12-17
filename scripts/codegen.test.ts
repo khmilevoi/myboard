@@ -55,6 +55,11 @@ describe('codegen emitters', () => {
     expect(out).not.toContain('/ui')
   })
 
+  it('emits the catalog group only when a widget declares one', () => {
+    expect(emitCatalog(metas)).not.toContain('group:')
+    expect(emitCatalog([{ ...metas[0]!, group: 'general' }])).toContain('group: "general",')
+  })
+
   it('defers loading remote client definitions until the component loader runs', () => {
     const out = emitCatalog(metas)
     expect(out).toContain('loadComponent: () => loadRemoteModule("clock")')
@@ -270,6 +275,8 @@ describe('codegen generation', () => {
 
   it.each([
     "icon: 'bad-icon'",
+    "icon: 'Clock', group: 42",
+    "icon: 'Clock', group: 'bad group'",
     "icon: 'Clock', defaultSize: { w: 1, h: 1, minW: 0 }",
     "icon: 'Clock', defaultSize: { w: 1, h: 1, minH: Infinity }",
   ])('rejects client metadata that cannot be emitted safely: %s', async (fields) => {

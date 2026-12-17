@@ -93,6 +93,12 @@
       "title": "12 Оборудование",
       "name": "12 Оборудование",
       "kind": "page"
+    },
+    {
+      "path": "13 Виджет - Питание.dc.html",
+      "title": "13 Виджет — Питание",
+      "name": "13 Виджет — Питание",
+      "kind": "page"
     }
   ],
   "migratorVersion": "artifact-migrator (claude-design-backend 1a1b12dd776d)",

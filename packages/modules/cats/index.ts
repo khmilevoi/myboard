@@ -13,3 +13,6 @@ export type {
   LitterWeekComments,
   ToHistoryGroupsOptions,
 } from './model'
+export type { StoolInput } from './model'
+export type { CatTone } from './domain/cat'
+export type { GoalHint, GoalHintReason } from './domain/goal-hint'

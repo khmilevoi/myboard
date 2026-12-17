@@ -6,6 +6,7 @@ import {
   catalogQuery,
   closeAddWidgetMenu,
   filteredWidgetTypes,
+  groupedWidgetTypes,
   isAddWidgetMenuOpen,
   openAddWidgetMenu,
   toggleAddWidgetMenu,
@@ -45,6 +46,31 @@ describe('catalog search model', () => {
 
     catalogQuery.set('очередь')
     expect(filteredWidgetTypes().map((t) => t.id)).toEqual(['ofelia-poop-duty'])
+  })
+
+  it('splits the catalog into sections in a fixed order', () => {
+    catalogQuery.set('')
+    const groups = groupedWidgetTypes()
+    expect(groups.map((group) => group.title)).toEqual([
+      'Питомцы',
+      'Здоровье',
+      'Документы',
+      'Общее',
+    ])
+    expect(groups.find((group) => group.id === 'pets')?.types.map((t) => t.id)).toEqual([
+      'cat-stool',
+      'cats',
+      'ofelia-poop-duty',
+      'ofelia-stats',
+    ])
+    expect(groups.find((group) => group.id === 'general')?.types.map((t) => t.id)).toEqual([
+      'clock',
+    ])
+  })
+
+  it('drops sections the search leaves empty', () => {
+    catalogQuery.set('часы')
+    expect(groupedWidgetTypes().map((group) => group.id)).toEqual(['general'])
   })
 
   it('clears the query when the menu closes', () => {

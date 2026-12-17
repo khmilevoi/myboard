@@ -1,0 +1,64 @@
+/* The stool sheet's segmented choice. The design's `--surface-2` is the code's `--secondary` and
+   `--text-2` is `--text-dim`. */
+.group {
+  display: grid;
+  gap: 3px;
+  inline-size: 100%;
+  padding: 3px;
+  border: 1px solid var(--border);
+  border-radius: 11px;
+  background: var(--secondary);
+}
+
+.item {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  min-inline-size: 0;
+  min-block-size: 44px;
+  padding: 0 8px;
+  border: 0;
+  border-radius: 8px;
+  background: transparent;
+  font-family: var(--font-ui);
+  font-size: 13px;
+  font-weight: 600;
+  color: var(--text-dim);
+  cursor: pointer;
+}
+
+.item > svg {
+  flex: none;
+  inline-size: 12px;
+  block-size: 12px;
+}
+
+.text {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+/* The chosen option is a raised surface outlined in `--border-strong`: in dark `--surface` and the
+   track's `--secondary` are a step apart, so the fill alone does not read as chosen. */
+.item[data-state='on'] {
+  background: var(--surface);
+  color: var(--text);
+  box-shadow:
+    inset 0 0 0 1px var(--border-strong),
+    var(--shadow-card);
+}
+
+.item[data-state='on'][data-tone='alarm'] {
+  background: var(--destructive-soft);
+  color: var(--destructive);
+  box-shadow:
+    inset 0 0 0 1px color-mix(in oklch, var(--destructive) 45%, transparent),
+    var(--shadow-card);
+}
+
+.item:focus-visible {
+  outline: 2px solid var(--ring);
+  outline-offset: 1px;
+}

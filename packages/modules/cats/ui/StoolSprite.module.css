@@ -1,0 +1,12 @@
+.drop {
+  flex: none;
+  inline-size: 9px;
+  block-size: 12px;
+  color: var(--destructive);
+}
+
+.sprite {
+  display: block;
+  object-fit: contain;
+  user-select: none;
+}

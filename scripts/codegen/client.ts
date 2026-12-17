@@ -24,6 +24,7 @@ type WidgetClientLike = {
   defaultSize: { w: number; h: number; minW?: number; minH?: number }
   tiers?: unknown
   icon: string
+  group?: string
   loadComponent: unknown
   modules?: { id: string }[]
 }
@@ -49,7 +50,7 @@ export function emitCatalog(metas: WidgetMeta[]) {
     title: ${JSON.stringify(meta.title)},
     description: ${JSON.stringify(meta.description)},
     defaultSize: ${stableJson(meta.defaultSize).replace(/\n/g, '\n    ')},
-    icon: ${JSON.stringify(meta.icon)},${meta.modules?.length ? `\n    modules: ${JSON.stringify(meta.modules)},` : ''}${meta.tiers ? `\n    tiers: ${stableJson(meta.tiers).replace(/\n/g, '\n    ')},` : ''}
+    icon: ${JSON.stringify(meta.icon)},${meta.group ? `\n    group: ${JSON.stringify(meta.group)},` : ''}${meta.modules?.length ? `\n    modules: ${JSON.stringify(meta.modules)},` : ''}${meta.tiers ? `\n    tiers: ${stableJson(meta.tiers).replace(/\n/g, '\n    ')},` : ''}
     loadComponent: () => loadRemoteModule(${JSON.stringify(meta.dir)}),
   })`,
     )
@@ -167,6 +168,8 @@ function isWidgetClientLike(value: unknown): value is WidgetClientLike {
     typeof definition.description === 'string' &&
     typeof definition.icon === 'string' &&
     isJavaScriptIdentifier(definition.icon) &&
+    (definition.group === undefined ||
+      (typeof definition.group === 'string' && isJavaScriptIdentifier(definition.group))) &&
     typeof definition.loadComponent === 'function' &&
     typeof dimensions.w === 'number' &&
     Number.isFinite(dimensions.w) &&
@@ -193,6 +196,7 @@ function extractWidgetMeta(
     defaultSize: value.defaultSize,
     tiers: value.tiers,
     icon: value.icon,
+    ...(value.group === undefined ? {} : { group: value.group }),
     ...(value.modules === undefined
       ? {}
       : { modules: value.modules.map((reference) => reference.id) }),
