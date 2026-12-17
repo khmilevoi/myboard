@@ -243,3 +243,49 @@ describe('health model profile', () => {
     expect(result).toBe(failure)
   })
 })
+
+describe('health model nutrition', () => {
+  const WEEK = {
+    version: 1 as const,
+    updatedAt: '2026-12-17T11:40:00Z',
+    weekStart: '2026-12-14',
+    targetKcal: null,
+    days: Array.from({ length: 7 }, (_, i) => ({
+      date: `2026-12-${14 + i}`,
+      kcal: null,
+      estimated: false,
+      complete: false,
+      expenditureKcal: null,
+    })),
+    workouts: null,
+    workoutGoal: 4 as const,
+  }
+
+  it('mirrors the stored week and resolves an absent key to null', async () => {
+    const empty = makeTestHealthModel()
+    await context.start(async () => {
+      const off = empty.model.nutrition.subscribe(() => {})
+      const read = wrap(() => empty.model.nutrition.isLoading())
+      await vi.waitFor(() => expect(read()).toBe(false))
+      off()
+    })
+    context.reset()
+
+    const { model, ready } = makeTestHealthModel({ nutrition: WEEK })
+    await ready
+    await context.start(async () => {
+      const off = model.nutrition.subscribe(() => {})
+      const read = wrap(() => model.nutrition())
+      await vi.waitFor(() => expect(read()).toEqual(WEEK))
+      off()
+    })
+  })
+
+  it('sends imports through the importNutrition action', async () => {
+    const { model, calls } = makeTestHealthModel({ invoke: async () => ({ stored: true }) })
+    await context.start(async () => {
+      expect(await model.importNutrition(WEEK)).toEqual({ stored: true })
+    })
+    expect(calls).toEqual([{ action: 'importNutrition', payload: WEEK }])
+  })
+})

@@ -6,15 +6,18 @@ import type { ModuleContext } from 'widget-runtime/define-module'
 import type { z } from 'zod'
 
 import type { healthActionSchemas } from '../domain/actions'
-import { PROFILE_KEY, latestKey, monthKeysInRange } from '../domain/keys'
+import { NUTRITION_KEY, PROFILE_KEY, latestKey, monthKeysInRange } from '../domain/keys'
 import { MeasurementLedgerSchema, MeasurementSchema, type Measurement } from '../domain/measurement'
 import type { MetricKind } from '../domain/metrics'
+import { NutritionWeekSchema, type NutritionWeek } from '../domain/nutrition'
 import { ProfileSchema, type Profile } from '../domain/profile'
 import { mergeSeries } from '../domain/series'
 
 export type HealthModuleContext = ModuleContext<typeof healthActionSchemas, 'account'>
 
 export type HealthRange = { from: number; to: number }
+
+export type NutritionImportResult = { stored: boolean; reason?: 'older' | 'future' }
 
 export type HealthModel = {
   /** The account's profile; null until loaded or while none is stored. */
@@ -28,9 +31,16 @@ export type HealthModel = {
   series(kind: MetricKind, range: AtomLike<HealthRange>): Computed<Measurement[] | null>
   /** First storage read error among the month ledgers in range; null when none failed. */
   rangeError(range: AtomLike<HealthRange>): Computed<StorageError | null>
+  /**
+   * The owner's imported nutrition week; null while none is stored. Tell "not loaded yet" from
+   * "absent" with `isLoading`.
+   */
+  nutrition: Atom<NutritionWeek | null> & StorageKeyReadonlyExt
   /** Re-fetches every key atom (profile, latest, months) whose initial read failed. */
   retry: Action<[], Promise<void>>
   setProfile(profile: Profile): Promise<ModuleApiError | void>
+  /** Sends a parsed week to the server, which stores it in the session's own account. */
+  importNutrition(week: NutritionWeek): Promise<ModuleApiError | NutritionImportResult>
 }
 
 export function makeHealthModel(context: HealthModuleContext): HealthModel {
@@ -71,6 +81,16 @@ export function makeHealthModel(context: HealthModuleContext): HealthModel {
     }),
   )
   track(profile, PROFILE_KEY, ProfileSchema, null)
+
+  const nutrition = atom<NutritionWeek | null>(null, 'health.nutrition').extend(
+    withStorageKeyReadonly({
+      api: server,
+      key: NUTRITION_KEY,
+      schema: NutritionWeekSchema,
+      fallback: null,
+    }),
+  )
+  track(nutrition, NUTRITION_KEY, NutritionWeekSchema, null)
 
   // One atom per key for the model's lifetime: every consumer shares one subscription, opened by
   // the atom's connect hook when the first subscriber arrives. A missing key resolves to the
@@ -146,5 +166,10 @@ export function makeHealthModel(context: HealthModuleContext): HealthModel {
     if (result instanceof Error) return result
   }
 
-  return { profile, latest, series, rangeError, retry, setProfile }
+  // The stored key changes on the server; the atom follows it through its subscription.
+  const importNutrition = async (
+    week: NutritionWeek,
+  ): Promise<ModuleApiError | NutritionImportResult> => wrap(api.invoke('importNutrition', week))
+
+  return { profile, latest, series, rangeError, nutrition, retry, setProfile, importNutrition }
 }
