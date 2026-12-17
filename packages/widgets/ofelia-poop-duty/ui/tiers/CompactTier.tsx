@@ -9,6 +9,7 @@ import { useOfelia } from '../ofelia-context'
 import { ActionButtons } from '../parts/ActionButtons'
 import { ActionErrorNote } from '../parts/ActionErrorNote'
 import { Avatar } from '../parts/Avatar'
+import { StoolButton } from '../parts/StoolButton'
 
 import styles from './CompactTier.module.css'
 
@@ -61,6 +62,7 @@ export const CompactTier = reatomMemo<CompactTierProps>(({ chrome }) => {
             onUndo={actions.onUndo}
             onDebt={actions.onDebt}
             onForgive={actions.onForgive}
+            extra={<StoolButton />}
           />
           <ActionErrorNote message={actionErrorMessage} />
         </>

@@ -1,3 +1,4 @@
+import type { ReactNode } from 'react'
 import { reatomMemo } from 'widget-sdk/reatom/reatom-memo'
 
 import { IconButtons } from './IconButtons'
@@ -14,6 +15,8 @@ export type ActionButtonsProps = {
   debtLabel?: string
   forgiveLabel?: string
   showNotes?: boolean
+  /** The labeled row's extra secondary button; the icon row has no room for it. */
+  extra?: ReactNode
   onConfirm: () => void
   onUndo: () => void
   onDebt: () => void
@@ -48,6 +51,7 @@ export const ActionButtons = reatomMemo<ActionButtonsProps>(({ className, compac
       debtLabel={rest.debtLabel}
       forgiveLabel={rest.forgiveLabel}
       showNotes={rest.showNotes}
+      extra={rest.extra}
       onConfirm={rest.onConfirm}
       onUndo={rest.onUndo}
       onDebt={rest.onDebt}

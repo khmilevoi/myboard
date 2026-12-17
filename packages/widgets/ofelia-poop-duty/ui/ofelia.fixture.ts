@@ -1,8 +1,11 @@
 import { atom, computed } from '@reatom/core'
 import type { CatSummary, LitterModel } from 'module-cats'
 import type { LitterCardChoice, LitterOption } from 'module-cats/card-choice'
+import { defaultCatProfile } from 'module-cats/domain/cat'
 import { DEFAULT_LITTER_SETTINGS, otherPerson } from 'module-cats/domain/roster'
 import type { Person } from 'module-cats/domain/roster'
+import { makeLitterStool } from 'module-cats/litter-stool'
+import { makeTestCatsModel } from 'module-cats/testing'
 import type { CatSwitcherManage } from 'module-cats/ui/CatSwitcher'
 import type { BoardMember } from 'widget-runtime'
 
@@ -181,12 +184,28 @@ export const BUSYA_LITTER: LitterOption = {
   catIds: ['busya'],
   cats: [BUSYA_CAT],
 }
+/** One litter shared by Ofelia and Busya. */
+export const SHARED_LITTER: LitterOption = {
+  id: 'shared',
+  title: 'Лоток · Офелия и Буся',
+  catIds: ['ofelia', 'busya'],
+  cats: [
+    { ...OFELIA_CAT, litterId: 'shared' },
+    { ...BUSYA_CAT, litterId: 'shared' },
+  ],
+}
+
+/** 2026-12-17 12:00 in Warsaw: the stool sheet's default "when". */
+export const FIXTURE_NOW_MS =
+  Temporal.PlainDateTime.from('2026-12-17T12:00').toZonedDateTime('Europe/Warsaw').epochMilliseconds
 
 type OfeliaCardOverrides = {
   options?: LitterOption[]
   currentId?: string
   choose?: (id: string) => Promise<void>
   manage?: CatSwitcherManage
+  /** Answers the stool sheet's cats-module calls; omitted, every call succeeds. */
+  invoke?: (action: string, payload: unknown) => Promise<unknown>
 }
 
 /** A card choice over fixed litters, the first one current; its litter has the default rotation. */
@@ -201,7 +220,20 @@ export function makeOfeliaCard(o: OfeliaCardOverrides = {}): OfeliaCard {
     choose: o.choose ?? (async () => {}),
     litter: computed(() => ({ settings }) as unknown as LitterModel, 'fixture.litterModel'),
   }
-  return { choice, manage: o.manage ?? { kind: 'hint' } }
+  const { model } = makeTestCatsModel({
+    nowMs: FIXTURE_NOW_MS,
+    invoke: o.invoke,
+    profiles: {
+      ofelia: defaultCatProfile('Офелия', 'ofelia'),
+      busya: defaultCatProfile('Буся', 'busya'),
+    },
+  })
+  const stool = makeLitterStool({
+    model: atom(model, 'fixture.catsModel'),
+    cats: computed(() => current?.cats ?? [], 'fixture.litterCats'),
+    name: 'fixture.stool',
+  })
+  return { choice, manage: o.manage ?? { kind: 'hint' }, stool }
 }
 
 type MakeOfeliaValueOptions = {

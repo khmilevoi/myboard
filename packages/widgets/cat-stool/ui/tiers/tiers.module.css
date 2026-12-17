@@ -1,0 +1,108 @@
+/* The «Стул» tiers. The design's `--surface-2` is the code's `--secondary` and `--text-2` is
+   `--text-dim`. */
+
+.standard,
+.compact,
+.full {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  block-size: 100%;
+  padding: 14px;
+  overflow: hidden;
+}
+
+.compact {
+  gap: 10px;
+  container-type: size;
+}
+
+.spacer {
+  flex: 1;
+  min-block-size: 0;
+}
+
+.empty {
+  margin: 0;
+  padding: 6px 0;
+  font-size: 12.5px;
+  line-height: 1.45;
+  color: var(--text-dim);
+  text-align: center;
+}
+
+/* The first alert only where the drawn compact card (268 × 236) has room under the entry; the
+   week strip and the other alerts only on a card as tall as a phone's single column. */
+@container (max-height: 250px) {
+  .compactAlert {
+    display: none;
+  }
+}
+
+@container (max-height: 379px) {
+  .compactTall {
+    display: none;
+  }
+}
+
+.tiny {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 2px;
+  block-size: 100%;
+  padding: 10px;
+  overflow: hidden;
+}
+
+.tinySprite {
+  inline-size: 44px;
+  block-size: 44px;
+}
+
+.tinyScore {
+  font-size: 22px;
+  font-weight: 700;
+  line-height: 1.1;
+}
+
+.tiny[data-alarm='true'] .tinyScore {
+  color: var(--destructive);
+}
+
+.tinyLabel {
+  font-size: 11px;
+  color: var(--text-3);
+}
+
+.scroll {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  gap: 12px;
+  min-block-size: 0;
+  margin: 0 -14px;
+  padding: 0 14px;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+}
+
+.period {
+  margin: 0;
+  font-family: var(--font-mono);
+  font-size: 11px;
+  font-weight: 500;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  color: var(--text-3);
+}
+
+/* Fullscreen on a wide screen: a readable column, not a 1 000 px stretch. */
+@media (min-width: 720px) {
+  .full {
+    inline-size: min(100%, 640px);
+    margin-inline: auto;
+  }
+}

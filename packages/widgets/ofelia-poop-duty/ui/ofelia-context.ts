@@ -1,5 +1,6 @@
 import type { AtomLike } from '@reatom/core'
 import type { LitterCardChoice } from 'module-cats/card-choice'
+import type { LitterStool } from 'module-cats/litter-stool'
 import type { CatSwitcherManage } from 'module-cats/ui/CatSwitcher'
 import { createContext, useContext } from 'react'
 import type { BoardMember } from 'widget-runtime'
@@ -8,8 +9,8 @@ import type { CommentView } from '../model/ofelia-comments'
 import type { HistoryDayGroup } from '../model/ofelia-duty'
 import type { OfeliaActions, OfeliaViewModel, OfeliaWeekNav } from './view-model'
 
-/** This card's litter choice, and what its switcher offers below the litters. */
-export type OfeliaCard = { choice: LitterCardChoice; manage: CatSwitcherManage }
+/** This card's litter choice, what its switcher offers below the litters, and its «Стул» sheet. */
+export type OfeliaCard = { choice: LitterCardChoice; manage: CatSwitcherManage; stool: LitterStool }
 
 export type OfeliaContextValue = {
   card: OfeliaCard

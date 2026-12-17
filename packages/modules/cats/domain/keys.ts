@@ -56,6 +56,11 @@ export function catWeightKey(catId: string): string {
   return catKey(catId, 'weight')
 }
 
+/** The append-only stool log: logged entries and their removals (`./stool`). */
+export function catStoolKey(catId: string): string {
+  return catKey(catId, 'stool')
+}
+
 /**
  * The cat's avatar is a file slot, not a storage value: the slot key below is stored at
  * `m:cats:s:@files/cat/<catId>/avatar` and its `FileRef` is the only source of truth (the profile's

@@ -34,6 +34,8 @@ export type MakeTestCatsModelOptions = {
   profiles?: Record<string, CatProfile>
   /** The server-time "today". Omitted, the clock has not synced yet. */
   todayIso?: string
+  /** The server time, epoch ms. Omitted, `nowMs()` reads null. */
+  nowMs?: number
   /** Answers every API call. Omitted, every call resolves to `{ ok: true }`. */
   invoke?: (action: string, payload: unknown) => Promise<unknown>
   /** Backs the shared scope (client and server). Omitted, an in-memory fake. */
@@ -82,6 +84,7 @@ export function makeTestCatsModel(options: MakeTestCatsModelOptions = {}): TestC
     api,
     timer: createFakeTimer({
       today: options.todayIso ? Temporal.PlainDate.from(options.todayIso) : null,
+      nowMs: options.nowMs,
     }),
     identity: options.identity ?? makeStaticWidgetIdentity(),
   })
