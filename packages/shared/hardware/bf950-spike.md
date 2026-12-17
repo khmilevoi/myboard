@@ -61,7 +61,7 @@ below are placeholders: `<scale>` is the scale's public address, `<pi>` the Pi's
 - When a known person steps on, the display shows `Pin`, the user slot, the initials (`AK`) and
   that user's 4-digit consent code. This is how an **existing** user (here created earlier,
   outside the board) is attached: the person reads the code off the display.
-- UDS Consent `02 <index> <code LE16>` (user 1, code 2294 → `02 01 f6 08`) is answered with the
+- UDS Consent `02 <index> <code LE16>` (for example user 1, code 4817 → `02 01 d1 12`; the real code is not recorded) is answered with the
   User Control Point indication `20 02 01` (response, Consent, success). It does not change the
   profile and is needed again on every connection before user data or readings flow.
 - After Consent, user 1 read back: date of birth `d0 07 01 12` (2000-01-18), gender `00` (male),

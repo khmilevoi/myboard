@@ -187,7 +187,7 @@ test('a Just Works scale (BF 950) bonds with no PIN and attaches an existing pro
       hardware.dialog.getByText(/Встаньте на весы: на экране появятся «Pin», номер профиля/),
     ).toBeVisible()
     await hardware.dialog.getByTestId('hardware-wizard-profile-1').click()
-    await hardware.dialog.getByLabel('Код согласия').fill('2294')
+    await hardware.dialog.getByLabel('Код согласия').fill('4817')
     await hardware.button('Подключить профиль').click()
 
     const attach = await stream.nextCommand('scaleUser.attach')
@@ -195,7 +195,7 @@ test('a Just Works scale (BF 950) bonds with no PIN and attaches an existing pro
       hardwareId,
       address: SCALE_ADDRESS,
       index: 1,
-      consentCode: '2294',
+      consentCode: '4817',
     })
     await postGatewayEvents(gateway, [{ type: 'scaleUser.attached', commandId: attach.id }])
     await expect(hardware.wizardStep).toHaveAttribute('data-step', 'done')
