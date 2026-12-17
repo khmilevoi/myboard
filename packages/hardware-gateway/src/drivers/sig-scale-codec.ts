@@ -20,8 +20,16 @@ const KJ_PER_KCAL = 4.184
 
 /** The scale stores the time the gateway wrote into it, which is the gateway's local time. */
 export function scaleTimeToEpochMs(t: ScaleLocalTime): number {
-  return new Date(t.year, t.month - 1, t.day, t.hours, t.minutes, t.seconds).getTime()
+  // setFullYear, because the Date constructor maps years 0-99 to 19xx.
+  const d = new Date(2000, 0, 1, 0, 0, 0, 0)
+  d.setFullYear(t.year, t.month - 1, t.day)
+  d.setHours(t.hours, t.minutes, t.seconds, 0)
+  return d.getTime()
 }
+
+/** SIG Date Time: year before 1582, month 0 or day 0 means "unknown". */
+const knownTime = (t: ScaleLocalTime): ScaleLocalTime | null =>
+  t.year < 1582 || t.month === 0 || t.day === 0 ? null : t
 
 const truncated = (what: string) => new DriverProtocolError({ reason: `${what} is truncated` })
 
@@ -51,7 +59,8 @@ function readTime(r: Reader): ScaleLocalTime {
 }
 
 export type WeightMeasurement = {
-  weightKg: number
+  /** Null for the SIG "measurement unsuccessful" value 0xFFFF. */
+  weightKg: number | null
   takenAt: ScaleLocalTime | null
   userIndex: number | null
   bmi: number | null
@@ -66,11 +75,11 @@ export function decodeWeightMeasurement(
   const flags = r.u8()
   const imperial = (flags & 0x01) !== 0
   const raw = r.u16()
-  const weightKg = imperial ? raw * 0.01 * LB_TO_KG : raw * 0.005
+  const weightKg = raw === 0xffff ? null : imperial ? raw * 0.01 * LB_TO_KG : raw * 0.005
 
   const hasTime = (flags & 0x02) !== 0
   if (hasTime && !r.has(7)) return truncated('weight measurement')
-  const takenAt = hasTime ? readTime(r) : null
+  const takenAt = hasTime ? knownTime(readTime(r)) : null
 
   const hasUser = (flags & 0x04) !== 0
   if (hasUser && !r.has(1)) return truncated('weight measurement')
@@ -105,6 +114,7 @@ export function decodeBodyComposition(bytes: Uint8Array): BodyComposition | Driv
   const imperial = (flags & 0x0001) !== 0
   const mass = (raw: number) => (imperial ? raw * 0.01 * LB_TO_KG : raw * 0.005)
   const bit = (n: number) => (flags & (1 << n)) !== 0
+  if (bit(12)) return new DriverProtocolError({ reason: 'multi-packet body composition' })
 
   const fatRaw = r.u16()
   const bodyFatPct = fatRaw === 0xffff ? null : fatRaw * 0.1
@@ -113,7 +123,7 @@ export function decodeBodyComposition(bytes: Uint8Array): BodyComposition | Driv
   // Layout after body fat: time (bit1), user (2), BMR (3), muscle % (4), muscle mass (5),
   // fat free mass (6), soft lean mass (7), body water mass (8), impedance (9), weight (10), height (11).
   if (take(7, bit(1)) === null) return truncated('body composition')
-  const takenAt = bit(1) ? readTime(r) : null
+  const takenAt = bit(1) ? knownTime(readTime(r)) : null
   if (take(1, bit(2)) === null) return truncated('body composition')
   const userRaw = bit(2) ? r.u8() : null
 
@@ -131,6 +141,9 @@ export function decodeBodyComposition(bytes: Uint8Array): BodyComposition | Driv
     const raw = f(n)
     return raw === null ? null : fn(raw)
   }
+  // 0xfff0-0xffff are SIG special values (invalid / out of range); 0 is a real reading.
+  const impedanceRaw = f(9)
+  const impedanceOhm = impedanceRaw === null || impedanceRaw >= 0xfff0 ? null : impedanceRaw * 0.1
   return {
     bodyFatPct,
     basalMetabolismKj: f(3),
@@ -138,7 +151,7 @@ export function decodeBodyComposition(bytes: Uint8Array): BodyComposition | Driv
     softLeanMassKg: scaled(7, mass),
     bodyWaterMassKg: scaled(8, mass),
     // 0xfff0-0xffff are SIG special values (invalid / out of range).
-    impedanceOhm: scaled(9, (raw) => (raw >= 0xfff0 ? NaN : raw * 0.1)) || null,
+    impedanceOhm,
     weightKg: scaled(10, mass),
     takenAt,
     userIndex: userRaw === 0xff ? null : userRaw,
@@ -177,6 +190,7 @@ export function decodeUserControlPointResponse(
 }
 
 const round1 = (v: number) => Math.round(v * 10) / 10
+const round2 = (v: number) => Math.round(v * 100) / 100
 
 export function makeMeasurementAssembler(): {
   weight(bytes: Uint8Array): void | DriverProtocolError
@@ -190,9 +204,9 @@ export function makeMeasurementAssembler(): {
   const finish = () => {
     const p = pending
     pending = null
-    if (!p || p.w.userIndex === null || p.w.takenAt === null) return
+    if (!p || p.w.userIndex === null || p.w.takenAt === null || p.w.weightKg === null) return
     if (p.w.userIndex < 1 || p.w.userIndex > 8) return
-    const metrics: Record<string, number> = { weight: round1(p.w.weightKg) }
+    const metrics: Record<string, number> = { weight: round2(p.w.weightKg) }
     if (p.w.bmi !== null) metrics.bmi = round1(p.w.bmi)
     const b = p.body
     if (b) {
@@ -215,14 +229,15 @@ export function makeMeasurementAssembler(): {
   return {
     weight(bytes) {
       const w = decodeWeightMeasurement(bytes)
+      finish() // also clears pending, so a 2A9C after a failed 2A9D is an orphan
       if (w instanceof Error) return w
-      finish()
       pending = { w, body: null }
     },
     bodyComposition(bytes) {
       const body = decodeBodyComposition(bytes)
       if (body instanceof Error) return body
-      if (pending) pending.body = body // no 2A9D right before it: orphan, dropped
+      // No 2A9D right before it: orphan, dropped. A second 2A9C for one 2A9D is ignored.
+      if (pending && pending.body === null) pending.body = body
     },
     flush() {
       finish()

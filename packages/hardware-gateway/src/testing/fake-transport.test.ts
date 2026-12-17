@@ -4,6 +4,7 @@ import { describe, expect, it } from 'vitest'
 import type { PairingAgent } from '../ble/pairing-agent'
 import type { Advertisement, GattRef, HardwareInfo } from '../ble/transport'
 import {
+  BleOperationError,
   BondRejectedError,
   PairingAuthFailedError,
   PairingCancelledError,
@@ -97,6 +98,41 @@ describe('fake transport', () => {
     expect(await t.removeBond(address)).toBeUndefined()
     expect(await t.pair(address, noAgent, signal)).toBeUndefined()
     expect(await t.connect(address, signal)).not.toBeInstanceOf(Error)
+  })
+
+  it('pair over an existing bond fails and does not clear a rejected bond', async () => {
+    const t = makeFakeTransport()
+    t.addHardware(info, { bonded: true })
+    t.rejectBond(address)
+    expect(await t.pair(address, noAgent, signal)).toBeInstanceOf(BleOperationError)
+    expect(await t.connect(address, signal)).toBeInstanceOf(BondRejectedError)
+  })
+
+  it('pair fails when the hardware is unreachable or the signal is aborted', async () => {
+    const t = makeFakeTransport()
+    t.addHardware(info)
+    const aborted = new AbortController()
+    aborted.abort()
+    expect(await t.pair(address, noAgent, aborted.signal)).toBeInstanceOf(BleOperationError)
+    t.setReachable(address, false)
+    expect(await t.pair(address, noAgent, signal)).toBeInstanceOf(BleOperationError)
+    expect(t.bonded()).toEqual([])
+  })
+
+  it('dropConnection resolves disconnected and closed connections reject operations', async () => {
+    const t = makeFakeTransport()
+    t.addHardware(info, { gatt: (peer) => peer.onRead(ref, () => Uint8Array.from([1])) })
+    const c = await t.connect(address, signal)
+    if (c instanceof Error) throw c
+    t.dropConnection(address)
+    await c.disconnected
+    expect(await c.read(ref)).toBeInstanceOf(BleOperationError)
+    expect(await c.write(ref, Uint8Array.from([1]))).toBeInstanceOf(BleOperationError)
+    expect(await c.subscribe(ref, () => undefined)).toBeInstanceOf(BleOperationError)
+    const c2 = await t.connect(address, signal)
+    if (c2 instanceof Error) throw c2
+    await c2.disconnect()
+    expect(await c2.read(ref)).toBeInstanceOf(BleOperationError)
   })
 
   it('pinConnectionParams is recorded per address', async () => {

@@ -67,7 +67,7 @@ describe('SIG scale codec', () => {
     expect(out[0]?.index).toBe(1)
     expect(out[0]?.takenAt).toBe(new Date(2026, 11, 17, 15, 0, 31).getTime())
     expect(out[0]?.metrics).toEqual({
-      weight: 80.7,
+      weight: 80.74,
       bmi: 25.1,
       'body-fat': 19.6,
       muscle: 41,
@@ -89,7 +89,7 @@ describe('SIG scale codec', () => {
     a.weight(hex('0e 14 3f ea 07 0c 11 10 00 1f 01 fb 00 fe 06'))
     const out = a.flush()
     expect(out).toHaveLength(2)
-    expect(out[1]?.metrics).toEqual({ weight: 80.7, bmi: 25.1 })
+    expect(out[1]?.metrics).toEqual({ weight: 80.74, bmi: 25.1 })
   })
 
   it('drops a 2A9D without user id or time stamp', () => {
@@ -109,6 +109,64 @@ describe('SIG scale codec', () => {
     expect(
       scaleTimeToEpochMs({ year: 2026, month: 12, day: 17, hours: 15, minutes: 0, seconds: 31 }),
     ).toBe(new Date(2026, 11, 17, 15, 0, 31).getTime())
+  })
+
+  it('keeps year 0 as year 0, not 1900', () => {
+    const ms = scaleTimeToEpochMs({ year: 0, month: 1, day: 2, hours: 3, minutes: 4, seconds: 5 })
+    expect(new Date(ms).getFullYear()).toBe(0)
+  })
+
+  it('treats a zero SIG date time as unknown and drops the record', () => {
+    const w = decodeWeightMeasurement(hex('06 14 3f 00 00 00 00 00 00 00 01'))
+    if (w instanceof Error) throw w
+    expect(w.takenAt).toBeNull()
+    const a = makeMeasurementAssembler()
+    a.weight(hex('06 14 3f 00 00 00 00 00 00 00 01'))
+    expect(a.flush()).toEqual([])
+    const c = decodeBodyComposition(hex('02 00 ff ff 00 00 00 00 00 00 00'))
+    if (c instanceof Error) throw c
+    expect(c.takenAt).toBeNull()
+  })
+
+  it('weight 0xFFFF is unsuccessful: the record is dropped', () => {
+    const w = decodeWeightMeasurement(hex('06 ff ff ea 07 0c 11 0f 00 1f 01'))
+    if (w instanceof Error) throw w
+    expect(w.weightKg).toBeNull()
+    const a = makeMeasurementAssembler()
+    a.weight(hex('06 ff ff ea 07 0c 11 0f 00 1f 01'))
+    expect(a.flush()).toEqual([])
+  })
+
+  it('a failed 2A9D leaves the next 2A9C an orphan', () => {
+    const a = makeMeasurementAssembler()
+    a.weight(hex(W))
+    expect(a.weight(hex('0e 14'))).toBeInstanceOf(DriverProtocolError)
+    expect(a.bodyComposition(hex(C))).toBeUndefined()
+    const out = a.flush()
+    expect(out).toHaveLength(1)
+    expect(out[0]?.metrics).toEqual({ weight: 80.74, bmi: 25.1 })
+  })
+
+  it('rejects a multi-packet 2A9C', () => {
+    expect(decodeBodyComposition(hex('98 13 c4 00'))).toBeInstanceOf(DriverProtocolError)
+  })
+
+  it('maps impedance special values to null and keeps zero', () => {
+    // flags 0x0200 (impedance), body fat unknown
+    const zero = decodeBodyComposition(hex('00 02 ff ff 00 00'))
+    if (zero instanceof Error) throw zero
+    expect(zero.impedanceOhm).toBe(0)
+    const bad = decodeBodyComposition(hex('00 02 ff ff f0 ff'))
+    if (bad instanceof Error) throw bad
+    expect(bad.impedanceOhm).toBeNull()
+  })
+
+  it('ignores a second 2A9C for the same 2A9D', () => {
+    const a = makeMeasurementAssembler()
+    a.weight(hex(W))
+    a.bodyComposition(hex(C))
+    a.bodyComposition(hex('00 00 ff ff'))
+    expect(a.flush()[0]?.metrics['body-fat']).toBe(19.6)
   })
 
   it('encodes Consent', () => {

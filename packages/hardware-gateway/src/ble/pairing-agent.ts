@@ -1,5 +1,6 @@
 import type { BleAddress } from '@shared/hardware/models'
 import type { PairingPin } from '@shared/hardware/spike-assumptions'
+import * as errore from 'errore'
 
 import { PairingCancelledError, PairingTimeoutError } from '../errors'
 
@@ -24,6 +25,7 @@ type PinOutcome = PairingPin | PairingTimeoutError | PairingCancelledError
 type ActivePairing = {
   address: BleAddress
   heldPin: PairingPin | null
+  timedOut: boolean
   settle: ((outcome: PinOutcome) => void) | null
 }
 
@@ -41,20 +43,28 @@ export function makePinBroker(deps: {
     return null
   }
 
+  const endPairing = (pairingId: string) => {
+    const pairing = pairings.get(pairingId)
+    if (!pairing) return
+    pairings.delete(pairingId)
+    pairing.settle?.(new PairingCancelledError())
+  }
+
   return {
     agent: {
       async requestPasskey(address, signal) {
         const found = findByAddress(address)
         if (!found) return new PairingCancelledError()
         const { pairingId, pairing } = found
+        if (signal.aborted) return new PairingCancelledError()
         if (pairing.heldPin !== null) {
           const pin = pairing.heldPin
           pairing.heldPin = null
           return pin
         }
-        if (signal.aborted) return new PairingCancelledError()
         // A second request while one is waiting replaces the first.
         pairing.settle?.(new PairingCancelledError())
+        pairing.timedOut = false
 
         return new Promise<PinOutcome>((resolve) => {
           const finish = (outcome: PinOutcome) => {
@@ -64,28 +74,31 @@ export function makePinBroker(deps: {
             resolve(outcome)
           }
           const onAbort = () => finish(new PairingCancelledError())
-          const timer = setTimeout(() => finish(new PairingTimeoutError()), pinWaitMs)
+          const timer = setTimeout(() => {
+            pairing.timedOut = true
+            finish(new PairingTimeoutError())
+          }, pinWaitMs)
           signal.addEventListener('abort', onAbort, { once: true })
           pairing.settle = finish
-          deps.onPinRequired(pairingId)
+          const notified = errore.try({
+            try: () => deps.onPinRequired(pairingId),
+            catch: (e) => new PairingCancelledError({ cause: e }),
+          })
+          if (notified instanceof Error) finish(notified)
         })
       },
     },
     begin(pairingId, address) {
-      pairings.set(pairingId, { address, heldPin: null, settle: null })
+      endPairing(pairingId)
+      pairings.set(pairingId, { address, heldPin: null, timedOut: false, settle: null })
     },
     supplyPin(pairingId, pin) {
       const pairing = pairings.get(pairingId)
-      if (!pairing) return false
+      if (!pairing || pairing.timedOut) return false
       if (pairing.settle) pairing.settle(pin)
       else pairing.heldPin = pin
       return true
     },
-    end(pairingId) {
-      const pairing = pairings.get(pairingId)
-      if (!pairing) return
-      pairings.delete(pairingId)
-      pairing.settle?.(new PairingCancelledError())
-    },
+    end: endPairing,
   }
 }
