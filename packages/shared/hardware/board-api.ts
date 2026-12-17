@@ -28,6 +28,9 @@ export const HardwareErrorCodeSchema = z.enum([
   'scale_profile_unknown',
   'binding_not_found',
   'not_binding_owner',
+  'no_hardware_bound',
+  'refresh_rate_limited',
+  'refresh_not_found',
 ])
 export type HardwareErrorCode = z.infer<typeof HardwareErrorCodeSchema>
 
@@ -160,3 +163,20 @@ export type CommandAccepted = z.infer<typeof CommandAcceptedSchema>
 
 export const ConsentCodeResponseSchema = z.object({ consentCode: ConsentCodeSchema })
 export type ConsentCodeResponse = z.infer<typeof ConsentCodeResponseSchema>
+
+/** The least time between two manual scale refreshes of one scale; a session takes about 10 s. */
+export const SCALE_REFRESH_GAP_MS = 30_000
+/** A refresh nobody answered within this long is reported as `timeout`. */
+export const SCALE_REFRESH_TIMEOUT_MS = 90_000
+
+export const ScaleRefreshAcceptedSchema = z.object({ refreshId: z.string() })
+export type ScaleRefreshAccepted = z.infer<typeof ScaleRefreshAcceptedSchema>
+
+export const ScaleRefreshStatusSchema = z.discriminatedUnion('status', [
+  z.object({ status: z.literal('pending') }),
+  /** `newReadings`: readings of the requester's own profiles that the session collected. */
+  z.object({ status: z.literal('finished'), newReadings: z.number().int().min(0) }),
+  /** `reason`: `scale_unreachable`, `timeout`, or another gateway failure reason. */
+  z.object({ status: z.literal('failed'), reason: z.string() }),
+])
+export type ScaleRefreshStatus = z.infer<typeof ScaleRefreshStatusSchema>

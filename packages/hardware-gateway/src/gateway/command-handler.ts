@@ -13,6 +13,7 @@ import {
 } from '../errors'
 import type { Logger } from '../log'
 import type { BleQueue, HardwareState } from './hardware-state'
+import type { SessionDone } from './reading-loop'
 import { COMMAND_CONNECT_WAIT_MS, runSession } from './session'
 
 export const PAIRING_TOTAL_MS = 180_000
@@ -26,7 +27,7 @@ export type CommandHandlerDeps = {
   queue: BleQueue
   emit: (e: GatewayEvent) => void
   log: Logger
-  requestSession: (hardwareId: string) => void
+  requestSession: (hardwareId: string, onDone?: SessionDone) => void
   now?: () => Date
 }
 
@@ -269,6 +270,39 @@ export function makeCommandHandler(deps: CommandHandlerDeps): CommandHandler {
         return deps.requestSession(command.hardwareId)
       case 'unpair':
         return track(unpair(command), crashed)
+      case 'session.request': {
+        const { id: commandId, hardwareId } = command
+        if (state.hardwareById(hardwareId) === null) {
+          return emit({
+            type: 'session.finished',
+            commandId,
+            hardwareId,
+            ok: false,
+            reason: failureReason(new UnknownHardwareError()),
+            readingIndexes: [],
+          })
+        }
+        return deps.requestSession(hardwareId, (outcome) =>
+          emit(
+            outcome.ok
+              ? {
+                  type: 'session.finished',
+                  commandId,
+                  hardwareId,
+                  ok: true,
+                  readingIndexes: outcome.readingIndexes,
+                }
+              : {
+                  type: 'session.finished',
+                  commandId,
+                  hardwareId,
+                  ok: false,
+                  reason: outcome.reason,
+                  readingIndexes: [],
+                },
+          ),
+        )
+      }
       case 'bindings.sync': {
         const { newlyBound, newlyAttached } = state.applySync(command)
         // A newly attached scale gets a session for its user list, which the board needs before

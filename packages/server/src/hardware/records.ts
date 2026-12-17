@@ -83,3 +83,25 @@ export const PendingCommandRecordSchema = z.object({
   index: z.number().nullable(),
 })
 export type PendingCommandRecord = z.infer<typeof PendingCommandRecordSchema>
+
+export const RefreshTargetSchema = z.object({
+  hardwareId: z.string(),
+  gatewayId: z.string(),
+  commandId: z.string(),
+  /** The requester's own slots on this scale when the refresh started. */
+  indexes: z.array(ScaleUserIndexSchema),
+  status: z.enum(['pending', 'finished', 'failed']),
+  newReadings: z.number().int().min(0),
+  reason: z.string().nullable(),
+})
+export type RefreshTarget = z.infer<typeof RefreshTargetSchema>
+
+export const RefreshRecordSchema = z.object({
+  id: z.string(),
+  accountId: z.string(),
+  createdAt: z.number(),
+  targets: z.array(RefreshTargetSchema),
+})
+export type RefreshRecord = z.infer<typeof RefreshRecordSchema>
+
+export const RefreshCommandRecordSchema = z.object({ refreshId: z.string() })

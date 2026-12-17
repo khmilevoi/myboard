@@ -222,6 +222,54 @@ describe('makeReadingLoop', () => {
     await t.loop.stop()
   })
 
+  it("requestSession's onDone hears the session's buffered reading indexes", async () => {
+    const t = setup({ bindings: [1] })
+    t.driver.setMeasurements(address, 1, [{ takenAt: 1000, metrics: { weight: 70 } }])
+    t.driver.setMeasurements(address, 2, [{ takenAt: 1000, metrics: { weight: 60 } }])
+    const done = vi.fn()
+    t.loop.requestSession('h1', done)
+    await settle()
+    // Index 2 is not bound, so its reading is neither buffered nor reported.
+    expect(done).toHaveBeenCalledExactlyOnceWith({ ok: true, readingIndexes: [1] })
+    await t.loop.stop()
+  })
+
+  it('a request during a running session is answered by the follow-up session', async () => {
+    const t = setup({ slow: { collect: 1_000 } })
+    t.loop.requestSession('h1')
+    await settle(10)
+    const done = vi.fn()
+    t.loop.requestSession('h1', done)
+    await settle(1_000)
+    expect(t.sessions()).toBe(2)
+    expect(done).not.toHaveBeenCalled()
+    await settle(1_000)
+    expect(done).toHaveBeenCalledExactlyOnceWith({ ok: true, readingIndexes: [] })
+    await t.loop.stop()
+  })
+
+  it("onDone hears scale_unreachable when the scale doesn't answer", async () => {
+    const t = setup()
+    t.transport.setReachable(address, false)
+    const done = vi.fn()
+    t.loop.requestSession('h1', done)
+    await settle(60_000)
+    expect(done).toHaveBeenCalledExactlyOnceWith({ ok: false, reason: 'scale_unreachable' })
+    await t.loop.stop()
+  })
+
+  it('stop answers requests queued behind a session that never starts', async () => {
+    const t = setup({ slow: { collect: 1_000 } })
+    t.loop.requestSession('h1')
+    await settle(10)
+    const done = vi.fn()
+    t.loop.requestSession('h1', done)
+    const stopped = t.loop.stop()
+    await settle(1_000)
+    await stopped
+    expect(done).toHaveBeenCalledExactlyOnceWith({ ok: false, reason: 'internal_error' })
+  })
+
   it('a queued profile update is applied in the requested session and echoes its revision', async () => {
     const t = setup()
     t.state.queueUpdate({

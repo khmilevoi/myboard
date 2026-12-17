@@ -8,6 +8,7 @@ import { makeRecordingLogger } from '../testing/recording-logger'
 import { makeStubDriver } from '../testing/stub-driver'
 import { makeCommandHandler } from './command-handler'
 import { makeBleQueue, makeHardwareState } from './hardware-state'
+import type { SessionDone } from './reading-loop'
 
 const address = 'AA:BB:CC:DD:EE:01' as BleAddress
 const other = 'AA:BB:CC:DD:EE:02' as BleAddress
@@ -51,6 +52,7 @@ function setup(
   })
   const state = makeHardwareState()
   const requested: string[] = []
+  const sessionDone: SessionDone[] = []
   const log = makeRecordingLogger()
   const handler = makeCommandHandler({
     transport,
@@ -60,10 +62,13 @@ function setup(
     queue: makeBleQueue(),
     emit,
     log,
-    requestSession: (id) => void requested.push(id),
+    requestSession: (id, onDone) => {
+      requested.push(id)
+      if (onDone) sessionDone.push(onDone)
+    },
   })
   const send = (c: GatewayCommand) => handler.handle(c)
-  return { transport, driver, events, state, requested, log, handler, send }
+  return { transport, driver, events, state, requested, sessionDone, log, handler, send }
 }
 
 const syncCmd = (consentCode = '1234'): GatewayCommand => ({
@@ -337,6 +342,48 @@ describe('scale users', () => {
     send(attachOnly)
     send(attachOnly)
     expect(requested).toEqual(['h1'])
+  })
+
+  it('session.request runs a session and answers session.finished with its readings', async () => {
+    const { send, requested, sessionDone, events } = setup()
+    send(syncCmd())
+    requested.length = 0
+    send({ id: 'r1', type: 'session.request', hardwareId: 'h1' })
+    expect(requested).toEqual(['h1'])
+    sessionDone[0]?.({ ok: true, readingIndexes: [1, 1] })
+    expect(events.at(-1)).toEqual({
+      type: 'session.finished',
+      commandId: 'r1',
+      hardwareId: 'h1',
+      ok: true,
+      readingIndexes: [1, 1],
+    })
+    send({ id: 'r2', type: 'session.request', hardwareId: 'h1' })
+    sessionDone[1]?.({ ok: false, reason: 'scale_unreachable' })
+    expect(events.at(-1)).toEqual({
+      type: 'session.finished',
+      commandId: 'r2',
+      hardwareId: 'h1',
+      ok: false,
+      reason: 'scale_unreachable',
+      readingIndexes: [],
+    })
+  })
+
+  it('session.request for hardware the gateway does not know fails at once', async () => {
+    const { send, requested, events } = setup()
+    send({ id: 'r1', type: 'session.request', hardwareId: 'nope' })
+    expect(requested).toEqual([])
+    expect(events).toEqual([
+      {
+        type: 'session.finished',
+        commandId: 'r1',
+        hardwareId: 'nope',
+        ok: false,
+        reason: 'unknown_hardware',
+        readingIndexes: [],
+      },
+    ])
   })
 
   it('unpair removes the bond', async () => {

@@ -20,6 +20,10 @@ import {
   PairResponseSchema,
   type ProfileBody,
   type ScanBody,
+  type ScaleRefreshAccepted,
+  ScaleRefreshAcceptedSchema,
+  type ScaleRefreshStatus,
+  ScaleRefreshStatusSchema,
 } from './board-api'
 import type { BleAddress } from './models'
 import type { PairingPin, ScaleUserIndex } from './spike-assumptions'
@@ -59,6 +63,9 @@ export type HardwareBoardClient = {
     hardwareId: string,
     index: ScaleUserIndex,
   ): Promise<HardwareClientError | ConsentCodeResponse>
+  /** Asks the gateway owning the viewer's scale for a reading session now. */
+  requestScaleRefresh(): Promise<HardwareClientError | ScaleRefreshAccepted>
+  scaleRefreshStatus(refreshId: string): Promise<HardwareClientError | ScaleRefreshStatus>
 }
 
 export function isHardwareError(
@@ -169,6 +176,16 @@ export function makeHardwareBoardClient(http: HttpLike): HardwareBoardClient {
       requestJson('POST', `${profile(hardwareId, index)}/consent-code`, {
         expect: 200,
         schema: ConsentCodeResponseSchema,
+      }),
+    requestScaleRefresh: () =>
+      requestJson('POST', '/api/hardware/refresh', {
+        expect: 202,
+        schema: ScaleRefreshAcceptedSchema,
+      }),
+    scaleRefreshStatus: (refreshId) =>
+      requestJson('GET', `/api/hardware/refresh/${enc(refreshId)}`, {
+        expect: 200,
+        schema: ScaleRefreshStatusSchema,
       }),
   }
 }
