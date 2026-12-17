@@ -9,6 +9,7 @@
     "typecheck": "tsc --noEmit -p tsconfig.json"
   },
   "dependencies": {
+    "@jellybrick/dbus-next": "^0.11.4",
     "errore": "catalog:",
     "zod": "catalog:"
   },

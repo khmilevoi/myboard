@@ -170,7 +170,7 @@ describe('SIG scale codec', () => {
   })
 
   it('encodes Consent', () => {
-    expect(toHex(encodeConsent(1, '2294'))).toBe('02 01 f6 08')
+    expect(toHex(encodeConsent(1, '4817'))).toBe('02 01 d1 12')
   })
 
   it('decodes a UCP success response', () => {

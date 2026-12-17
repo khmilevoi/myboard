@@ -1,6 +1,8 @@
-import { registerBluezPairingAgent } from './ble/bluez-pairing-agent'
+import { makeBluezPairingAgentRegistrar } from './ble/bluez-pairing-agent'
 import { makeBluezTransport } from './ble/bluez-transport'
-import { parseGatewayConfig } from './config'
+import { makeMgmtHelperPinner } from './ble/conn-params-pinner'
+import { makeSystemDbusPort } from './ble/dbus-next'
+import { parseBluezConfig, parseGatewayConfig } from './config'
 import { makeBeurerBf950Driver } from './drivers/beurer-bf950'
 import { GatewayRevokedError } from './errors'
 import { makeConsoleLogger } from './log'
@@ -16,12 +18,30 @@ async function run(): Promise<number> {
     return 1
   }
 
-  const transport = makeBluezTransport()
+  const bluez = parseBluezConfig(process.env)
+  if (bluez instanceof Error) {
+    log.error('invalid configuration', { reason: bluez.message })
+    return 1
+  }
+
+  // One system-bus connection for the transport and the agent: BlueZ asks the agent registered by
+  // the client that called Pair. A lost bus is fatal; the container supervisor restarts the gateway.
+  const port = makeSystemDbusPort({
+    onClosed: (reason) => {
+      log.error('system D-Bus connection lost, exiting', { reason })
+      process.exit(1)
+    },
+  })
+  const transport = makeBluezTransport({
+    port,
+    adapter: bluez.adapter,
+    pinner: makeMgmtHelperPinner(bluez.mgmtHelper),
+  })
   const launch = () =>
     startGatewayService({
       config,
       transport,
-      registerAgent: registerBluezPairingAgent,
+      registerAgent: makeBluezPairingAgentRegistrar(port),
       drivers: [makeBeurerBf950Driver()],
       log,
     })

@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 
-import { parseGatewayConfig } from './config'
+import { parseBluezConfig, parseGatewayConfig } from './config'
 import { GatewayConfigError } from './errors'
 
 const base = {
@@ -63,5 +63,26 @@ describe('parseGatewayConfig', () => {
         parseGatewayConfig({ ...base, HARDWARE_GATEWAY_SESSION_INTERVAL_MS: bad }),
       ).toBeInstanceOf(GatewayConfigError)
     }
+  })
+})
+
+describe('parseBluezConfig', () => {
+  it('defaults to hci0 and the image helper', () => {
+    expect(parseBluezConfig({})).toEqual({
+      adapter: 'hci0',
+      mgmtHelper: '/usr/local/bin/mgmt-conn-params',
+    })
+  })
+
+  it('takes an adapter and a helper path', () => {
+    expect(
+      parseBluezConfig({ HARDWARE_GATEWAY_ADAPTER: 'hci1', HARDWARE_GATEWAY_MGMT_HELPER: '/x/h' }),
+    ).toEqual({ adapter: 'hci1', mgmtHelper: '/x/h' })
+  })
+
+  it('rejects an adapter that is not hciN', () => {
+    expect(parseBluezConfig({ HARDWARE_GATEWAY_ADAPTER: 'eth0' })).toBeInstanceOf(
+      GatewayConfigError,
+    )
   })
 })
