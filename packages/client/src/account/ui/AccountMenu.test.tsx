@@ -6,6 +6,8 @@ import { fireEvent, render, screen, waitFor, within } from '@testing-library/rea
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { makeAvatarCropModel } from 'widget-sdk/files/avatar-crop-model'
 
+import { markUpdateReady, setUpdateServiceWorker } from '@/app/model/pwa-update'
+
 import { createAccountModel } from '../model/account-model'
 import { describeAvatarError } from '../model/avatar-http'
 import type { AccountDto, DeviceDto } from '../model/devices-http'
@@ -68,6 +70,24 @@ async function openMenu() {
 }
 
 describe('AccountMenu', () => {
+  it('marks a waiting app release on the avatar and applies it from the menu', async () => {
+    const update = vi.fn(async () => undefined)
+    setUpdateServiceWorker(update)
+    markUpdateReady()
+    const { model } = createTestModel([device({ credentialId: 'c1' })])
+
+    render(<AccountMenu model={model} />)
+
+    await findTrigger()
+    expect(screen.getByTestId('account-menu-update-badge')).toBeInTheDocument()
+    await openMenu()
+    fireEvent.click(await screen.findByTestId('account-menu-update'))
+
+    expect(update).toHaveBeenCalledWith(true)
+    expect(await screen.findByText('Обновляем…')).toBeInTheDocument()
+    setUpdateServiceWorker(undefined)
+  })
+
   it('(a) renders the closed avatar with initials from the account name and no badge', async () => {
     const { model } = createTestModel([device({ credentialId: 'c1' })])
 

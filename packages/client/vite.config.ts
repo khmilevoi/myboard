@@ -173,7 +173,9 @@ export default defineConfig(({ command }) => {
       stageWidgetBuilds({ widgetsDir }),
       appEnvBranding(appEnv),
       VitePWA({
-        registerType: 'autoUpdate',
+        // prompt: a new release waits for the user's «Обновить» (app/model/pwa.ts) instead of
+        // replacing the page silently.
+        registerType: 'prompt',
         injectRegister: null,
         manifest: {
           name: envTitle('myboard', appEnv, ' '),
