@@ -1,4 +1,4 @@
-import { expect, test } from '@playwright/test'
+import { expect, request as playwrightRequest, test } from '@playwright/test'
 
 import { ActivatePage } from './pages/ActivatePage.js'
 import {
@@ -8,6 +8,12 @@ import {
   seedSession,
 } from './support/gate.js'
 import { enableVirtualAuthenticator } from './support/webauthn.js'
+
+// An 8x6 RGB PNG (the same fixture account-avatar.spec.ts uploads through the browser).
+const AVATAR_PNG = Buffer.from(
+  'iVBORw0KGgoAAAANSUhEUgAAAAgAAAAGCAIAAABxZ0isAAAAYElEQVR4nBXMMRVEIQwAwSihRgQiUqNklFBHBCJSo+j+bTvvbUQYYYUdhBNueCFiGtOa9mQ6053e/CCNtNJO0kk3vfyAwWL7d7i87xpllFV2UU655dUHbbTVdtNOu+21H11/PPF87Or0AAAAAElFTkSuQmCC',
+  'base64',
+)
 
 test.describe('gate: no session', () => {
   test('a navigation gets the activation page with status 401', async ({ request }) => {
@@ -38,6 +44,37 @@ test.describe('gate: no session', () => {
         })
       ).status(),
     ).toBe(401)
+  })
+
+  test('the hardware gateway routes reach Node without a session; board hardware routes stay gated', async ({
+    request,
+  }) => {
+    // 400 gateway_code_invalid is Node's own body: the gate's 401 never carries it.
+    const register = await request.post('/api/hardware/gateway/register', {
+      data: { code: 'AAAA-AAAA', label: 'e2e' },
+    })
+    expect(register.status()).toBe(400)
+    expect((await register.json()).error.code).toBe('gateway_code_invalid')
+
+    const stream = await request.get('/api/hardware/gateway/stream')
+    expect(stream.status()).toBe(401)
+    expect((await stream.json()).error.code).toBe('gateway_unauthorized')
+
+    expect((await request.get('/api/hardware')).status()).toBe(401)
+  })
+
+  test('file blobs and file uploads are blocked', async ({ request }) => {
+    const blob = await request.get('/files/AbCdEfGhIjKlMnOpQrStUv')
+    expect(blob.status()).toBe(401)
+    // Only a served blob is immutable: a cached refusal would outlive the next sign-in.
+    expect(blob.headers()['cache-control']).toBe('no-store')
+    expect(await blob.text()).not.toContain('активация')
+
+    const upload = await request.put('/api/files/account/avatar', {
+      headers: { 'content-type': 'image/png', 'X-Requested-With': 'MyBoard' },
+      data: AVATAR_PNG,
+    })
+    expect(upload.status()).toBe(401)
   })
 
   test('the auth allowlist is reachable', async ({ request }) => {
@@ -101,6 +138,55 @@ test.describe('gate: seeded session', () => {
     })
     expect(withHeader.ok()).toBe(true)
   })
+  test('a gateway registers and streams through nginx with only its bearer token', async ({
+    request,
+    baseURL,
+  }) => {
+    await seedSession(request)
+    const minted = await request.post('/api/hardware/codes', {
+      headers: { 'X-Requested-With': 'MyBoard' },
+    })
+    expect(minted.status()).toBe(201)
+    const { code } = (await minted.json()) as { code: string }
+
+    // A fresh context carries no cookie: only the bearer token authenticates it.
+    const gateway = await playwrightRequest.newContext({ baseURL: baseURL! })
+    try {
+      const registered = await gateway.post('/api/hardware/gateway/register', {
+        data: { code, label: 'e2e' },
+      })
+      expect(registered.status()).toBe(201)
+      const { token } = (await registered.json()) as { token: string }
+
+      const open = new AbortController()
+      const streamed = await fetch(new URL('/api/hardware/gateway/stream', baseURL!), {
+        headers: { authorization: `Bearer ${token}` },
+        signal: open.signal,
+      })
+      try {
+        expect(streamed.status).toBe(200)
+        expect(streamed.headers.get('content-type')).toContain('text/event-stream')
+        const reader = streamed.body!.getReader()
+        const decoder = new TextDecoder()
+        let text = ''
+        while (!text.includes('\n\n')) {
+          const chunk = await reader.read()
+          if (chunk.done) break
+          text += decoder.decode(chunk.value, { stream: true })
+        }
+        expect(text).toContain('event: ready')
+      } finally {
+        open.abort()
+      }
+
+      const wrong = await gateway.get('/api/hardware/gateway/stream', {
+        headers: { authorization: 'Bearer wrong' },
+      })
+      expect(wrong.status()).toBe(401)
+    } finally {
+      await gateway.dispose()
+    }
+  })
 })
 
 // Task 13 appends the browser journeys here. The limit_req burst test lives
@@ -126,6 +212,55 @@ async function activateToBoard(page: import('@playwright/test').Page): Promise<{
   await activate.waitForBoardRedirect()
   return { token }
 }
+
+test.describe('gate: files through Garage', () => {
+  // nginx answers /files/<blobId> itself: its auth_request verifier checks the session and the
+  // blob's access rule, then the bytes come straight from Garage's website endpoint with the
+  // same headers the Node fallback sends. The first upload after a fresh stack may race the
+  // server's Garage bootstrap, which answers 503 until it is done.
+  test('an uploaded avatar is served from Garage with private, immutable, sandboxed headers', async ({
+    request,
+  }) => {
+    await seedSession(request)
+
+    const upload = () =>
+      request.put('/api/files/account/avatar', {
+        headers: { 'content-type': 'image/png', 'X-Requested-With': 'MyBoard' },
+        data: AVATAR_PNG,
+      })
+    let res = await upload()
+    await expect
+      .poll(
+        async () => {
+          if (res.status() === 503) res = await upload()
+          return res.status()
+        },
+        { timeout: 30_000 },
+      )
+      .toBe(200)
+    const { value } = (await res.json()) as { value: { url: string; mime: string } }
+    expect(value.url).toMatch(/^\/files\/[A-Za-z0-9_-]{16,64}$/)
+
+    const blob = await request.get(value.url)
+    expect(blob.status()).toBe(200)
+    expect(blob.headers()['content-type']).toBe('image/png')
+    expect(blob.headers()['cache-control']).toBe('private, max-age=31536000, immutable')
+    expect(blob.headers()['x-content-type-options']).toBe('nosniff')
+    expect(blob.headers()['content-security-policy']).toBe("default-src 'none'; sandbox")
+    expect(blob.headers()['content-disposition']).toMatch(/^inline/)
+    expect(blob.headers()['etag']).toBeUndefined()
+    expect(Buffer.from(await blob.body())).toEqual(AVATAR_PNG)
+
+    const anonymous = await playwrightRequest.newContext({ baseURL: 'http://localhost:8080' })
+    const refused = await anonymous.get(value.url)
+    expect(refused.status()).toBe(401)
+    expect(refused.headers()['cache-control']).toBe('no-store')
+    await anonymous.dispose()
+
+    // auth_request turns any verifier status but 2xx/401/403 into a 500; the config restores 404.
+    expect((await request.get('/files/NoSuchBlobAtAll000000')).status()).toBe(404)
+  })
+})
 
 test.describe('gate: browser journeys', () => {
   test('invite → activation → board → logout purge → passkey re-login', async ({ page }) => {

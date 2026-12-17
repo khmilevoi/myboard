@@ -3,15 +3,20 @@ import type { AddressInfo } from 'node:net'
 import { createApp } from '../app'
 import { issueSession } from '../auth/sessions'
 import { makeFakeBrowserAutomationClient } from '../browser/testing/fake-client'
+import { makeMemoryBlobStore, type MemoryBlobStore } from '../files/memory-blob-store'
+import { makeFilePolicies, type FilePolicies } from '../files/policies'
 import type { ModuleServerRegistry } from '../modules/registry'
 import { makeScopedOwners, type ScopedOwners } from '../storage/scoped'
 import { createWidgetServerRegistry, type WidgetServerRegistry } from '../widgets/registry'
 import { seedAccountWithDevice, makeClock, makeConfig } from './auth-fixtures'
+import { testImageDecoder } from './image-decoder'
 import { createMemoryOps, createMemoryPubSub, type MemoryOps } from './memory-ops'
 
 export type TestApp = {
   base: string
   ops: MemoryOps
+  blobs: MemoryBlobStore
+  setNow(ms: number): void
   seedSession(name: string): Promise<{ accountId: string; cookie: string }>
   close(): Promise<void>
 }
@@ -22,10 +27,14 @@ export type OpenSse = {
   close(): void
 }
 
-/** Opens `/api/storage/events` and yields its unnamed `data:` frames one at a time. */
-export async function openSse(base: string, cookie?: string): Promise<OpenSse> {
+/** Opens an SSE route (`/api/storage/events` by default) and yields its unnamed `data:` frames. */
+export async function openSse(
+  base: string,
+  cookie?: string,
+  path = '/api/storage/events',
+): Promise<OpenSse> {
   const controller = new AbortController()
-  const res = await fetch(`${base}/api/storage/events`, {
+  const res = await fetch(`${base}${path}`, {
     headers: cookie ? { cookie } : {},
     signal: controller.signal,
   })
@@ -71,12 +80,14 @@ export async function startTestApp(
     scopedOwners?: ScopedOwners
     widgetRegistry?: WidgetServerRegistry
     moduleRegistry?: ModuleServerRegistry
+    filePolicies?: FilePolicies
   } = {},
 ): Promise<TestApp> {
   const pubsub = createMemoryPubSub()
   const ops = createMemoryOps(pubsub)
   const clock = makeClock(Date.parse('2026-06-16T10:00:00.000Z'))
   const config = makeConfig()
+  const blobs = makeMemoryBlobStore()
   const emptyRegistry = createWidgetServerRegistry([])
   if (emptyRegistry instanceof Error) throw emptyRegistry
 
@@ -90,6 +101,11 @@ export async function startTestApp(
     authConfig: config,
     recovery: { tokenTtlMs: 60_000, maxSessionMs: 60_000, upstreamUrl: 'http://127.0.0.1:1' },
     scopedOwners: options.scopedOwners ?? makeScopedOwners({ widgetTypeIds: [], moduleScopes: {} }),
+    files: {
+      blobs,
+      policies: options.filePolicies ?? makeFilePolicies([]),
+      images: testImageDecoder,
+    },
   })
   await new Promise<void>((resolve) => app.server.listen(0, resolve))
   const base = `http://localhost:${(app.server.address() as AddressInfo).port}`
@@ -98,6 +114,8 @@ export async function startTestApp(
   return {
     base,
     ops,
+    blobs,
+    setNow: clock.set,
     async seedSession(name) {
       seeded += 1
       const credentialId = `cred-fixture-${seeded}`
@@ -108,6 +126,13 @@ export async function startTestApp(
       })
       return { accountId: account.id, cookie: `${config.sessionCookieName}=${session.sessionId}` }
     },
-    close: () => app.close(),
+    async close() {
+      const closing = app.close()
+      // After an aborted fetch stream undici can open a pooled socket it never sends a request
+      // on. Node does not count such a socket idle, so `server.close` would wait seconds for
+      // undici's own idle timeout. The app has already ended its streams by now.
+      app.server.closeAllConnections()
+      await closing
+    },
   }
 }

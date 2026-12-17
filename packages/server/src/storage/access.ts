@@ -1,3 +1,5 @@
+import { FILE_SLOT_PREFIX } from '@shared/files/contract'
+
 /**
  * Storage namespaces the board legitimately owns through the generic
  * `/api/storage` routes: widget instance/shared scopes (`w:i:`/`w:t:`, see
@@ -7,7 +9,8 @@
  * Everything else lives in the same flat Valkey keyspace but must never be
  * reachable through this generic surface: auth records (`session:`,
  * `device:`, `account:`, `invite:`, `deviceadd:`, `wachal:`, `pending:`, see
- * packages/server/src/auth/records.ts) and cron scheduler bookkeeping
+ * packages/server/src/auth/records.ts), the hardware registry (`hw:`, see
+ * packages/server/src/hardware/keys.ts) and cron scheduler bookkeeping
  * (`cron:`, which also covers module cursors `cron:module:<id>:<job>`; see
  * packages/server/src/widgets/cron-state.ts). `migration:` completion markers (see
  * packages/server/src/migrations/runner.ts) must stay out of this list too. Most critically,
@@ -16,7 +19,12 @@
  */
 export const ALLOWED_STORAGE_NAMESPACES = ['root:', 'w:i:', 'w:t:'] as const
 
+/**
+ * A file slot (`<namespace>@files/<key>`, packages/shared/files/contract.ts) is written only by the
+ * file routes: a generic PUT/append/DELETE over it would orphan its blob.
+ */
 export function isAllowedStorageKey(key: string): boolean {
+  if (key.includes(FILE_SLOT_PREFIX)) return false
   return ALLOWED_STORAGE_NAMESPACES.some((namespace) => key.startsWith(namespace))
 }
 

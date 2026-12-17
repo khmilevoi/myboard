@@ -15,10 +15,13 @@
   "exports": {
     ".": "./src/index.ts",
     "./lib/utils": "./src/lib/utils.ts",
+    "./lib/*": "./src/lib/*.ts",
+    "./ui/cat-ears.module.css": "./src/ui/cat-ears.module.css",
     "./ui/*": "./src/ui/*.tsx",
     "./reatom/*": "./src/reatom/*.ts",
     "./hooks/*": "./src/hooks/*.ts",
     "./modules/*": "./src/modules/*.ts",
+    "./files/*": "./src/files/*.ts",
     "./define-widget-client": "./src/define-widget-client.ts",
     "./vite": "./src/vite/index.ts",
     "./test-setup": "./src/test/widget-setup.ts"
@@ -30,8 +33,10 @@
   "dependencies": {
     "@reatom/core": "catalog:",
     "@reatom/react": "catalog:",
+    "class-variance-authority": "^0.7.1",
     "clsx": "catalog:",
     "errore": "catalog:",
+    "image-codec": "workspace:*",
     "lucide-react": "catalog:",
     "radix-ui": "catalog:",
     "react": "catalog:",

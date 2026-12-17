@@ -20,6 +20,31 @@ anchored to the code.
   React/UI helpers respectively. React, React DOM, Reatom and `widget-runtime` are strict federation
   singletons.
 
+### The Кошки widget and shared code
+
+`packages/widgets/cats` is the Кошки widget: one card per placed instance, showing one cat's weight
+history and its litter. Each card remembers its own choice of cat and litter under the
+instance-scope keys `w:i:<instanceId>:card/cat` and `w:i:<instanceId>:card/litter`
+(`CARD_CAT_KEY` / `CARD_LITTER_KEY` in `module-cats/domain/keys`); renaming either forgets every
+card's choice. The data itself lives in the `cats` module's shared scope.
+
+`WidgetRuntimeProps.board` is optional, board-only access (`WidgetBoardAccess`):
+`firstInstanceOf(typeId)` is an atom of the first placed instance of a widget type on the active
+board, and `expand(instanceId)` opens that instance fullscreen. The cat switchers use it to
+open the placed Кошки card fullscreen from "Управлять кошками →" (or show a hint when none is
+placed); standalone harnesses leave it undefined.
+
+Where shared code lives:
+
+- **`widget-sdk`** — the UI primitives (`src/ui`: button, dialog, input, tabs, ...), the avatar crop
+  (`AvatarCropDialog`, `files/avatar-crop-model`) and `LineChart` (which takes an optional `yDomain`
+  so a chart can share its domain with its labels). Widgets never import UI from
+  `packages/client/src`.
+- **`@shared/format/ru`** — Russian date and number formatting (month names, genitive forms).
+- **`module-cats/ui`** — the cat UI shared by the cats widgets: `MemberAvatar`, `CatAvatar`, the
+  cat and litter switchers, `WeighDialog` and the shared form-sheet chrome (`sheet.module.css`).
+  The server bundle never imports it: it may only reach `domain/` code.
+
 Server-side widget behavior — authored records, crons, the bundling constraint — is documented in
 `docs/agent/widget-server.md`.
 
@@ -33,6 +58,16 @@ and carries each module's scopes into the scoped owner list. A widget names the 
 its `client.ts`; codegen rejects a reference to a module that has no package, and reserves the
 widget directory name `module`.
 
+The `health` module (account scope only) is shared by the Вес and Питание widgets. Besides the
+scale readings it stores one weekly nutrition record per account under `nutrition-v1`
+(`packages/modules/health/domain/nutrition.ts`): a strict v1 JSON shape (unknown fields rejected,
+seven consecutive dates from a Europe/Warsaw Monday). It arrives only through the
+`importNutrition` module action, which the Питание card calls with a file the owner picks; the
+account comes from the session, never from the payload, and an older `updatedAt` or week never
+replaces a newer one. Every figure the card shows (week total, remaining = target − eaten, the
+balance over complete days that have both food and expenditure) is derived in that same domain
+file.
+
 ## Storage system (offline-first + sync)
 
 `packages/widget-runtime/src/storage` owns per-widget instance and shared scopes, the Dexie and HTTP
@@ -45,8 +80,9 @@ costs, live in the header comment of `packages/shared/storage/scope.ts`.
 
 ## Server (storage API)
 
-`packages/server/src/index.ts` is a plain `node:http` server routed with `find-my-way`, backed by
-Valkey (Redis-compatible):
+`packages/server/src/index.ts` is the entry point: it wires the production dependencies and hands
+them to `createApp` in `packages/server/src/app.ts`, a plain `node:http` server routed with
+`find-my-way`, backed by Valkey (Redis-compatible):
 
 - REST-ish endpoints under `/api/storage` (`GET` / `PUT` / `DELETE` by key, prefix listing, atomic
   `append` via `runExclusive` per-key locking in `storage/key-lock.ts`).
@@ -58,3 +94,97 @@ Valkey (Redis-compatible):
   failures return 422 with a formatted Zod error.
 - Errors and control flow follow the errore pattern (tagged errors, `Error | T` unions) rather than
   throwing.
+
+### Hardware
+
+`packages/server/src/hardware/` is the server-owned registry of hardware gateways and the hardware
+(smart scales) paired through them. Wire types shared with the gateway live in
+`packages/shared/hardware/`; `hardware/routes.ts` lists every route.
+
+- **Registry.** All keys start with `hw:`, are built only in `hardware/keys.ts`, and `hw:` is not an
+  allowed storage namespace, so `/api/storage` can never read or write them. The key list and why
+  renaming one orphans data (binding records hold the only copy of each scale's consent code) are in
+  the header of `packages/shared/storage/scope.ts`. Records (`hardware/records.ts`) are
+  Zod-validated; `hardware/store.ts` does every read-modify-write under the per-key `runExclusive`
+  lock used by storage `append`.
+- **Registration.** A signed-in member mints a one-time code (`POST /api/hardware/codes`; 5-minute
+  TTL, one live code per board, only its hash stored, at most 10 failed attempts, reusing the
+  device-add code machinery). The gateway presents it to `POST /api/hardware/gateway/register` and
+  receives a random bearer token exactly once; only the token's SHA-256 hash is stored. Revoking a
+  gateway deletes its token, record and scan under the same lock as the last-seen update, and
+  detaches its hardware (`gatewayId: null`) without deleting it, keeping the consent codes.
+- **Gateway protocol.** Every call except `register` carries `Authorization: Bearer <token>`.
+  `GET /api/hardware/gateway/stream` is an SSE command stream (`ready` first, 25 s heartbeat; on open
+  the server sends `bindings.sync` and pending profile updates); the gateway answers with
+  `POST /api/hardware/gateway/events` (scan results, pairing, profile outcomes) and
+  `POST /api/hardware/gateway/readings`, which `hardware/readings.ts` writes into the bound
+  account's health data through `ingestMeasurement`. Gateway routes are exempt from the CSRF check
+  because no ambient credential authenticates them.
+- **Protocol rules a gateway must follow** (`packages/shared/hardware/gateway-protocol.ts`):
+  - `bindings.sync` lists every hardware attached to the gateway, bound or not
+    (`hardware: { hardwareId, address, model }[]`), plus every binding. It is the only way a gateway
+    learns the `hardwareId` it must use in `scaleUsers`, `battery` and readings, so it is resent on
+    stream open, adopt, bonded, unpair, unbind and every created/attached profile.
+  - A reading with an unknown metric kind, or a wrong unit on any metric, is `rejected` as a whole:
+    the gateway sends only the kinds in `METRIC_KINDS` with the units in `METRIC_UNITS`
+    (`packages/modules/health/domain/metrics.ts`). Posting the same reading twice, even
+    concurrently, stores it once (`duplicate`).
+  - The events batch is all-or-nothing on validation (`422` for the whole batch): the gateway
+    truncates strings to the schema bounds (`reason`, `name` ≤ 64 characters). Unknown hardware
+    models in `scan.result` and `bonded` are accepted and dropped by the server, never a `422`.
+  - `scaleUser.updated` echoes the `revision` of the `scaleUser.update` it applied (≥ 1); an ack
+    beyond the revision the server sent is capped, never trusted.
+- **Board side.** `GET /api/hardware` returns a snapshot (hardware, bindings, gateway presence,
+  `lastReadingAt` only, never a metric, consent code or PIN); `GET /api/hardware/events` streams
+  change notices. Board routes require a session and the CSRF header; only a binding's own account
+  may unbind it or reveal its consent code.
+- **nginx.** `packages/client/nginx.conf` opens `= /api/hardware/gateway/register` (rate limited) and
+  `/api/hardware/gateway/` (no buffering, 120 s read timeout) without `auth_request`: the server
+  checks the token on every call. Board hardware routes stay under the gated `/api/` block;
+  `e2e/nginx-gate.spec.ts` proves both sides.
+- **Presence is in-process.** `hardware/connections.ts` (`GatewayConnections`) holds the open
+  stream responses in memory. The deployment runs one server process per stack, so there is no
+  cross-process presence; a second process would need a shared presence store first.
+
+## Files
+
+Bytes (avatars today; any file type a slot's policy accepts) never live in Valkey. A **file slot**
+is a storage key under the `@files/<key>` sub-namespace whose value is a `FileRef`
+(`packages/shared/files/contract.ts`): same branches, same ACL, same SSE as any other key. The
+bytes are an immutable **blob** — a random, unguessable `blobId`, never overwritten; a new upload
+is a new blob, and the slot swap deletes the old one. Each blob has a record `files:blob:<blobId>`
+in Valkey naming its owning slot, its access rule (`members` or one `account`), its type and its
+`Content-Disposition`. The persistence rules are in the header of `packages/shared/storage/scope.ts`.
+
+- **Writes go through Node** (`packages/server/src/files/`): `PUT /api/files/scoped/...` and
+  `PUT /api/files/account/avatar` read the raw body, enforce the slot's `FilePolicy` (deny by
+  default; size → 413, sniffed type vs declared and `accept` → 415), store the blob, write its
+  record, and swap the slot under the slot's lock. The browser resizes images before upload
+  (`widget-sdk` `prepareImage`); the server never resizes.
+- **Image rules** live in `FilePolicy.image` (`square`, `maxSide`, `minSide`; the avatar is a
+  square of at most 512 px) and are checked by one pure function, `checkImageRules`
+  (`packages/shared/files/image-rules.ts`), on both sides. The browser checks the cropped result
+  before any request, for a clear message, then encodes it as WebP. The server is the authority:
+  for a slot with image rules it rejects a header that already breaks them, then fully decodes the
+  bytes and checks the decoded size — undecodable → 415 `file_image_undecodable`, a broken rule →
+  422 `file_image_rejected` with the `reason`. Both sides use the same codecs, jSquash's WebAssembly
+  builds of Squoosh, through the `image-codec` package: the browser fetches each `.wasm` lazily
+  from the bundler's assets, the server compiles the decoders at startup from `dist/wasm/` (copied
+  by `rspack.config.ts`) and answers image-rule uploads 503 until they are ready.
+- **Bytes live in Garage** — a single-node, single-copy self-hosted S3 (`dxflrs/garage:v2.6.0`,
+  `deploy/garage/garage.toml`) behind the `BlobStore` interface. On startup the server bootstraps
+  it idempotently through the Admin API v2 (`garage-bootstrap.ts`): node role and layout, bucket
+  `files` with website access, and an S3 key derived from the admin token by HMAC, so nothing is
+  stored. It retries with backoff; file routes answer 503 until it succeeds. Without
+  `FILES_S3_ENDPOINT` (host-run dev and e2e) a directory store at `FILES_FS_DIR` stands in.
+- **Reads are a URL**, `/files/<blobId>`. In production nginx answers them: an `auth_request` to
+  `GET /api/files/authorize` checks the session **and** the blob's access rule and hands back the
+  recorded disposition, then nginx proxies the object from Garage's website endpoint. Node never
+  streams a production read. Its own `GET /files/:blobId` fallback (dev, e2e) answers with the same
+  headers: stored `Content-Type`, `nosniff`, `Content-Security-Policy: default-src 'none'; sandbox`,
+  and `Cache-Control: private, max-age=31536000, immutable` — never `public`, or Cloudflare would
+  serve the file past the gate. The service worker caches `/files/` CacheFirst, since a blob URL
+  never changes content.
+- **Clients** reach slots through the runtime's `makeFileSlot` (`ref` atom over SSE, `upload`,
+  `remove`), exposed as `files(scope, key)` on a module's context and `files(key)` on branch
+  storage.
