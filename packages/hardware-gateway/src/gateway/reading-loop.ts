@@ -43,6 +43,10 @@ export function makeReadingLoop(deps: ReadingLoopDeps): ReadingLoop {
   const slots = new Map<string, Slot>()
   const running = new Set<Promise<void>>()
   const loggedNoDriver = new Set<string>()
+  // Hardware whose user list this process has reported. The list needs no Consent, and the board
+  // offers "attach an existing profile" only for indexes it has seen, so a scale nobody is bound to
+  // yet still gets sessions until its list is in.
+  const listed = new Set<string>()
 
   const slotOf = (hardwareId: string): Slot => {
     const existing = slots.get(hardwareId)
@@ -57,9 +61,12 @@ export function makeReadingLoop(deps: ReadingLoopDeps): ReadingLoop {
     slot.timer = null
   }
 
-  // Without a binding the scale reveals nothing per user (Consent), so there is nothing to read.
+  // Without a binding the scale reveals nothing per user (Consent), so once its user list is known
+  // there is nothing to read.
   const eligible = (hardwareId: string) =>
-    state.bindingsFor(hardwareId).length > 0 || state.hasUpdates(hardwareId)
+    state.bindingsFor(hardwareId).length > 0 ||
+    state.hasUpdates(hardwareId) ||
+    (state.hardwareById(hardwareId) !== null && !listed.has(hardwareId))
 
   const sessionBody = async (hardwareId: string, session: DriverSession) => {
     const bindings = state.bindingsFor(hardwareId)
@@ -90,7 +97,10 @@ export function makeReadingLoop(deps: ReadingLoopDeps): ReadingLoop {
     if (!gone && !stopped()) {
       const users = await session.listUsers()
       if (users instanceof Error) failed('listing scale users', users)
-      else emit({ type: 'scaleUsers', hardwareId, users })
+      else {
+        listed.add(hardwareId)
+        emit({ type: 'scaleUsers', hardwareId, users })
+      }
     }
 
     const updates = state.takeUpdates(hardwareId)
@@ -132,7 +142,8 @@ export function makeReadingLoop(deps: ReadingLoopDeps): ReadingLoop {
       }
       emit({ type: 'scaleUser.updated', hardwareId, index: cmd.index, revision: cmd.revision })
     }
-    if (gone || stopped()) return
+    // Readings of unbound users are dropped below, so an unbound scale has nothing to collect.
+    if (gone || stopped() || bindings.length === 0) return
 
     const measurements = await session.collect({
       quietMs: COLLECT_QUIET_MS,

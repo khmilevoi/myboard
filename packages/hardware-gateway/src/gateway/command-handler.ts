@@ -270,8 +270,11 @@ export function makeCommandHandler(deps: CommandHandlerDeps): CommandHandler {
       case 'unpair':
         return track(unpair(command), crashed)
       case 'bindings.sync': {
-        const { newlyBound } = state.applySync(command)
-        for (const hardwareId of newlyBound) deps.requestSession(hardwareId)
+        const { newlyBound, newlyAttached } = state.applySync(command)
+        // A newly attached scale gets a session for its user list, which the board needs before
+        // anyone can attach an existing profile.
+        for (const hardwareId of new Set([...newlyBound, ...newlyAttached]))
+          deps.requestSession(hardwareId)
         return
       }
     }

@@ -1,9 +1,7 @@
 # The hardware gateway on the Pi that has the Bluetooth adapter. Not part of the board stack:
 # exactly one gateway may own the adapter, while the board runs as several stacks (production, dev,
-# branch) on the same Pi. Proposed run, from the repository root on the Pi:
-#
-#   cp deploy/hardware-gateway/.env.example deploy/hardware-gateway/.env   # then fill it in
-#   docker compose -f deploy/hardware-gateway/compose.yml up -d --build
+# branch) on the same Pi. How it is installed, updated and repointed on the Pi:
+# packages/hardware-gateway/README.md, "Deploying on the Pi".
 #
 # rpi cannot deploy this as is: every rpi project needs an [ingress] service with a published port,
 # and a host-network container cannot publish ports. See packages/hardware-gateway/README.md.
@@ -18,6 +16,8 @@ services:
     # BlueZ is the host's: the gateway talks to bluetoothd over the host's system bus, and the MGMT
     # helper that pins connection parameters needs the host network namespace and CAP_NET_ADMIN.
     network_mode: host
+    # The default D-Bus policy for org.bluez admits root only.
+    user: root
     cap_add:
       - NET_ADMIN
     volumes:
