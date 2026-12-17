@@ -128,7 +128,7 @@ describe('gateway service', () => {
     await board.waitFor(() => board.streamOpens === 1)
     board.send(sync)
     await board.waitFor(() => w.driver.calls.some((c) => c.op === 'collect'))
-    await new Promise((resolve) => setTimeout(resolve, 150))
+    await board.waitFor(() => board.readings503 >= 1)
     expect(board.readings).toHaveLength(0)
 
     board.setReadingsDown(false)
@@ -169,6 +169,46 @@ describe('gateway service', () => {
     const outcome = await service.stopped
     expect(outcome).toBeInstanceOf(GatewayRevokedError)
     await expect(fs.access(path.join(stateDir, 'token.json'))).rejects.toThrow()
+
+    const opens = board.streamOpens
+    const registrations = board.registrations
+    await new Promise((resolve) => setTimeout(resolve, 200))
+    expect(board.streamOpens).toBe(opens)
+    expect(board.registrations).toBe(registrations)
+  })
+
+  it('revocation detected through the readings upload also stops the service', async () => {
+    const service = await start(world())
+    await board.waitFor(() => board.streamOpens === 1)
+    board.revokeReadingsOnly()
+    board.send(sync)
+
+    const outcome = await service.stopped
+    expect(outcome).toBeInstanceOf(GatewayRevokedError)
+    await expect(fs.access(path.join(stateDir, 'token.json'))).rejects.toThrow()
+  })
+
+  it('the registration code is single-use: a second register with it is rejected', async () => {
+    const first = await start(world())
+    await board.waitFor(() => board.registrations === 1)
+    await first.stop()
+    await fs.rm(path.join(stateDir, 'token.json'))
+
+    const second = await startGatewayService({
+      config: {
+        serverUrl: board.url,
+        stateDir,
+        label: 'test',
+        registrationCode: board.code,
+        sessionIntervalMs: 60_000,
+      },
+      transport: makeFakeTransport(),
+      registerAgent: async () => async () => undefined,
+      drivers: [makeStubDriver({ recognize: () => false })],
+      log: makeRecordingLogger(),
+    })
+    expect(second).toBeInstanceOf(Error)
+    expect(board.registrations).toBe(1)
   })
 
   it('restart with a stored token does not re-register even if the code is still configured', async () => {

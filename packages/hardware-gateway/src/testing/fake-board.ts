@@ -15,17 +15,21 @@ const GATEWAY_ID = 'gateway-1'
 
 export type FakeBoard = {
   url: string
-  /** The one registration code this board accepts. */
+  /** The one registration code this board accepts, once (like the real board). */
   code: string
   events: GatewayEvent[]
   readings: GatewayReading[]
   /** How many registrations succeeded. */
   registrations: number
+  /** How many `POST readings` were answered 503 while down. */
+  readings503: number
   /** How many streams were opened (answered with `ready`). */
   streamOpens: number
   send(command: GatewayCommand): void
   /** Every token issued so far answers 401 afterwards. */
   revoke(): void
+  /** Only `POST readings` answers 401 afterwards; streams and events keep working. */
+  revokeReadingsOnly(): void
   /** Ends the open stream(s) from the server side. */
   dropStream(): void
   /** While down, `POST readings` answers 503. */
@@ -56,6 +60,8 @@ export async function startFakeBoard(): Promise<FakeBoard> {
   const streams = new Set<http.ServerResponse>()
   const backlog: GatewayCommand[] = []
   let readingsDown = false
+  let readingsRevoked = false
+  let codeUsed = false
   let tokenSeq = 0
 
   const board: FakeBoard = {
@@ -64,6 +70,7 @@ export async function startFakeBoard(): Promise<FakeBoard> {
     events: [],
     readings: [],
     registrations: 0,
+    readings503: 0,
     streamOpens: 0,
     send(command) {
       if (streams.size === 0) {
@@ -76,6 +83,9 @@ export async function startFakeBoard(): Promise<FakeBoard> {
       tokens.clear()
       for (const res of streams) res.end()
       streams.clear()
+    },
+    revokeReadingsOnly() {
+      readingsRevoked = true
     },
     dropStream() {
       for (const res of streams) res.destroy()
@@ -111,7 +121,10 @@ export async function startFakeBoard(): Promise<FakeBoard> {
 
     if (route === `POST ${BASE}/register`) {
       const parsed = GatewayRegisterBodySchema.safeParse(await readBody(req))
-      if (!parsed.success || parsed.data.code !== code) return reply(400, { error: 'invalid' })
+      if (!parsed.success || codeUsed || parsed.data.code !== code) {
+        return reply(400, { error: 'gateway_code_invalid' })
+      }
+      codeUsed = true
       const token = `token-${(tokenSeq += 1)}`
       tokens.add(token)
       board.registrations += 1
@@ -141,9 +154,16 @@ export async function startFakeBoard(): Promise<FakeBoard> {
     }
 
     if (route === `POST ${BASE}/readings`) {
+      if (readingsRevoked) {
+        req.resume()
+        return reply(401)
+      }
       const parsed = GatewayReadingsBodySchema.safeParse(await readBody(req))
       if (!parsed.success) return reply(422)
-      if (readingsDown) return reply(503)
+      if (readingsDown) {
+        board.readings503 += 1
+        return reply(503)
+      }
       const results = parsed.data.readings.map((reading) => {
         if (storedRefs.has(reading.ref)) return { ref: reading.ref, status: 'duplicate' }
         storedRefs.add(reading.ref)

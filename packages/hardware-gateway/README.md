@@ -26,8 +26,10 @@ pnpm --filter hardware-gateway start
 | `HARDWARE_GATEWAY_LABEL` | label shown on the board, 1-60 chars, default: hostname |
 | `HARDWARE_GATEWAY_SESSION_INTERVAL_MS` | pause between reading sessions per scale, integer ms, default `300000`, minimum `60000` |
 
-A revoked token (any `401`) stops the service, deletes `token.json` and, when a code is configured,
-registers once more; otherwise the process exits with code 1. `SIGTERM`/`SIGINT` stop it cleanly.
+The registration code is one-time: the board deletes it after the first successful registration.
+A revoked token (any `401`) stops the service, deletes `token.json` and exits the process with
+code 1. Mint a new code on the board, set `HARDWARE_GATEWAY_CODE` and restart (the process
+supervisor restart will then register). `SIGTERM`/`SIGINT` stop it cleanly.
 
 ## State layout
 
