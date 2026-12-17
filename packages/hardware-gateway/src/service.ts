@@ -64,6 +64,7 @@ export async function startGatewayService(deps: {
     stopSync: Array<() => void>
     handler: { stop(): Promise<void> } | null
     loop: { stop(): Promise<void> } | null
+    uploader: { stop(): Promise<void> } | null
     unregister: (() => Promise<void>) | null
     stream: Promise<unknown>
     heartbeat: ReturnType<typeof setInterval> | null
@@ -71,6 +72,7 @@ export async function startGatewayService(deps: {
     stopSync: [],
     handler: null,
     loop: null,
+    uploader: null,
     unregister: null,
     stream: Promise.resolve(),
     heartbeat: null,
@@ -84,6 +86,7 @@ export async function startGatewayService(deps: {
       for (const stop of parts.stopSync) stop()
       await parts.handler?.stop()
       await parts.loop?.stop()
+      await parts.uploader?.stop()
       await parts.stream
       if (parts.unregister) {
         const unregister = parts.unregister
@@ -115,10 +118,8 @@ export async function startGatewayService(deps: {
     backoff: makeBackoff?.(),
     onRevoked,
   })
-  parts.stopSync.push(
-    () => outbox.stop(),
-    () => uploader.stop(),
-  )
+  parts.stopSync.push(() => outbox.stop())
+  parts.uploader = uploader
   const emit = outbox.send
 
   const broker = makePinBroker({

@@ -165,4 +165,47 @@ describe('reading uploader', () => {
     await new Promise((r) => setTimeout(r, 20))
     expect(posts).toBe(1)
   })
+
+  it('stop resolves only after an in-flight ack has finished writing the buffer', async () => {
+    const real = await makeReadingBuffer(dir, makeRecordingLogger())
+    if (real instanceof Error) throw real
+    await real.add([reading(1)])
+    let releaseAck = () => {}
+    const ackGate = new Promise<void>((resolve) => {
+      releaseAck = resolve
+    })
+    let ackStarted = false
+    let ackDone = false
+    const buffer: ReadingBuffer = {
+      ...real,
+      pending: (n) => real.pending(n),
+      ack: async (refs) => {
+        ackStarted = true
+        await ackGate
+        const result = await real.ack(refs)
+        ackDone = true
+        return result
+      },
+    }
+    const client = {
+      postReadings: async (readings: GatewayReading[]) => allWith(readings, 'stored'),
+    } as unknown as ServerClient
+    const uploader = makeReadingUploader({
+      buffer,
+      client,
+      log: makeRecordingLogger(),
+      onRevoked: () => undefined,
+    })
+    uploader.kick()
+    await expect.poll(() => ackStarted).toBe(true)
+    let stopped = false
+    const stopping = uploader.stop().then(() => {
+      stopped = true
+    })
+    await new Promise((resolve) => setTimeout(resolve, 20))
+    expect(stopped).toBe(false)
+    releaseAck()
+    await stopping
+    expect(ackDone).toBe(true)
+  })
 })

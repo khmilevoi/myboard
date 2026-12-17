@@ -12,7 +12,8 @@ import type { ServerClient } from './server-client'
 
 const UPLOAD_BATCH_MAX = 100
 
-export type ReadingUploader = { kick(): void; stop(): void }
+/** `stop` resolves once an in-flight drain has finished touching the buffer. */
+export type ReadingUploader = { kick(): void; stop(): Promise<void> }
 
 export function makeReadingUploader(deps: {
   buffer: ReadingBuffer
@@ -25,6 +26,7 @@ export function makeReadingUploader(deps: {
   const backoff = deps.backoff ?? makeBackoff()
   const stopper = new AbortController()
   let running = false
+  let draining: Promise<void> = Promise.resolve()
 
   const isClientError = (e: Error) => e instanceof ServerResponseError && e.status < 500
 
@@ -123,10 +125,11 @@ export function makeReadingUploader(deps: {
     kick() {
       if (running || stopper.signal.aborted) return
       running = true
-      void drain()
+      draining = drain()
     },
-    stop() {
+    async stop() {
       stopper.abort()
+      await draining
     },
   }
 }
