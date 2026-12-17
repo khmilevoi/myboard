@@ -4,6 +4,7 @@ import type { LitterCardChoice, LitterOption } from 'module-cats/card-choice'
 import { defaultCatProfile } from 'module-cats/domain/cat'
 import { DEFAULT_LITTER_SETTINGS, otherPerson } from 'module-cats/domain/roster'
 import type { Person } from 'module-cats/domain/roster'
+import type { StoolEvent } from 'module-cats/domain/stool'
 import { makeLitterStool } from 'module-cats/litter-stool'
 import { makeTestCatsModel } from 'module-cats/testing'
 import type { CatSwitcherManage } from 'module-cats/ui/CatSwitcher'
@@ -206,6 +207,8 @@ type OfeliaCardOverrides = {
   manage?: CatSwitcherManage
   /** Answers the stool sheet's cats-module calls; omitted, every call succeeds. */
   invoke?: (action: string, payload: unknown) => Promise<unknown>
+  /** Seeds each cat's stool log; omitted, nothing is logged. */
+  stools?: Record<string, StoolEvent[]>
 }
 
 /** A card choice over fixed litters, the first one current; its litter has the default rotation. */
@@ -223,6 +226,7 @@ export function makeOfeliaCard(o: OfeliaCardOverrides = {}): OfeliaCard {
   const { model } = makeTestCatsModel({
     nowMs: FIXTURE_NOW_MS,
     invoke: o.invoke,
+    stools: o.stools,
     profiles: {
       ofelia: defaultCatProfile('Офелия', 'ofelia'),
       busya: defaultCatProfile('Буся', 'busya'),

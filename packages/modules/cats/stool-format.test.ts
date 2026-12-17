@@ -8,6 +8,7 @@ import {
   formatStoolWhen,
   stoolAlertText,
   stoolPillText,
+  stoolTodayText,
 } from './stool-format'
 
 const at = (iso: string) =>
@@ -17,6 +18,13 @@ const NOW = at('2026-12-17T12:00')
 const D = (iso: string) => Temporal.PlainDate.from(iso)
 
 describe('stool format', () => {
+  it('notes today’s entry with its label, then its flags', () => {
+    expect(stoolTodayText({ score: 3, blood: false, mucus: false })).toBe('Сегодня: 3 · норма')
+    expect(stoolTodayText({ score: 5, blood: true, mucus: true })).toBe(
+      'Сегодня: 5 · кашица · кровь · слизь',
+    )
+  })
+
   it('holds the seven approved labels in order', () => {
     expect(STOOL_SCALE.map((item) => `${item.score} ${item.label}`)).toEqual([
       '1 твёрдый',
