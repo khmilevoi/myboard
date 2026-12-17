@@ -40,6 +40,7 @@ export const HeadDate = reatomMemo<HeadDateProps>(({ refresh, date }) => {
       className={styles.date}
       data-testid={note === null ? 'weight-taken-at' : 'weight-refresh-note'}
       data-tone={note?.tone}
+      data-note={note === null ? undefined : ''}
       aria-live="polite"
     >
       {note === null ? date : note.text}

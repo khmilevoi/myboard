@@ -54,6 +54,14 @@
   white-space: nowrap;
 }
 
+/* A refresh note wraps instead of clipping: on a phone the floating controls leave the header
+   row about 100px. */
+.date[data-note] {
+  overflow: visible;
+  white-space: normal;
+  text-align: end;
+}
+
 .date[data-tone='ok'] {
   color: var(--success);
 }
