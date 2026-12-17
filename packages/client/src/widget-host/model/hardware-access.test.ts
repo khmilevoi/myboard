@@ -1,17 +1,19 @@
 import type { ScaleRefreshStatus } from '@shared/hardware/board-api'
-import { HardwareRequestError } from '@shared/hardware/board-client'
+import { type HardwareClientError, HardwareRequestError } from '@shared/hardware/board-client'
+import { HttpTransportError } from '@shared/http/client'
 import { describe, expect, it, vi } from 'vitest'
 
 import { makeHardwareAccess, SCALE_REFRESH_POLL_MS } from './hardware-access'
 
 function setup(
   accepted: { refreshId: string } | HardwareRequestError,
-  statuses: Array<ScaleRefreshStatus | Error>,
+  statuses: Array<ScaleRefreshStatus | HardwareClientError>,
 ) {
   const clock = { now: 0 }
   const requestScaleRefresh = vi.fn(async () => accepted)
   const scaleRefreshStatus = vi.fn(
-    async () => statuses.shift() ?? ({ status: 'pending' } as ScaleRefreshStatus),
+    async (): Promise<ScaleRefreshStatus | HardwareClientError> =>
+      statuses.shift() ?? { status: 'pending' },
   )
   const access = makeHardwareAccess({
     client: { requestScaleRefresh, scaleRefreshStatus },
@@ -29,7 +31,7 @@ describe('makeHardwareAccess', () => {
   it('polls until the session finished and reports the new readings', async () => {
     const t = setup({ refreshId: 'r1' }, [
       { status: 'pending' },
-      new Error('network'),
+      new HttpTransportError({ reason: 'network request failed' }),
       { status: 'finished', newReadings: 1 },
     ])
     expect(await t.access.refreshScale()).toEqual({ kind: 'finished', newReadings: 1 })
