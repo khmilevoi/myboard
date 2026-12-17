@@ -253,6 +253,27 @@ describe('pairing', () => {
     expect((await snapshot(cookie)).hardware).toHaveLength(1)
   })
 
+  it('bonds a Just Works scale (BF 950) straight from connecting, with no PIN step', async () => {
+    const ctx = await setup()
+    const { cookie, gateway, stream } = ctx
+    const events = await boardEvents(cookie)
+    const pairingId = await scanAndPair(ctx)
+    await stream.nextCommand('pair')
+
+    await post(gateway, { type: 'pairing.progress', pairingId, stage: 'bonded' })
+    expect(await nextBoardValue(events, 'pairing')).toMatchObject({ stage: 'connecting' })
+    const bondedFrame = await nextBoardValue(events, 'pairing')
+    const hardware = (await snapshot(cookie)).hardware
+    expect(hardware).toMatchObject([{ gatewayId: gateway.gatewayId, address: ADDRESS }])
+    expect(bondedFrame).toMatchObject({ pairingId, stage: 'bonded', hardwareId: hardware[0]!.id })
+
+    // The pairing is over: a late PIN is refused and never reaches the gateway.
+    const late = await board(`/api/hardware/pairings/${pairingId}/pin`, 'POST', cookie, {
+      pin: '123456',
+    })
+    expect(late.status).toBe(409)
+  })
+
   it('refuses an address that was not scanned, and one already adopted', async () => {
     const ctx = await setup()
     const { cookie, gateway } = ctx
