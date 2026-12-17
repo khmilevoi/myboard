@@ -73,8 +73,8 @@ describe('deriveHardwareWindow', () => {
     expect(row.title).toBe('Beurer BF 950')
     expect(row.gatewayOnline).toBe(true)
     expect(row.profiles).toEqual([
-      { index: 1, mine: true },
-      { index: 2, mine: false },
+      { index: 1, mine: true, title: 'Профиль 1', detail: 'ваш' },
+      { index: 2, mine: false, title: 'Профиль 2', detail: 'другой аккаунт' },
     ])
     expect(row.hasMine).toBe(true)
     expect(view.primary).toBe('addHardware')
@@ -156,6 +156,29 @@ describe('deriveHardwareWindow', () => {
     expect(view.primary).toBe('addGateway')
   })
 
+  it("names profiles by account name and the scale's initials, the slot as secondary text", () => {
+    const view = deriveHardwareWindow(
+      makeSnapshot(
+        [makeGateway()],
+        [
+          makeHardware({
+            profiles: [
+              { index: 1, binding: 'mine', initials: 'AB', accountName: 'Анна' },
+              { index: 2, binding: 'other', accountName: 'Олег' },
+              { index: 3, binding: 'other', initials: 'CD' },
+            ],
+          }),
+        ],
+      ),
+      NOW,
+    )
+    expect(view.attached[0]!.profiles).toEqual([
+      { index: 1, mine: true, title: 'Анна', detail: 'AB · профиль 1 · ваш' },
+      { index: 2, mine: false, title: 'Олег', detail: 'профиль 2' },
+      { index: 3, mine: false, title: 'CD', detail: 'профиль 3 · другой аккаунт' },
+    ])
+  })
+
   it('§2(e3) detached hardware in a gateway bondedNotAdopted → returnable with its profiles', () => {
     const view = deriveHardwareWindow(
       makeSnapshot(
@@ -168,7 +191,9 @@ describe('deriveHardwareWindow', () => {
     expect(view.adoptable).toEqual([])
     expect(view.returnable).toHaveLength(1)
     expect(view.returnable[0]).toMatchObject({ gatewayId: 'g1', gatewayLabel: 'Шлюз на кухне' })
-    expect(view.returnable[0]!.hardware.profiles).toEqual([{ index: 1, mine: true }])
+    expect(view.returnable[0]!.hardware.profiles).toEqual([
+      { index: 1, mine: true, title: 'Профиль 1', detail: 'ваш' },
+    ])
     expect(view.primary).toBeNull()
   })
 

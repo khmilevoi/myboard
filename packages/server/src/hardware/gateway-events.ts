@@ -5,6 +5,7 @@ import type { HardwareDeps } from './http'
 import { applyPairingProgress, finishScan, recordScanResult } from './lifecycle'
 import { applyScaleUserUpdated, completeScaleUserCommand, failScaleUserCommand } from './profiles'
 import type { GatewayRecord } from './records'
+import { applySessionFinished, failScaleRefreshCommand } from './refresh'
 import { updateGateway, updateHardware } from './store'
 
 /**
@@ -87,8 +88,14 @@ export async function handleGatewayEvent(
       )
     case 'scaleUser.attached':
       return completeScaleUserCommand(deps, gateway.id, event.commandId, 'scaleUser.attach', null)
-    case 'command.failed':
-      return failScaleUserCommand(deps, gateway.id, event.commandId, event.reason)
+    case 'command.failed': {
+      // The id is either a create/attach or a refresh's `session.request`; each ignores the other's.
+      const failed = await failScaleUserCommand(deps, gateway.id, event.commandId, event.reason)
+      if (failed instanceof Error) return failed
+      return failScaleRefreshCommand(deps, gateway.id, event.commandId, event.reason)
+    }
+    case 'session.finished':
+      return applySessionFinished(deps, gateway.id, event)
     case 'scaleUser.updated':
       return applyScaleUserUpdated(deps, gateway.id, event)
   }

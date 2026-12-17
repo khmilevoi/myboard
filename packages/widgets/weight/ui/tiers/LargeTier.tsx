@@ -9,8 +9,10 @@ import {
   formatTakenAtFull,
   PERIOD_SUFFIXES,
 } from '@/model/format'
+import type { ScaleRefresh } from '@/model/scale-refresh'
 import type { WeightCardData, WeightPeriod } from '@/model/weight-view'
 
+import { HeadDate, RefreshButton } from '../RefreshControl'
 import { TrendChart } from '../TrendChart'
 import { DeltaText, PeriodControl, SparkTrend, TrendHole, WeightValue } from './StandardTier'
 
@@ -19,6 +21,7 @@ import styles from '../weight.module.css'
 export type LargeTierProps = {
   data: WeightCardData
   chrome: WidgetChrome
+  refresh: ScaleRefresh
   onSelectPeriod: (period: WeightPeriod) => void
 }
 
@@ -26,7 +29,7 @@ export type LargeTierProps = {
  * The large card and the fullscreen view are one layout: the trend chart beside the list of the
  * period's readings, one column under 680px.
  */
-export const LargeTier = reatomMemo<LargeTierProps>(({ data, chrome, onSelectPeriod }) => {
+export const LargeTier = reatomMemo<LargeTierProps>(({ data, chrome, refresh, onSelectPeriod }) => {
   const kg = data.latest.metrics.weight?.value
   if (kg === undefined) return null
 
@@ -37,6 +40,7 @@ export const LargeTier = reatomMemo<LargeTierProps>(({ data, chrome, onSelectPer
           <WeightIcon />
         </span>
         <h3 className={styles.largeTitle}>Вес</h3>
+        <RefreshButton refresh={refresh} />
         <PeriodControl
           selected={data.selectedPeriod}
           onSelect={onSelectPeriod}
@@ -48,9 +52,7 @@ export const LargeTier = reatomMemo<LargeTierProps>(({ data, chrome, onSelectPer
         <section className={styles.largeMain}>
           <div className={styles.largeSummary}>
             <WeightValue kg={kg} size="xl" />
-            <span className={styles.date} data-testid="weight-taken-at">
-              {formatTakenAt(data.latest.takenAt, data.now)}
-            </span>
+            <HeadDate refresh={refresh} date={formatTakenAt(data.latest.takenAt, data.now)} />
             <DeltaText data={data} className={styles.pushEnd} />
           </div>
           <div className={styles.largeChart}>

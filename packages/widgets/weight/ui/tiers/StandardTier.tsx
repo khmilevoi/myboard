@@ -8,8 +8,10 @@ import {
   PERIOD_LABELS,
   PERIOD_SUFFIXES,
 } from '@/model/format'
+import type { ScaleRefresh } from '@/model/scale-refresh'
 import { WEIGHT_PERIODS, type WeightCardData, type WeightPeriod } from '@/model/weight-view'
 
+import { HeadDate, RefreshButton } from '../RefreshControl'
 import { Sparkline } from '../Sparkline'
 
 import styles from '../weight.module.css'
@@ -83,10 +85,11 @@ export const TrendHole = reatomMemo<TrendHoleProps>(({ data, hint = true }) => {
 
 export type StandardTierProps = {
   data: WeightCardData
+  refresh: ScaleRefresh
   onSelectPeriod: (period: WeightPeriod) => void
 }
 
-export const StandardTier = reatomMemo<StandardTierProps>(({ data, onSelectPeriod }) => {
+export const StandardTier = reatomMemo<StandardTierProps>(({ data, refresh, onSelectPeriod }) => {
   const kg = data.latest.metrics.weight?.value
   if (kg === undefined) return null
 
@@ -94,9 +97,8 @@ export const StandardTier = reatomMemo<StandardTierProps>(({ data, onSelectPerio
     <div className={styles.standard}>
       <div className={styles.head}>
         <span className={styles.label}>Вес</span>
-        <span className={styles.date} data-testid="weight-taken-at">
-          {formatTakenAt(data.latest.takenAt, data.now)}
-        </span>
+        <RefreshButton refresh={refresh} />
+        <HeadDate refresh={refresh} date={formatTakenAt(data.latest.takenAt, data.now)} />
       </div>
       <p className={styles.valueRow}>
         <WeightValue kg={kg} size="lg" />

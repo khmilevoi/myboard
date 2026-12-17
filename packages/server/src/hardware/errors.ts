@@ -162,3 +162,33 @@ export class NotBindingOwnerError extends errore.createTaggedError({
   code = 'not_binding_owner'
   publicMessage = 'Only the binding owner can do this'
 }
+
+export class NoHardwareBoundError extends errore.createTaggedError({
+  name: 'NoHardwareBoundError',
+  message: 'No scale is bound to this account',
+  extends: HardwareError,
+}) {
+  status = 409
+  code = 'no_hardware_bound'
+  publicMessage = 'No scale is bound to this account'
+}
+
+export class RefreshRateLimitedError extends errore.createTaggedError({
+  name: 'RefreshRateLimitedError',
+  message: 'The scale was refreshed moments ago',
+  extends: HardwareError,
+}) {
+  status = 429
+  code = 'refresh_rate_limited'
+  publicMessage = 'The scale was refreshed moments ago'
+}
+
+export class RefreshNotFoundError extends errore.createTaggedError({
+  name: 'RefreshNotFoundError',
+  message: 'Refresh not found',
+  extends: HardwareError,
+}) {
+  status = 404
+  code = 'refresh_not_found'
+  publicMessage = 'Refresh not found'
+}

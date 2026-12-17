@@ -3,7 +3,7 @@ import { describe, expect, it } from 'vitest'
 
 import { makeBleQueue, makeHardwareState } from './hardware-state'
 
-const profile = { heightCm: 180, birthDate: '2000-01-18', sex: 'male' as const }
+const profile = { heightCm: 170, birthDate: '1990-06-15', sex: 'female' as const }
 const addr = 'AA:BB:CC:DD:EE:01' as BleAddress
 const hw = { hardwareId: 'h1', address: addr, model: 'beurer-bf950' as const }
 const binding = (index: number) => ({ ...hw, index: index as 1, consentCode: '1234' })

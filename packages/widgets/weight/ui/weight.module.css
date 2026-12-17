@@ -46,6 +46,93 @@
   margin-inline-start: auto;
 }
 
+/* The header's date gives way to what a refresh found, for a few seconds. */
+.date {
+  min-inline-size: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+/* A refresh note wraps instead of clipping: on a phone the floating controls leave the header
+   row about 100px. */
+.date[data-note] {
+  overflow: visible;
+  white-space: normal;
+  text-align: end;
+}
+
+.date[data-tone='ok'] {
+  color: var(--success);
+}
+
+.date[data-tone='problem'] {
+  color: var(--destructive);
+}
+
+/* «Проверить весы»: a quiet icon button beside the card's label. */
+.refresh {
+  display: inline-flex;
+  flex: none;
+  align-items: center;
+  justify-content: center;
+  inline-size: 32px;
+  block-size: 32px;
+  margin-block: -8px;
+  padding: 0;
+  border: 0;
+  border-radius: 9px;
+  background: transparent;
+  color: var(--text-dim);
+  cursor: pointer;
+}
+
+.refresh:hover:not(:disabled) {
+  background: var(--secondary);
+  color: var(--text);
+}
+
+.refresh:focus-visible {
+  outline: 2px solid var(--accent-2);
+  outline-offset: 1px;
+}
+
+.refresh:disabled {
+  cursor: default;
+}
+
+.refresh svg,
+.retryIcon {
+  inline-size: 16px;
+  block-size: 16px;
+}
+
+.refresh[data-running] svg,
+.retryIcon[data-running] {
+  animation: weight-refresh-spin 0.9s linear infinite;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .refresh[data-running] svg,
+  .retryIcon[data-running] {
+    animation: none;
+  }
+}
+
+@keyframes weight-refresh-spin {
+  to {
+    transform: rotate(360deg);
+  }
+}
+
+.small[data-tone='ok'] {
+  color: var(--success);
+}
+
+.small[data-tone='problem'] {
+  color: var(--destructive);
+}
+
 .valueRow {
   display: flex;
   align-items: baseline;
@@ -332,6 +419,7 @@
   display: inline-flex;
   align-items: center;
   justify-content: center;
+  gap: 8px;
   block-size: 38px;
   padding: 0 14px;
   border: 1px solid var(--border);

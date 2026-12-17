@@ -49,3 +49,18 @@ export function addressLockKey(address: string): string {
 export function healthIngestLockKey(accountId: string): string {
   return `hw:health-ingest-lock:${accountId}`
 }
+
+/** A manual scale refresh (`POST /api/hardware/refresh`); expires with `REFRESH_TTL_MS`. */
+export function refreshKey(id: string): string {
+  return `hw:refresh:${id}`
+}
+
+/** The refresh a `session.request` command belongs to; expires with its refresh. */
+export function refreshCommandKey(commandId: string): string {
+  return `hw:refresh-command:${commandId}`
+}
+
+/** Present while a scale may not be refreshed again; its TTL is the rate limit. */
+export function refreshGapKey(hardwareId: string): string {
+  return `hw:refresh-gap:${hardwareId}`
+}

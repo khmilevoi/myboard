@@ -10,7 +10,7 @@
 
 :root[data-theme='dark'] {
   --destructive-soft: oklch(0.3 0.07 25);
-  --success-soft: oklch(0.28 0.07 155);
+  --success-soft: oklch(0.3 0.07 152);
 }
 
 *,

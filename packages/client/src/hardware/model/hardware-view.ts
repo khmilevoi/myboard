@@ -2,7 +2,13 @@ import type { HardwareSnapshot } from '@shared/hardware/board-api'
 import { HARDWARE_MODELS, type BleAddress } from '@shared/hardware/models'
 import { SCALE_USER_SLOTS, type ScaleUserIndex } from '@shared/hardware/spike-assumptions'
 
-import { formatAgo, formatBattery, formatLastReading } from './hardware-format'
+import {
+  formatAgo,
+  formatBattery,
+  formatLastReading,
+  scaleProfileSlotParts,
+  scaleProfileTitle,
+} from './hardware-format'
 
 export const LOW_BATTERY_PERCENT = 20
 
@@ -12,7 +18,8 @@ const RECENT_CONNECT_MS = 10 * 60_000
 type SnapshotGateway = HardwareSnapshot['gateways'][number]
 type SnapshotHardware = HardwareSnapshot['hardware'][number]
 
-export type ProfileRow = { index: ScaleUserIndex; mine: boolean }
+/** `title` names the slot («Анна», «AB» or «Профиль 1»); `detail` is the rest of its line. */
+export type ProfileRow = { index: ScaleUserIndex; mine: boolean; title: string; detail: string }
 export type HardwareRow = {
   id: string
   address: BleAddress
@@ -63,7 +70,18 @@ function makeHardwareRow(
   const { battery } = hardware
   const profiles: ProfileRow[] = hardware.profiles
     .filter((profile) => profile.binding !== 'none')
-    .map((profile) => ({ index: profile.index, mine: profile.binding === 'mine' }))
+    .map((profile) => {
+      const mine = profile.binding === 'mine'
+      // A named account says whose it is; only an unnamed foreign one needs «другой аккаунт».
+      const owner = mine ? 'ваш' : profile.accountName === undefined ? 'другой аккаунт' : null
+      const detail = [...scaleProfileSlotParts(profile), ...(owner === null ? [] : [owner])]
+      return {
+        index: profile.index,
+        mine,
+        title: scaleProfileTitle(profile),
+        detail: detail.join(' · '),
+      }
+    })
   return {
     id: hardware.id,
     address: hardware.address,

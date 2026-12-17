@@ -1,10 +1,17 @@
 import type { GatewayEvent, GatewayReading } from '@shared/hardware/gateway-protocol'
+import type { ScaleUserIndex } from '@shared/hardware/spike-assumptions'
 
 import type { PairingAgent } from '../ble/pairing-agent'
 import type { BleTransport } from '../ble/transport'
 import type { DriverSession } from '../drivers/driver'
 import type { DriverRegistry } from '../drivers/registry'
-import { BleOperationError, ConsentRejectedError, ScaleUnreachableError } from '../errors'
+import {
+  BleOperationError,
+  ConsentRejectedError,
+  ScaleUnreachableError,
+  UnknownHardwareError,
+  failureReason,
+} from '../errors'
 import type { Logger } from '../log'
 import { toGatewayReading, type ReadingBuffer } from '../server/reading-buffer'
 import type { BleQueue, HardwareState, ScaleUserUpdateCommand } from './hardware-state'
@@ -27,13 +34,29 @@ export type ReadingLoopDeps = {
   now?: () => Date
 }
 
+/** How one session ended; `readingIndexes` has one entry per reading buffered for a bound user. */
+export type SessionOutcome =
+  | { ok: true; readingIndexes: ScaleUserIndex[] }
+  | { ok: false; reason: string }
+export type SessionDone = (outcome: SessionOutcome) => void
+
 export type ReadingLoop = {
   start(): void
-  requestSession(hardwareId: string): void
+  /**
+   * Runs a session now, or right after the running one (a request never joins a session that is
+   * already past its collect). `onDone` hears how that session ended.
+   */
+  requestSession(hardwareId: string, onDone?: SessionDone): void
   stop(): Promise<void>
 }
 
-type Slot = { timer: ReturnType<typeof setTimeout> | null; active: boolean; again: boolean }
+type Slot = {
+  timer: ReturnType<typeof setTimeout> | null
+  active: boolean
+  again: boolean
+  /** Callers waiting for the next session to start and end. */
+  waiters: SessionDone[]
+}
 
 export function makeReadingLoop(deps: ReadingLoopDeps): ReadingLoop {
   const { transport, registry, state, queue, agent, buffer, uploader, emit, log } = deps
@@ -51,7 +74,7 @@ export function makeReadingLoop(deps: ReadingLoopDeps): ReadingLoop {
   const slotOf = (hardwareId: string): Slot => {
     const existing = slots.get(hardwareId)
     if (existing) return existing
-    const fresh: Slot = { timer: null, active: false, again: false }
+    const fresh: Slot = { timer: null, active: false, again: false, waiters: [] }
     slots.set(hardwareId, fresh)
     return fresh
   }
@@ -68,7 +91,10 @@ export function makeReadingLoop(deps: ReadingLoopDeps): ReadingLoop {
     state.hasUpdates(hardwareId) ||
     (state.hardwareById(hardwareId) !== null && !listed.has(hardwareId))
 
-  const sessionBody = async (hardwareId: string, session: DriverSession) => {
+  const sessionBody = async (
+    hardwareId: string,
+    session: DriverSession,
+  ): Promise<ScaleUserIndex[] | Error> => {
     const bindings = state.bindingsFor(hardwareId)
     const consented = new Set<number>()
     let gone = false
@@ -143,14 +169,17 @@ export function makeReadingLoop(deps: ReadingLoopDeps): ReadingLoop {
       emit({ type: 'scaleUser.updated', hardwareId, index: cmd.index, revision: cmd.revision })
     }
     // Readings of unbound users are dropped below, so an unbound scale has nothing to collect.
-    if (gone || stopped() || bindings.length === 0) return
+    if (gone || stopped() || bindings.length === 0) return []
 
     const measurements = await session.collect({
       quietMs: COLLECT_QUIET_MS,
       maxMs: COLLECT_MAX_MS,
       signal: stopper.signal,
     })
-    if (measurements instanceof Error) return failed('collecting measurements', measurements)
+    if (measurements instanceof Error) {
+      failed('collecting measurements', measurements)
+      return measurements
+    }
 
     const bound = new Set(bindings.map((b) => b.index))
     const readings: GatewayReading[] = []
@@ -159,23 +188,27 @@ export function makeReadingLoop(deps: ReadingLoopDeps): ReadingLoop {
       const reading = toGatewayReading(hardwareId, m.index, m, log)
       if (reading) readings.push(reading)
     }
-    if (readings.length === 0) return
+    if (readings.length === 0) return []
     const added = await buffer.add(readings)
-    if (added instanceof Error)
-      return log.error('buffering readings failed', { hardwareId, reason: added.message })
+    if (added instanceof Error) {
+      log.error('buffering readings failed', { hardwareId, reason: added.message })
+      return added
+    }
     uploader.kick()
+    return readings.map((reading) => reading.scaleUserIndex)
   }
 
-  const runOnce = async (hardwareId: string) => {
+  const runOnce = async (hardwareId: string): Promise<SessionOutcome> => {
     const hardware = state.hardwareById(hardwareId)
-    if (!hardware || !eligible(hardwareId)) return
+    if (!hardware) return { ok: false, reason: failureReason(new UnknownHardwareError()) }
+    if (!eligible(hardwareId)) return { ok: true, readingIndexes: [] }
     const driver = registry.get(hardware.model)
     if (!driver) {
       if (!loggedNoDriver.has(hardware.model)) {
         loggedNoDriver.add(hardware.model)
         log.warn('no driver for hardware model', { model: hardware.model })
       }
-      return
+      return { ok: false, reason: failureReason(new UnknownHardwareError()) }
     }
     const result = await runSession(
       sessionDeps,
@@ -184,20 +217,28 @@ export function makeReadingLoop(deps: ReadingLoopDeps): ReadingLoop {
       (session) => sessionBody(hardwareId, session),
     )
     if (result instanceof ScaleUnreachableError) {
-      return log.info('scale unreachable, retrying at the next interval', { hardwareId })
+      log.info('scale unreachable, retrying at the next interval', { hardwareId })
+      return { ok: false, reason: failureReason(result) }
     }
-    if (result instanceof Error)
+    if (result instanceof Error) {
       log.warn('reading session failed', { hardwareId, reason: result.message })
+      return { ok: false, reason: failureReason(result) }
+    }
+    return { ok: true, readingIndexes: result }
   }
 
   const run = (hardwareId: string) => {
     const slot = slotOf(hardwareId)
     clearTimer(slot)
     slot.active = true
+    const waiters = slot.waiters
+    slot.waiters = []
     const task: Promise<void> = (async () => {
-      await runOnce(hardwareId).catch((e: unknown) =>
-        log.error('reading session crashed', { hardwareId, reason: String(e) }),
-      )
+      const outcome = await runOnce(hardwareId).catch((e: unknown): SessionOutcome => {
+        log.error('reading session crashed', { hardwareId, reason: String(e) })
+        return { ok: false, reason: 'internal_error' }
+      })
+      for (const done of waiters) done(outcome)
       slot.active = false
       if (stopper.signal.aborted) return
       if (slot.again) {
@@ -213,9 +254,10 @@ export function makeReadingLoop(deps: ReadingLoopDeps): ReadingLoop {
     running.add(task)
   }
 
-  const request = (hardwareId: string) => {
-    if (stopper.signal.aborted) return
+  const request = (hardwareId: string, onDone?: SessionDone) => {
+    if (stopper.signal.aborted) return onDone?.({ ok: false, reason: 'internal_error' })
     const slot = slotOf(hardwareId)
+    if (onDone) slot.waiters.push(onDone)
     if (slot.active) {
       slot.again = true
       return
@@ -236,7 +278,13 @@ export function makeReadingLoop(deps: ReadingLoopDeps): ReadingLoop {
       stopper.abort()
       for (const slot of slots.values()) clearTimer(slot)
       while (running.size > 0) await Promise.all(running)
-      for (const slot of slots.values()) clearTimer(slot)
+      for (const slot of slots.values()) {
+        clearTimer(slot)
+        // Requests queued behind a session that will now never start.
+        const waiters = slot.waiters
+        slot.waiters = []
+        for (const done of waiters) done({ ok: false, reason: 'internal_error' })
+      }
     },
   }
 }

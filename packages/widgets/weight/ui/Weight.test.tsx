@@ -10,6 +10,7 @@ import {
   ModuleLoadError,
   WidgetRuntimeContext,
   type StorageApi,
+  type WidgetHardwareAccess,
   type WidgetModules,
   type WidgetRuntimeProps,
   type WidgetTier,
@@ -30,7 +31,11 @@ function reading(id: string, takenAt: number, kg: number): Measurement {
   }
 }
 
-function props(modules: WidgetModules, tier: WidgetTier): WidgetRuntimeProps {
+function props(
+  modules: WidgetModules,
+  tier: WidgetTier,
+  hardware?: WidgetHardwareAccess,
+): WidgetRuntimeProps {
   const storage = createFakeStorage()
   return {
     instanceId: 'weight-1',
@@ -50,15 +55,20 @@ function props(modules: WidgetModules, tier: WidgetTier): WidgetRuntimeProps {
     api: { invoke: vi.fn() },
     identity: makeStaticWidgetIdentity(),
     modules,
+    ...(hardware === undefined ? {} : { hardware }),
   }
 }
 
-async function renderWeight(measurements: Measurement[], tier: WidgetTier = 'standard') {
+async function renderWeight(
+  measurements: Measurement[],
+  tier: WidgetTier = 'standard',
+  hardware?: WidgetHardwareAccess,
+) {
   const { model, ready } = makeTestHealthModel({ measurements })
   expect(await ready).toBeUndefined()
   const modules = { get: async () => model } as unknown as WidgetModules
   return render(
-    <WidgetRuntimeContext.Provider value={props(modules, tier)}>
+    <WidgetRuntimeContext.Provider value={props(modules, tier, hardware)}>
       <Weight />
     </WidgetRuntimeContext.Provider>,
   )
@@ -74,6 +84,45 @@ afterEach(() => {
 })
 
 describe('Weight', () => {
+  it('has no refresh button when the host has no hardware', async () => {
+    await renderWeight([reading('a', Date.now() - DAY, 80)])
+    await waitFor(() => expect(screen.getByTestId('weight-value')).toBeInTheDocument())
+    expect(screen.queryByTestId('weight-refresh')).toBeNull()
+  })
+
+  it('refreshes the scale on demand and says what the session found', async () => {
+    let finish: () => void = () => undefined
+    const refreshScale = vi.fn(
+      () =>
+        new Promise<{ kind: 'finished'; newReadings: number }>((resolve) => {
+          finish = () => resolve({ kind: 'finished', newReadings: 0 })
+        }),
+    )
+    await renderWeight([reading('a', Date.now() - DAY, 80)], 'standard', { refreshScale })
+    const button = await screen.findByRole('button', { name: 'Проверить весы' })
+    fireEvent.click(button)
+    expect(refreshScale).toHaveBeenCalledOnce()
+    await waitFor(() =>
+      expect(screen.getByTestId('weight-refresh-note')).toHaveTextContent('Проверяю весы…'),
+    )
+    expect(button).toBeDisabled()
+    finish()
+    await waitFor(() =>
+      expect(screen.getByTestId('weight-refresh-note')).toHaveTextContent('Новых взвешиваний нет'),
+    )
+    expect(button).toBeEnabled()
+  })
+
+  it('offers the refresh on the empty card too', async () => {
+    const refreshScale = vi.fn(async () => ({
+      kind: 'failed' as const,
+      reason: 'gateway_offline' as const,
+    }))
+    await renderWeight([], 'standard', { refreshScale })
+    fireEvent.click(await screen.findByRole('button', { name: 'Проверить весы' }))
+    await waitFor(() => expect(screen.getByText('Шлюз не в сети')).toBeInTheDocument())
+  })
+
   it('shows the latest weight, its date and the change over the period', async () => {
     const takenAt = Date.now() - 2 * DAY
     const { container } = await renderWeight([

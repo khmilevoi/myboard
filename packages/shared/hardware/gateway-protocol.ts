@@ -58,6 +58,9 @@ export const GatewayCommandSchema = z.discriminatedUnion('type', [
     revision: z.number().int().min(1),
   }),
   z.object({ id, type: z.literal('unpair'), hardwareId: z.string(), address: BleAddressSchema }),
+  // Run a reading session for this scale now instead of at the next interval; answered with
+  // `session.finished` carrying the same id. A gateway that predates it ignores the command.
+  z.object({ id, type: z.literal('session.request'), hardwareId: z.string() }),
   z.object({
     id,
     type: z.literal('bindings.sync'),
@@ -124,6 +127,17 @@ export const GatewayEventSchema = z.discriminatedUnion('type', [
     index: ScaleUserIndexSchema,
     // Echoes a `scaleUser.update` revision, which starts at 1.
     revision: z.number().int().min(1),
+  }),
+  z.object({
+    type: z.literal('session.finished'),
+    commandId: z.string(),
+    hardwareId: z.string(),
+    ok: z.boolean(),
+    // A failure reason (`scale_unreachable`, ...) when `ok` is false.
+    reason: z.string().max(64).optional(),
+    // One entry per reading this session collected for a bound user, already handed to the
+    // reading uploader; the server counts the requester's own.
+    readingIndexes: z.array(ScaleUserIndexSchema).max(100),
   }),
   z.object({
     type: z.literal('command.failed'),

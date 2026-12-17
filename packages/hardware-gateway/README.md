@@ -49,7 +49,12 @@ The BF 950 advertises continuously, so an advertisement says nothing about a fre
 weighing made while a connection is open delivers nothing. The gateway therefore reads in short
 sessions (about 20 s): one per attached scale that has a binding or a pending profile update, due
 `sessionIntervalMs` after the previous one ended, plus on-demand sessions (a fresh `bindings.sync`,
-a `scaleUser.update`). A scale with no binding gets sessions only until its user list has been
+a `scaleUser.update`, a `session.request` from the board's refresh button). A `session.request`
+is answered with `session.finished` once a session that started after it ends: `ok` with one
+`readingIndexes` entry per reading buffered for a bound user, or the failure reason (for example
+`scale_unreachable`). A request while a session runs waits for the follow-up session. A gateway
+that predates the command answers `command.failed` with `invalid_command`. A scale with
+no binding gets sessions only until its user list has been
 reported once per process: the list needs no Consent, and the board can attach an existing profile
 only by an index it has seen. One BLE session runs at a time. A session reads the battery, sends Consent
 for each bound profile, lists scale users, applies queued profile updates, collects the stored
@@ -193,7 +198,8 @@ Full report: `packages/shared/hardware/bf950-spike.md` on branch `chore/bf950-sp
 
 Added on the hardware with this package: the user list is the vendor characteristic 0xFFFF/0001
 (write `00`, one notification `00 idx initials(3) birthYearLE16 month day heightCm sex activity`
-per user, then `01`); it needs encryption but no Consent. `listUsers` reports only the slot index.
+per user, then `01`); it needs encryption but no Consent. `listUsers` reports the slot index and the
+initials the scale displays; the birth date, height and sex in the same frame are never decoded.
 
 ## Open questions
 
