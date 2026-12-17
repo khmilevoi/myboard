@@ -23,7 +23,9 @@ afterEach(() => vi.useRealTimers())
 
 const settle = () => vi.advanceTimersByTimeAsync(10)
 
-function setup(opts: { pairing?: 'just-works' | 'passkey'; bonded?: boolean } = {}) {
+function setup(
+  opts: { pairing?: 'just-works' | 'passkey'; bonded?: boolean; pinWaitMs?: number } = {},
+) {
   vi.useFakeTimers()
   const transport = makeFakeTransport()
   transport.addHardware(info(address, 'BF950'), {
@@ -43,6 +45,7 @@ function setup(opts: { pairing?: 'just-works' | 'passkey'; bonded?: boolean } = 
   const events: GatewayEvent[] = []
   const emit = (e: GatewayEvent) => void events.push(e)
   const broker = makePinBroker({
+    pinWaitMs: opts.pinWaitMs,
     onPinRequired: (pairingId) =>
       emit({ type: 'pairing.progress', pairingId, stage: 'pin_required' }),
   })
@@ -125,6 +128,34 @@ describe('scan', () => {
     await vi.advanceTimersByTimeAsync(10_000)
     expect(events.filter((e) => e.type === 'scan.finished')).toHaveLength(1)
   })
+
+  it('a close queued by the old window cannot end a restarted one', async () => {
+    const { transport, events, send } = setup()
+    send({ id: 's', type: 'scan.start', durationMs: 30_000 })
+    await settle()
+    await vi.advanceTimersByTimeAsync(29_980)
+    // The restart is queued but has not run when the old window's timer fires (sync advance).
+    send({ id: 's2', type: 'scan.start', durationMs: 30_000 })
+    vi.advanceTimersByTime(40)
+    await vi.advanceTimersByTimeAsync(20)
+    expect(transport.discoveryActive).toBe(true)
+    expect(events.filter((e) => e.type === 'scan.finished')).toHaveLength(0)
+    await vi.advanceTimersByTimeAsync(30_000)
+    expect(events.filter((e) => e.type === 'scan.finished')).toHaveLength(1)
+  })
+})
+
+describe('stop', () => {
+  it('ignores commands after stop and logs it', async () => {
+    const { transport, events, send, handler, log } = setup()
+    await handler.stop()
+    const before = log.lines.length
+    send({ id: 's', type: 'scan.start', durationMs: 30_000 })
+    await settle()
+    expect(transport.discoveryActive).toBe(false)
+    expect(events).toEqual([])
+    expect(log.lines.length).toBeGreaterThan(before)
+  })
 })
 
 describe('pair', () => {
@@ -175,6 +206,23 @@ describe('pair', () => {
     send(pairCmd)
     await settle()
     await vi.advanceTimersByTimeAsync(120_000)
+    expect(events.at(-1)).toEqual({
+      type: 'pairing.progress',
+      pairingId: 'p1',
+      stage: 'failed',
+      reason: 'pairing_timeout',
+    })
+  })
+})
+
+describe('pairing cap', () => {
+  it('the 180s cap ends pairing as pairing_timeout even when the PIN wait is longer', async () => {
+    const { events, send } = setup({ pairing: 'passkey', bonded: false, pinWaitMs: 300_000 })
+    send(pairCmd)
+    await settle()
+    await vi.advanceTimersByTimeAsync(179_000)
+    expect(events.at(-1)).toMatchObject({ stage: 'pin_required' })
+    await vi.advanceTimersByTimeAsync(1_500)
     expect(events.at(-1)).toEqual({
       type: 'pairing.progress',
       pairingId: 'p1',

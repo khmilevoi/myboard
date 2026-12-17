@@ -66,7 +66,12 @@ export function makeHardwareState(): HardwareState {
       for (const u of taken) updates.delete(profileKey(u.hardwareId, u.index))
       return taken
     },
-    requeueUpdate: putHighest,
+    requeueUpdate(cmd) {
+      const stillBound = bindings.some(
+        (b) => b.hardwareId === cmd.hardwareId && b.index === cmd.index,
+      )
+      if (stillBound) putHighest(cmd)
+    },
   }
 }
 

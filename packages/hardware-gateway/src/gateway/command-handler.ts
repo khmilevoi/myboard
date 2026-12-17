@@ -1,6 +1,5 @@
 import type { GatewayCommand, GatewayEvent } from '@shared/hardware/gateway-protocol'
 import type { BleAddress, HardwareModel } from '@shared/hardware/models'
-import type { ScaleUserSummary } from '@shared/hardware/spike-assumptions'
 
 import type { PinBroker } from '../ble/pairing-agent'
 import type { BleTransport } from '../ble/transport'
@@ -78,6 +77,9 @@ export function makeCommandHandler(deps: CommandHandlerDeps): CommandHandler {
   let windowOpen = false
   let windowTimer: ReturnType<typeof setTimeout> | null = null
   let reported = new Set<string>()
+  // Bumped on every (re)start so a close queued by an older window's timer cannot end a newer one.
+  let windowGeneration = 0
+  let stopped = false
 
   const scanOp = (op: () => Promise<void>) => {
     scanOps = scanOps
@@ -86,7 +88,8 @@ export function makeCommandHandler(deps: CommandHandlerDeps): CommandHandler {
     track(scanOps, () => undefined)
   }
 
-  const closeWindow = async (opts: { announce: boolean }) => {
+  const closeWindow = async (opts: { announce: boolean; generation?: number }) => {
+    if (opts.generation !== undefined && opts.generation !== windowGeneration) return
     if (windowTimer) clearTimeout(windowTimer)
     windowTimer = null
     const wasOpen = windowOpen
@@ -100,6 +103,8 @@ export function makeCommandHandler(deps: CommandHandlerDeps): CommandHandler {
 
   const startScan = async (durationMs: number) => {
     if (windowTimer) clearTimeout(windowTimer)
+    windowGeneration += 1
+    const generation = windowGeneration
     reported = new Set()
     if (!stopDiscovery) {
       const stop = await transport.startDiscovery((ad) => {
@@ -124,7 +129,10 @@ export function makeCommandHandler(deps: CommandHandlerDeps): CommandHandler {
       stopDiscovery = stop
     }
     windowOpen = true
-    windowTimer = setTimeout(() => scanOp(() => closeWindow({ announce: true })), durationMs)
+    windowTimer = setTimeout(
+      () => scanOp(() => closeWindow({ announce: true, generation })),
+      durationMs,
+    )
   }
 
   // ---- pairing ----
@@ -203,7 +211,7 @@ export function makeCommandHandler(deps: CommandHandlerDeps): CommandHandler {
       emit({
         type: 'scaleUsers',
         hardwareId: command.hardwareId,
-        users: result.users as ScaleUserSummary[],
+        users: result.users,
       })
     }
   }
@@ -271,6 +279,10 @@ export function makeCommandHandler(deps: CommandHandlerDeps): CommandHandler {
 
   return {
     handle(command) {
+      if (stopped) {
+        log.warn('command ignored, handler stopped', { commandId: command.id, type: command.type })
+        return
+      }
       try {
         dispatch(command)
       } catch (e) {
@@ -278,6 +290,7 @@ export function makeCommandHandler(deps: CommandHandlerDeps): CommandHandler {
       }
     },
     async stop() {
+      stopped = true
       stopper.abort()
       scanOp(() => closeWindow({ announce: false }))
       while (pending.size > 0) await Promise.all(pending)

@@ -60,6 +60,7 @@ async function pairOpen(deps: SessionDeps, address: BleAddress, stopper: AbortSi
   if (bonded) return undefined
   const controller = new AbortController()
   const onStop = () => controller.abort()
+  if (stopper.aborted) controller.abort()
   stopper.addEventListener('abort', onStop, { once: true })
   let timedOut = false
   const timer = setTimeout(() => {
@@ -109,21 +110,21 @@ export async function runSession<T>(
     const disconnect = () =>
       conn.disconnect().catch((e) => log.warn('disconnect failed', { address, reason: String(e) }))
 
-    const paired = await pairOpen(deps, address, opts.signal ?? new AbortController().signal)
-    if (paired instanceof Error) {
-      await disconnect()
-      return paired
-    }
+    try {
+      // A connection that arrives after the caller gave up is not used.
+      if (opts.signal?.aborted) return new ScaleUnreachableError()
 
-    const session = await driver.openSession(conn, deps.now())
-    if (session instanceof Error) {
+      const paired = await pairOpen(deps, address, opts.signal ?? new AbortController().signal)
+      if (paired instanceof Error) return paired
+
+      const session = await driver.openSession(conn, deps.now())
+      if (session instanceof Error) return session
+
+      return await fn(session).catch((e: unknown) =>
+        e instanceof Error ? e : new Error(String(e)),
+      )
+    } finally {
       await disconnect()
-      return session
     }
-    const result = await fn(session).catch((e: unknown) =>
-      e instanceof Error ? e : new Error(String(e)),
-    )
-    await disconnect()
-    return result
   })
 }

@@ -55,6 +55,16 @@ describe('hardware state', () => {
     expect(state.takeUpdates('h1').map((u) => u.revision)).toEqual([3])
   })
 
+  it('requeueUpdate ignores an index that is no longer bound', () => {
+    const state = makeHardwareState()
+    state.applySync(sync([binding(1)]))
+    state.requeueUpdate(update(2, 1))
+    expect(state.hasUpdates('h1')).toBe(false)
+    state.applySync(sync([]))
+    state.requeueUpdate(update(1, 1))
+    expect(state.hasUpdates('h1')).toBe(false)
+  })
+
   it('drops pending updates for profiles no longer bound', () => {
     const state = makeHardwareState()
     state.applySync(sync([binding(1), binding(2)]))

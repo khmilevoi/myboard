@@ -2,7 +2,7 @@ import type { BleAddress } from '@shared/hardware/models'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 
 import { makePinBroker } from '../ble/pairing-agent'
-import { DriverProtocolError, ScaleUnreachableError } from '../errors'
+import { BondRejectedError, DriverProtocolError, ScaleUnreachableError } from '../errors'
 import { makeFakeTransport } from '../testing/fake-transport'
 import { makeRecordingLogger } from '../testing/recording-logger'
 import { makeStubDriver } from '../testing/stub-driver'
@@ -118,5 +118,98 @@ describe('runSession', () => {
     )
     expect(r).toBe('done')
     expect(await closed()).toBe(true)
+  })
+
+  it('ends a session cancelled mid-connect: disconnects at once, no pair or openSession', async () => {
+    const { transport, driver, deps } = setup({ bonded: false })
+    const realConnect = transport.connect.bind(transport)
+    let release: () => void = () => undefined
+    const gate = new Promise<void>((resolve) => (release = resolve))
+    let opened = null as Awaited<ReturnType<typeof realConnect>> | null
+    let enter: () => void = () => undefined
+    const entered = new Promise<void>((resolve) => (enter = resolve))
+    transport.connect = async (address) => {
+      enter()
+      await gate
+      opened = await realConnect(address, new AbortController().signal)
+      return opened
+    }
+    const controller = new AbortController()
+    let ran = false
+    const p = runSession(
+      deps,
+      { address, driver },
+      { connectWaitMs: 5000, signal: controller.signal },
+      async () => {
+        ran = true
+        return 'ok'
+      },
+    )
+    await entered
+    controller.abort()
+    release()
+    expect(await p).toBeInstanceOf(ScaleUnreachableError)
+    expect(driver.calls.filter((c) => c.op === 'openSession')).toHaveLength(0)
+    expect(transport.pairCalls).toBe(0)
+    expect(ran).toBe(false)
+    let closed = false
+    if (opened && !(opened instanceof Error)) {
+      void opened.disconnected.then(() => (closed = true))
+    }
+    await new Promise((resolve) => setTimeout(resolve, 0))
+    expect(closed).toBe(true)
+  })
+
+  it('pairing does not start when the caller signal is already aborted', async () => {
+    const { transport, driver, deps } = setup({ bonded: false })
+    const controller = new AbortController()
+    const realPair = transport.pair.bind(transport)
+    let pairSignalAborted: boolean | null = null
+    transport.pair = (address, agent, signal) => {
+      pairSignalAborted = signal.aborted
+      return realPair(address, agent, signal)
+    }
+    const realConnect = transport.connect.bind(transport)
+    transport.connect = async (address, signal) => {
+      const conn = await realConnect(address, signal)
+      controller.abort()
+      return conn
+    }
+    const r = await runSession(
+      deps,
+      { address, driver },
+      { connectWaitMs: 5000, signal: controller.signal },
+      async () => 'ok',
+    )
+    expect(r).toBeInstanceOf(ScaleUnreachableError)
+    expect(pairSignalAborted).toBeNull()
+  })
+
+  it('disconnects when openSession throws', async () => {
+    const { driver, deps } = setup()
+    let closed = false
+    driver.openSession = async (conn) => {
+      void conn.disconnected.then(() => (closed = true))
+      throw new Error('boom')
+    }
+    await expect(
+      runSession(deps, { address, driver }, { connectWaitMs: 5000 }, async () => 'ok'),
+    ).rejects.toThrow('boom')
+    await new Promise((resolve) => setTimeout(resolve, 0))
+    expect(closed).toBe(true)
+  })
+
+  it('a bond rejected twice returns the error and removes the bond exactly once', async () => {
+    const { transport, driver, deps } = setup()
+    transport.connect = async () => new BondRejectedError()
+    const realRemove = transport.removeBond.bind(transport)
+    let removed = 0
+    transport.removeBond = async (a) => {
+      removed += 1
+      return realRemove(a)
+    }
+    const r = await runSession(deps, { address, driver }, { connectWaitMs: 5000 }, async () => 'ok')
+    expect(r).toBeInstanceOf(BondRejectedError)
+    expect(removed).toBe(1)
   })
 })
