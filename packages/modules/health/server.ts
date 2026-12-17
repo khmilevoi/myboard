@@ -1,8 +1,9 @@
 import { defineModuleServer } from '@shared/modules/contracts'
 
 import { healthContract } from './domain/contract'
-import { PROFILE_KEY, latestKey, monthKeysInRange } from './domain/keys'
+import { NUTRITION_KEY, PROFILE_KEY, latestKey, monthKeysInRange } from './domain/keys'
 import { MeasurementLedgerSchema, MeasurementSchema, type Measurement } from './domain/measurement'
+import { NutritionWeekSchema, decideNutritionImport } from './domain/nutrition'
 import { ProfileSchema } from './domain/profile'
 import { mergeSeries } from './domain/series'
 
@@ -40,6 +41,22 @@ const healthServer = defineModuleServer(healthContract, {
 
     latestMeasurement: async ({ kind }, context) =>
       context.api.storage.account.get(latestKey(kind), MeasurementSchema),
+
+    getNutrition: async (_payload, context) =>
+      context.api.storage.account.get(NUTRITION_KEY, NutritionWeekSchema),
+
+    // The account comes from the session (account scope), never from the payload: a file can only
+    // ever land in the uploader's own account.
+    importNutrition: async (week, context) => {
+      const storage = context.api.storage.account
+      const stored = await storage.get(NUTRITION_KEY, NutritionWeekSchema)
+      if (stored instanceof Error) return stored
+      const decision = decideNutritionImport(week, stored, context.now())
+      if (!decision.accept) return { stored: false, reason: decision.reason }
+      const written = await storage.set(NUTRITION_KEY, week)
+      if (written instanceof Error) return written
+      return { stored: true }
+    },
   },
 })
 
