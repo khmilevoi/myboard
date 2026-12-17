@@ -64,7 +64,9 @@ them to `createApp` in `packages/server/src/app.ts`, a plain `node:http` server 
 
 `packages/server/src/hardware/` is the server-owned registry of hardware gateways and the hardware
 (smart scales) paired through them. Wire types shared with the gateway live in
-`packages/shared/hardware/`; `hardware/routes.ts` lists every route.
+`packages/shared/hardware/`; `hardware/routes.ts` lists every route. How the one supported scale
+(Beurer BF 950) actually behaves over Bluetooth — pairing, consent, readings, the bonding fixes a
+gateway host needs — is in `packages/shared/hardware/bf950-spike.md`.
 
 - **Registry.** All keys start with `hw:`, are built only in `hardware/keys.ts`, and `hw:` is not an
   allowed storage namespace, so `/api/storage` can never read or write them. The key list and why
