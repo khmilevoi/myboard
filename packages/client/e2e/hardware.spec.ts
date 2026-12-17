@@ -9,6 +9,7 @@ import {
   makeFakeGateway,
   pairViaApi,
   postGatewayEvents,
+  readHardwareSnapshot,
   SCALE_ADDRESS,
   scaleScanResult,
 } from './support/hardware.js'
@@ -141,6 +142,63 @@ test('the API helpers pair and bind a scale the list then shows', async ({ page,
     await expect(hardware.gatewayRow(gateway.gatewayId)).toBeVisible()
     await expect(hardware.hardwareRow(hardwareId)).toBeVisible()
     await expect(hardware.profileRow(index, hardwareId)).toBeVisible()
+  } finally {
+    stream.close()
+  }
+})
+
+test('a Just Works scale (BF 950) bonds with no PIN and attaches an existing profile by the code on its display', async ({
+  page,
+  stack,
+}) => {
+  await seedSession(page.request)
+  const gateway = makeFakeGateway(stack.apiURL)
+  const stream = await connectGatewayViaApi(page.request, gateway)
+  try {
+    await page.goto('/')
+    const hardware = new HardwarePage(page)
+    await hardware.open()
+    await hardware.button('Добавить оборудование').click()
+    await expect(hardware.wizardStep).toHaveAttribute('data-step', 'scan')
+    await stream.nextCommand('scan.start')
+    await postGatewayEvents(gateway, [scaleScanResult()])
+    await hardware.scanResult(SCALE_ADDRESS).getByRole('button', { name: 'Выбрать' }).click()
+
+    // Connecting shows no PIN field: the gateway reports no `pin_required` for this model.
+    const pair = await stream.nextCommand('pair')
+    await expect(hardware.wizardStep).toHaveAttribute('data-step', 'pairing')
+    await expect(hardware.dialog.getByRole('status')).toHaveText('Подключаемся к весам…')
+    await expect(hardware.dialog.getByLabel('Код с экрана весов')).toHaveCount(0)
+    await postGatewayEvents(gateway, [
+      { type: 'pairing.progress', pairingId: pair.pairingId, stage: 'bonded' },
+    ])
+    await expect(hardware.wizardStep).toHaveAttribute('data-step', 'profileChoice')
+
+    // The scale already holds a user created outside the board.
+    const snapshot = await readHardwareSnapshot(page.request)
+    const hardwareId = snapshot.hardware.find((item) => item.address === SCALE_ADDRESS)?.id
+    if (hardwareId === undefined) throw new Error('the bonded scale is not in the snapshot')
+    await postGatewayEvents(gateway, [{ type: 'scaleUsers', hardwareId, users: [{ index: 1 }] }])
+
+    await hardware.dialog.getByTestId('hardware-wizard-option-attach').click()
+    await hardware.button('Дальше').click()
+    await expect(hardware.wizardStep).toHaveAttribute('data-step', 'attach')
+    await expect(
+      hardware.dialog.getByText(/Встаньте на весы: на экране появятся «Pin», номер профиля/),
+    ).toBeVisible()
+    await hardware.dialog.getByTestId('hardware-wizard-profile-1').click()
+    await hardware.dialog.getByLabel('Код согласия').fill('2294')
+    await hardware.button('Подключить профиль').click()
+
+    const attach = await stream.nextCommand('scaleUser.attach')
+    expect(attach).toMatchObject({
+      hardwareId,
+      address: SCALE_ADDRESS,
+      index: 1,
+      consentCode: '2294',
+    })
+    await postGatewayEvents(gateway, [{ type: 'scaleUser.attached', commandId: attach.id }])
+    await expect(hardware.wizardStep).toHaveAttribute('data-step', 'done')
   } finally {
     stream.close()
   }

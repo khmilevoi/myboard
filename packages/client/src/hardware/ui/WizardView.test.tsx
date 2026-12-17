@@ -102,17 +102,25 @@ describe('WizardView scan (§4 a, a2)', () => {
 })
 
 describe('WizardView pairing (§4 b, b2, b3)', () => {
-  it('(b) PIN input; «Сопрячь» disabled while connecting with «Подключаемся к весам…»', () => {
-    renderWizard({ step: pairing('connecting', null) }, scanSnapshot)
+  it('(b) connecting: only «Подключаемся к весам…», no PIN field and no «Сопрячь» (Just Works)', () => {
+    renderWizard({ step: pairing('connecting', 'p1') }, scanSnapshot)
+
+    expect(screen.getByRole('status')).toHaveTextContent('Подключаемся к весам…')
+    expect(screen.queryByLabelText('Код с экрана весов')).toBeNull()
+    expect(screen.queryByRole('button', { name: 'Сопрячь' })).toBeNull()
+    expect(within(stepper()).getByText('Поиск')).toHaveAttribute('data-state', 'done')
+    expect(within(stepper()).getByText('Сопряжение')).toHaveAttribute('data-state', 'now')
+  })
+
+  it('(b) the gateway asks for a PIN: numeric field, «Сопрячь» disabled until the PIN is full', () => {
+    renderWizard({ step: pairing('pin_required', 'p1'), pinEnabled: true }, scanSnapshot)
 
     const input = screen.getByLabelText('Код с экрана весов')
     expect(input).toHaveAttribute('maxLength', String(PAIRING_PIN_DIGITS))
     expect(input).toHaveAttribute('inputMode', 'numeric')
     expect(input).toHaveAttribute('autoComplete', 'one-time-code')
-    expect(screen.getByText('Подключаемся к весам…')).toBeInTheDocument()
+    expect(screen.getByText('Весы показывают его, пока идёт сопряжение.')).toBeInTheDocument()
     expect(screen.getByRole('button', { name: 'Сопрячь' })).toBeDisabled()
-    expect(within(stepper()).getByText('Поиск')).toHaveAttribute('data-state', 'done')
-    expect(within(stepper()).getByText('Сопряжение')).toHaveAttribute('data-state', 'now')
   })
 
   it('(b) a full PIN while the gateway asks for it enables «Сопрячь», which submits', async () => {
@@ -234,7 +242,9 @@ describe('WizardView attach (§4 c3, c4)', () => {
     const input = screen.getByLabelText('Код согласия')
     expect(input).toHaveAttribute('maxLength', String(CONSENT_CODE_DIGITS))
     expect(input).toHaveAttribute('inputMode', 'numeric')
-    expect(screen.getByText(/Его показали при создании профиля/)).toBeInTheDocument()
+    expect(
+      screen.getByText(/Встаньте на весы: на экране появятся «Pin», номер профиля и 4-значный код/),
+    ).toBeInTheDocument()
 
     fireEvent.click(free)
     expect(called('selectIndex')).toEqual([[1]])
@@ -256,7 +266,7 @@ describe('WizardView attach (§4 c3, c4)', () => {
   it('(c4) the scale rejected the code', () => {
     renderWizard({ step: attachStep('consent', 1) })
 
-    expect(screen.getByText(/Весы не приняли код/)).toBeInTheDocument()
+    expect(screen.getByText(/Весы не приняли код. Встаньте на весы ещё раз/)).toBeInTheDocument()
     expect(screen.getByLabelText('Код согласия')).toHaveAttribute('aria-invalid', 'true')
   })
 })

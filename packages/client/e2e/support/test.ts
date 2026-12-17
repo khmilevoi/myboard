@@ -27,4 +27,4 @@ export const test = base.extend<object, { stack: E2EStack }>({
 })
 
 export { expect } from '@playwright/test'
-export type { APIRequestContext, Page } from '@playwright/test'
+export type { APIRequestContext, Locator, Page } from '@playwright/test'

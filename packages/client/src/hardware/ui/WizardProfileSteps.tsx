@@ -89,7 +89,9 @@ export const ProfileChoiceStep = reatomMemo<WizardHardwareStepProps>(({ wizard, 
           <span className={wizardStyles.radio} aria-hidden />
           <span className={wizardStyles.optionBody}>
             <span className={wizardStyles.optionTitle}>Подключить существующий</span>
-            <span className={wizardStyles.optionSub}>понадобится код согласия этого профиля</span>
+            <span className={wizardStyles.optionSub}>
+              встаньте на весы и введите код с их экрана
+            </span>
           </span>
         </button>
       </div>
@@ -175,12 +177,12 @@ export const AttachStep = reatomMemo<WizardHardwareStepProps>(({ wizard, hardwar
         />
         {rejected ? (
           <p id={CONSENT_NOTE_ID} className={wizardStyles.fieldError}>
-            Весы не приняли код. Проверьте его в «Оборудовании» борды, где создавали профиль.
+            Весы не приняли код. Встаньте на весы ещё раз и введите код с их экрана.
           </p>
         ) : (
           <p id={CONSENT_NOTE_ID} className={styles.hint}>
-            Его показали при создании профиля. Если профиль создавали на другой борде, код есть в её
-            «Оборудовании».
+            Встаньте на весы: на экране появятся «Pin», номер профиля и {CONSENT_CODE_DIGITS}
+            -значный код. Введите этот код.
           </p>
         )}
       </div>

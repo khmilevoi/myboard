@@ -188,7 +188,11 @@ export const ScanStep = reatomMemo<WizardStepProps>(({ wizard }) => {
 const PIN_INPUT_ID = 'hardware-wizard-pin'
 const PIN_NOTE_ID = 'hardware-wizard-pin-note'
 
-/** §4(b) the PIN from the scale's screen, §4(b2) a rejected PIN. */
+/**
+ * §4(b) connecting, then the PIN from the scale's screen if the gateway asks for one; §4(b2) a
+ * rejected PIN. A Just Works scale (the BF 950) bonds straight from connecting, so the PIN field and
+ * «Сопрячь» appear only once the gateway reports `pin_required`.
+ */
 export const PairingStep = reatomMemo<WizardStepProps>(({ wizard }) => {
   const step = wizard.step()
   if (step.kind !== 'pairing') return null
@@ -197,6 +201,17 @@ export const PairingStep = reatomMemo<WizardStepProps>(({ wizard }) => {
   const submitting = !wizard.submitPin.ready()
   const rejected = step.stage === 'pin_rejected'
   const connecting = step.pairingId === null || step.stage === 'connecting'
+
+  if (connecting) {
+    return (
+      <StepFrame step={step}>
+        <p className={styles.hint} role="status">
+          Подключаемся к весам…
+        </p>
+        <WizardActionError wizard={wizard} />
+      </StepFrame>
+    )
+  }
 
   return (
     <StepFrame
@@ -238,8 +253,8 @@ export const PairingStep = reatomMemo<WizardStepProps>(({ wizard }) => {
             Код не подошёл. Весы покажут новый — введите его.
           </p>
         ) : (
-          <p id={PIN_NOTE_ID} className={styles.hint} role={connecting ? 'status' : undefined}>
-            {connecting ? 'Подключаемся к весам…' : 'Весы показывают его, пока идёт сопряжение.'}
+          <p id={PIN_NOTE_ID} className={styles.hint}>
+            Весы показывают его, пока идёт сопряжение.
           </p>
         )}
       </div>
@@ -275,8 +290,7 @@ export const PairingFailedStep = reatomMemo<WizardStepProps>(({ wizard }) => {
         </div>
         <p className={styles.emptyTitle}>Сопряжение не удалось</p>
         <p className={styles.emptyText}>
-          Весы уснули или код не ввели вовремя. Разбудите весы и начните с поиска — они покажут
-          новый код.
+          Весы не ответили шлюзу. Разбудите их — встаньте на весы — и начните с поиска.
         </p>
       </div>
     </StepFrame>
