@@ -345,6 +345,32 @@ describe('makeCatModel stool log', () => {
     })
   })
 
+  it('takes today’s newest active entry in Warsaw, and none before the clock syncs', async () => {
+    const midnight =
+      Temporal.PlainDateTime.from('2026-12-17T00:00').toZonedDateTime(
+        'Europe/Warsaw',
+      ).epochMilliseconds
+    const events: StoolEvent[] = [
+      log('y', midnight - HOUR, 6),
+      log('t1', midnight + HOUR, 3),
+      log('t2', midnight + 2 * HOUR, 5, true),
+      { id: 'r2', ts: NOW, op: 'remove', entryId: 't2', createdBy: KARINA },
+    ]
+    const { cat } = makeStoolCat(events)
+    const unsynced = makeStoolCat(events, null).cat
+
+    await context.start(async () => {
+      const offs = [cat.todayStool.subscribe(() => {}), unsynced.todayStool.subscribe(() => {})]
+      const read = wrap(() => ({
+        today: cat.todayStool()?.id,
+        unsynced: unsynced.todayStool(),
+        loaded: unsynced.stools()?.length,
+      }))
+      await vi.waitFor(() => expect(read()).toEqual({ today: 't1', unsynced: null, loaded: 2 }))
+      for (const off of offs) off()
+    })
+  })
+
   it('reads an absent or junk key as an empty log, and waits for the clock', async () => {
     const { cat } = makeStoolCat('junk', null)
 
