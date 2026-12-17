@@ -1,9 +1,9 @@
+import { StoolSheet } from 'module-cats/ui/StoolSheet'
 import { reatomMemo } from 'widget-sdk/reatom/reatom-memo'
 import type { WidgetChrome } from 'widget-sdk/ui/WidgetControls'
 
 import { Alerts, EMPTY_TEXT, LatestEntry, LogButton, StoolHeader, WeekStrip } from '../parts'
 import { useStool } from '../stool-context'
-import { StoolSheet } from '../StoolSheet'
 import { useLogSheet } from './use-log-sheet'
 
 import styles from './tiers.module.css'

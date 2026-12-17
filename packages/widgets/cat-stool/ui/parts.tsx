@@ -3,6 +3,7 @@ import { Plus, Trash2 } from 'lucide-react'
 import { CatCardHeader } from 'module-cats/ui/CatCardHeader'
 import { CatSwitcher } from 'module-cats/ui/CatSwitcher'
 import { MemberAvatar } from 'module-cats/ui/MemberAvatar'
+import { BloodDrop, StoolSprite } from 'module-cats/ui/StoolSprite'
 import { reatomMemo } from 'widget-sdk/reatom/reatom-memo'
 import type { WidgetChrome } from 'widget-sdk/ui/WidgetControls'
 
@@ -14,35 +15,12 @@ import type {
   StoolSummaryView,
   StoolWeekDayView,
 } from '../model/stool-card'
-import { EMPTY_DAY_SPRITE, stoolSprite } from './sprites'
 import { useStool } from './stool-context'
 
 import styles from './parts.module.css'
 
 /** The empty state's text (design state C). */
 export const EMPTY_TEXT = 'Пока нет записей. Отметьте после уборки лотка.'
-
-/** The red drop beside "Есть кровь" and in the blood alert. */
-export const BloodDrop = reatomMemo(
-  () => (
-    <svg className={styles.drop} viewBox="0 0 10 13" aria-hidden>
-      <path d="M5 0C5 0 0 6 0 8.5A5 5 0 0 0 10 8.5C10 6 5 0 5 0Z" fill="currentColor" />
-    </svg>
-  ),
-  'StoolBloodDrop',
-)
-
-export const StoolSprite = reatomMemo<{ score: number | null; className?: string }>(
-  ({ score, className }) => (
-    <img
-      className={`${styles.sprite} ${className ?? ''}`}
-      src={score === null ? EMPTY_DAY_SPRITE : stoolSprite(score)}
-      alt=""
-      draggable={false}
-    />
-  ),
-  'StoolSprite',
-)
 
 /** "Стул · Офелия" with the cat switcher and the card controls. */
 export const StoolHeader = reatomMemo<{ chrome: WidgetChrome }>(({ chrome }) => {

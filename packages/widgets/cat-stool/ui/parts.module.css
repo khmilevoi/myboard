@@ -3,19 +3,6 @@
    `warn` alert use the note fill the cat cards already warn with (`--accent-soft`, the «Кошки»
    card's stale-weight note); red is `--destructive` on `--destructive-soft`. */
 
-.drop {
-  flex: none;
-  inline-size: 9px;
-  block-size: 12px;
-  color: var(--destructive);
-}
-
-.sprite {
-  display: block;
-  object-fit: contain;
-  user-select: none;
-}
-
 /* Status pill */
 .pill {
   display: inline-flex;

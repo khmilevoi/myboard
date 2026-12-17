@@ -1,7 +1,7 @@
+import { StoolSprite } from 'module-cats/ui/StoolSprite'
 import { reatomMemo } from 'widget-sdk/reatom/reatom-memo'
 import { WidgetControls } from 'widget-sdk/ui/WidgetControls'
 
-import { StoolSprite } from '../parts'
 import { useStool } from '../stool-context'
 import type { TierProps } from './StandardTier'
 

@@ -1,19 +1,19 @@
 import { wrap } from '@reatom/core'
 import { X } from 'lucide-react'
-import { IDEAL_STOOL_SCORE } from 'module-cats/domain/stool'
-import type { StoolForm } from 'module-cats/stool-form'
-import { STOOL_SCALE, stoolScaleItem } from 'module-cats/stool-format'
-import { SegmentedToggle } from 'module-cats/ui/SegmentedToggle'
 import { useId, type ChangeEvent, type FormEvent } from 'react'
 import { reatomMemo } from 'widget-sdk/reatom/reatom-memo'
 import { Button } from 'widget-sdk/ui/button'
 import { Dialog, DialogClose, DialogContent, DialogTitle } from 'widget-sdk/ui/dialog'
 import { Input } from 'widget-sdk/ui/input'
 
-import { BloodDrop, StoolSprite } from './parts'
+import { IDEAL_STOOL_SCORE } from '../domain/stool'
+import type { StoolForm } from '../model/stool-form'
+import { STOOL_SCALE, stoolScaleItem } from '../stool-format'
+import { SegmentedToggle } from './SegmentedToggle'
+import { BloodDrop, StoolSprite } from './StoolSprite'
 
+import sheet from './sheet.module.css'
 import styles from './StoolSheet.module.css'
-import sheet from 'module-cats/ui/sheet.module.css'
 
 export type StoolSheetProps = {
   form: StoolForm
