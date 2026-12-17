@@ -17,6 +17,7 @@ export const catsWidget = defineWidgetClient({
   description: 'Профиль, вес и цель каждой кошки',
   defaultSize: { w: 4, h: 8, minW: 2, minH: 3 },
   icon: 'PawPrint',
+  group: 'pets',
   modules: [catsModule],
   tiers: {
     tiny: { minWidthPx: 0, minHeightPx: 0 },

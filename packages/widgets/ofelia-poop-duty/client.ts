@@ -17,6 +17,7 @@ export const ofeliaWidget = defineWidgetClient({
   description: 'Чья сегодня очередь убирать',
   defaultSize: { w: 4, h: 8, minW: 2, minH: 3 },
   icon: 'Cat',
+  group: 'pets',
   modules: [catsModule],
   tiers: {
     tiny: { minWidthPx: 0, minHeightPx: 0 },

@@ -4,6 +4,19 @@ import type { AnyModuleRef } from 'widget-runtime/define-module'
 
 import { ensureSingleReatomRoot } from './reatom/ensure-single-reatom-root'
 
+/**
+ * Catalog sections, in the order the add-widget panel shows them. A widget without a `group`
+ * lands in `general`.
+ */
+export const WIDGET_GROUPS = {
+  pets: 'Питомцы',
+  health: 'Здоровье',
+  documents: 'Документы',
+  general: 'Общее',
+} as const
+
+export type WidgetGroupId = keyof typeof WIDGET_GROUPS
+
 export type WidgetMetadata = {
   id: string
   title: string
@@ -11,6 +24,8 @@ export type WidgetMetadata = {
   defaultSize: { w: number; h: number; minW?: number; minH?: number }
   tiers?: TierConfig
   icon: string
+  /** Catalog section in the add-widget panel; defaults to `general`. */
+  group?: WidgetGroupId
   /** Module ids this widget may reach through `props.modules`; codegen fills it from `client.ts`. */
   modules?: readonly string[]
 }

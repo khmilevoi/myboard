@@ -17,6 +17,7 @@ export const ofeliaStatsWidget = defineWidgetClient({
   description: 'Уборки и долги за 30 дней',
   defaultSize: { w: 3, h: 4, minW: 2, minH: 3 },
   icon: 'ChartColumn',
+  group: 'pets',
   modules: [catsModule],
   loadComponent: async () => {
     await ensureTemporal()

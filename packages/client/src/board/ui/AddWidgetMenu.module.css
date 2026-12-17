@@ -87,12 +87,37 @@
 .list {
   display: flex;
   flex-direction: column;
-  gap: 6px;
-  margin: 0;
+  gap: 10px;
   padding: 0 12px 8px;
-  list-style: none;
   max-height: 320px;
   overflow-y: auto;
+}
+
+.group {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+
+.groupTitle {
+  position: sticky;
+  top: 0;
+  z-index: 1;
+  margin: 0;
+  padding: 6px 4px 4px;
+  background: var(--popover);
+  font-size: 12px;
+  font-weight: 600;
+  color: var(--muted-foreground);
+}
+
+.groupList {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
 }
 
 .row {
@@ -109,7 +134,7 @@
 .row:hover {
   background: var(--secondary);
 }
-.row:first-child {
+.group:first-child .row:first-child {
   border-color: var(--primary);
   background: var(--accent-soft);
 }
@@ -124,7 +149,7 @@
   background: var(--secondary);
   color: var(--foreground);
 }
-.row:first-child .tile {
+.group:first-child .row:first-child .tile {
   background: var(--card);
   color: var(--primary);
 }
