@@ -1,6 +1,6 @@
 import { z } from 'zod'
 
-import { WIDGET_TITLES } from '../widgets/widget-titles.generated'
+import { serverWidgetCatalog } from '../widgets/widget-catalog.generated'
 
 /**
  * The web app manifest of one placed widget installed as an app of its own
@@ -35,7 +35,7 @@ export function widgetAppPath(widgetId: string, instanceId: string): string {
 }
 
 export function widgetTitle(widgetId: string): string | null {
-  return WIDGET_TITLES[widgetId] ?? null
+  return serverWidgetCatalog.find((entry) => entry.typeId === widgetId)?.title ?? null
 }
 
 /** `APP_ENV` as compose passes it to the server (`${RPI_ENV:-production}`). */

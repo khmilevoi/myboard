@@ -1,9 +1,9 @@
 // @vitest-environment node
 import { describe, expect, it } from 'vitest'
 
-import type { LedgerEntry } from '../domain/ledger'
-import { DEFAULT_LITTER_SETTINGS } from '../domain/roster'
-import { toHistoryGroups } from './history-view'
+import { toHistoryGroups } from './history'
+import type { LedgerEntry } from './ledger'
+import { DEFAULT_LITTER_SETTINGS } from './roster'
 
 const KARINA = { accountId: 'a1', name: 'Карина' }
 const members = new Map([['a1', { accountId: 'a1', name: 'Карина' }]])

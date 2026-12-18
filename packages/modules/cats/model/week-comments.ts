@@ -3,18 +3,12 @@ import type { Atom, AtomLike, Computed } from '@reatom/core'
 import { withStorageKeyReadonly, type StorageError } from 'widget-runtime'
 import type { ScopedStorage, WidgetIdentity } from 'widget-runtime'
 
-import { resolveEntryAuthor, type EntryAuthor } from '../domain/author'
+import { toCommentThread, type CommentView } from '../domain/comment-thread'
 import { CommentsSchema, type Comment } from '../domain/comments'
 import { commentsKey } from '../domain/keys'
 import { weekStartISO } from '../domain/roster'
 
-export type CommentView = {
-  id: string
-  text: string
-  author: EntryAuthor
-  createdAt: number
-  isViewerComment: boolean
-}
+export type { CommentView }
 
 export type LitterWeekComments = {
   comments: Atom<Comment[]>
@@ -103,24 +97,7 @@ export function makeWeekComments({
   const commentThread = computed<CommentView[]>(() => {
     if (commentsBlocked()) return []
 
-    const members = identity.members()
-    const viewerAccountId = identity.viewer()?.accountId ?? null
-
-    return comments()
-      .toSorted((left, right) => left.ts - right.ts)
-      .map((comment) => {
-        const author = resolveEntryAuthor(comment.createdBy, comment.author, members)
-        return {
-          id: comment.id,
-          text: comment.text,
-          author,
-          createdAt: comment.ts,
-          isViewerComment:
-            author.kind === 'account' &&
-            viewerAccountId !== null &&
-            author.accountId === viewerAccountId,
-        }
-      })
+    return toCommentThread(comments(), identity.members(), identity.viewer()?.accountId ?? null)
   }, name('commentThread'))
 
   return { comments, commentsError, commentsBlocked, commentsWarning, commentThread }

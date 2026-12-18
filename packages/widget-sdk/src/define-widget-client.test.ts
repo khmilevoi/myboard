@@ -1,6 +1,7 @@
-import { describe, expect, it, vi } from 'vitest'
+import type { WidgetGroupIdShared } from '@shared/widgets/catalog'
+import { describe, expect, expectTypeOf, it, vi } from 'vitest'
 
-import { defineWidgetClient, toWidgetType } from './define-widget-client'
+import { defineWidgetClient, toWidgetType, type WidgetGroupId } from './define-widget-client'
 
 describe('widget client definition', () => {
   it('caches a successful component load', async () => {
@@ -43,5 +44,9 @@ describe('widget client definition', () => {
     expect(loader).toHaveBeenCalledTimes(2)
     expect('id' in definition).toBe(false)
     expect(type.id).toBe('probe')
+  })
+
+  it('keeps the catalog group ids identical to the shared server list', () => {
+    expectTypeOf<WidgetGroupId>().toEqualTypeOf<WidgetGroupIdShared>()
   })
 })

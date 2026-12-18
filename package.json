@@ -4,6 +4,7 @@
   "private": true,
   "type": "module",
   "scripts": {
+    "cli:install": "tsx scripts/cli-install.ts",
     "codegen": "tsx scripts/codegen.ts all",
     "codegen:client": "tsx scripts/codegen.ts client",
     "codegen:browser": "tsx scripts/codegen.ts browser",

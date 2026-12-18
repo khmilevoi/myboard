@@ -1,3 +1,4 @@
+import type { WidgetGroupIdShared } from '@shared/widgets/catalog'
 import type { WidgetEventMap } from '@shared/widgets/contracts'
 import type { TierConfig, WidgetComponentModule, WidgetLoader } from 'widget-runtime'
 import type { AnyModuleRef } from 'widget-runtime/define-module'
@@ -6,14 +7,15 @@ import { ensureSingleReatomRoot } from './reatom/ensure-single-reatom-root'
 
 /**
  * Catalog sections, in the order the add-widget panel shows them. A widget without a `group`
- * lands in `general`.
+ * lands in `general`. Keyed by the shared `WIDGET_GROUP_IDS` (the server catalog uses the same
+ * list), so a group added or dropped on one side is a compile error on the other.
  */
-export const WIDGET_GROUPS = {
+export const WIDGET_GROUPS: Readonly<Record<WidgetGroupIdShared, string>> = {
   pets: 'Питомцы',
   health: 'Здоровье',
   documents: 'Документы',
   general: 'Общее',
-} as const
+}
 
 export type WidgetGroupId = keyof typeof WIDGET_GROUPS
 

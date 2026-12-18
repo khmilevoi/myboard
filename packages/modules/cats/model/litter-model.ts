@@ -6,6 +6,7 @@ import type { ModuleContext } from 'widget-runtime/define-module'
 
 import type { catsActionSchemas } from '../domain/actions'
 import { foldDebt, getDebtDays, type DebtDay, type NumberOfDebts } from '../domain/debt'
+import { toHistoryGroups, type HistoryDayGroup } from '../domain/history'
 import { ledgerKey, litterSettingsKey } from '../domain/keys'
 import {
   LedgerEntriesSchema,
@@ -21,7 +22,6 @@ import {
   type LitterSettings,
 } from '../domain/roster'
 import { STATS_WINDOW_DAYS, memberStats, type LitterMemberStats } from '../domain/stats'
-import { toHistoryGroups, type HistoryDayGroup } from './history-view'
 import { makeWeekComments, type LitterWeekComments } from './week-comments'
 
 /** `rawSettings` before the settings key has answered: distinct from an absent key (null). */

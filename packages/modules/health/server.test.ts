@@ -5,6 +5,7 @@ import type { WidgetServerStorage } from '@shared/widgets/contracts'
 import { describe, expect, it } from 'vitest'
 
 import type { Measurement } from './domain/measurement'
+import { NutritionSummarySchema, NutritionWeekSchema, summarizeNutrition } from './domain/nutrition'
 import healthServer from './server'
 
 const VIEWER = { accountId: 'a1', name: 'Карина' }
@@ -181,6 +182,19 @@ describe('health server nutrition', () => {
       reason: 'older',
     })
     expect(await run('getNutrition', {}, context)).toEqual(WEEK)
+  })
+
+  it('nutritionSummary returns null without a stored week', async () => {
+    const { context } = makeContext()
+    expect(await run('nutritionSummary', {}, context)).toBeNull()
+  })
+
+  it('nutritionSummary equals summarizeNutrition for the stored week and parses with NutritionSummarySchema', async () => {
+    const { context } = makeContext({ 'nutrition-v1': WEEK })
+    const out = await run('nutritionSummary', {}, context)
+    expect(out).toEqual(summarizeNutrition(NutritionWeekSchema.parse(WEEK), Date.UTC(2026, 5, 16)))
+    expect(NutritionSummarySchema.safeParse(out).success).toBe(true)
+    expect(schemas.nutritionSummary.result.safeParse(out).success).toBe(true)
   })
 
   it('rejects a payload with extra fields before any handler runs', () => {
