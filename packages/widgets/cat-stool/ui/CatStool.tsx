@@ -38,10 +38,10 @@ const NotReadyFrame = reatomMemo<{ tier: WidgetTier; chrome: WidgetChrome; child
 export const CatStool = reatomMemo(() => {
   const { tier, instanceId, modules, storage, identity } = useWidgetContext()
   // Up here, before any early return: the loading, error and empty states draw the controls too.
-  const { onExpand, onDelete, onClose } = useWidgetChrome()
+  const { onExpand, onDelete, onClose, onOpenApp, onOpenBoard } = useWidgetChrome()
   const chrome = useMemo<WidgetChrome>(
-    () => ({ onExpand, onDelete, onClose }),
-    [onExpand, onDelete, onClose],
+    () => ({ onExpand, onDelete, onClose, onOpenApp, onOpenBoard }),
+    [onExpand, onDelete, onClose, onOpenApp, onOpenBoard],
   )
   const manage = useManageCats()
   // One card per instance, shared with the other mount of it (board tile and fullscreen).
