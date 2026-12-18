@@ -65,7 +65,8 @@ export type WidgetServerPushApi = {
 export type WidgetCronAccountsApi = {
   /** Every account on the board. */
   list(): Promise<Error | string[]>
-  /** This widget type's account scope (`w:a:<typeId>:<accountId>:`) for one account. */
+  /** The owner's account scope for one account: `w:a:<typeId>:<accountId>:` for a widget cron,
+   * `m:<moduleId>:a:<accountId>:` for a module cron. */
   storage(accountId: string): WidgetServerStorage
 }
 
