@@ -3,13 +3,19 @@ import type { z } from 'zod'
 import type { PushNotification } from '../push/contract'
 import type { WidgetServerBrowserApi } from './browser-contracts'
 
-export type WidgetEventSchemas = Record<
-  string,
-  {
-    payload: z.ZodType
-    result: z.ZodType
-  }
->
+/** Whether an action only reads (`query`) or changes state (`command`). */
+export type ActionKind = 'query' | 'command'
+
+export type WidgetEventSchema = {
+  payload: z.ZodType
+  result: z.ZodType
+  /** For agents: what it does, side effects, id/date formats, which query lists the ids. */
+  description?: string
+  /** Absent means 'command'. */
+  kind?: ActionKind
+}
+
+export type WidgetEventSchemas = Record<string, WidgetEventSchema>
 
 export type WidgetEventMap = Record<
   string,

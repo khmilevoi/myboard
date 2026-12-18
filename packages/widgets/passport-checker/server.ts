@@ -96,9 +96,38 @@ function mapBrowserError(error: BrowserGatewayError): PublicWidgetError {
   })
 }
 
+const BROWSER_FAILURES =
+  'Runs browser automation against the passport status service, so it is slow (tens of seconds) and can ' +
+  'fail with `browser_session_required` (409, an operator must clear a captcha over noVNC), ' +
+  '`browser_unavailable` (503), `automation_timeout` (504), `automation_protocol` (502) or ' +
+  '`browser_configuration` (500).'
+
+// The agent metadata lives here, not in `passportCheckerBrowserSchemas`: that object also
+// defines the browser tasks, which carry no agent-facing description.
+const passportCheckerServerSchemas = {
+  check: {
+    ...passportCheckerBrowserSchemas.check,
+    kind: 'command',
+    description:
+      'Legacy check of the ID-card application status only; prefer `checkV2`. Takes an empty ' +
+      'payload and returns the raw service response (`status`, `send_status_msg`, …). ' +
+      BROWSER_FAILURES,
+  },
+  checkV2: {
+    ...passportCheckerBrowserSchemas.checkV2,
+    kind: 'command',
+    description:
+      'Checks the status of both document applications and returns `{ idCard, ' +
+      'internationalPassport }`, each `{ kind: "success", status, send_status_msg }` or ' +
+      '`{ kind: "error", code }`. Takes an empty payload. Does NOT update the result stored on the ' +
+      "board's passport-checker card. " +
+      BROWSER_FAILURES,
+  },
+} as const
+
 export function makePassportCheckerServer() {
   return defineWidgetServer({
-    schemas: passportCheckerBrowserSchemas,
+    schemas: passportCheckerServerSchemas,
     handlers: {
       async check(_payload, context) {
         const result = await context.api.browser.invoke(passportCheckerBrowserTasks.check, {})
