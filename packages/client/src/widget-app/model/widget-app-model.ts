@@ -139,8 +139,8 @@ export const dismissInstallBanner = action(() => {
 /**
  * Inside another installed app's window (the board's) Chrome offers no install and gives a page
  * no way to hand itself to the browser: an `intent://` URL to Chrome's package did not open
- * Chrome on the owner's phone. What works is the window's own ⋮ menu → «Открыть в
- * Chrome», or pasting the link into Chrome — so the banner says that and copies the link.
+ * Chrome on the owner's phone, and that window has no ⋮ menu either. What works is pasting the
+ * link into Chrome — so the banner says that and copies the link.
  */
 export const linkCopied = atom(false, 'widgetApp.linkCopied')
 

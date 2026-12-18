@@ -86,7 +86,7 @@ export const WidgetApp = reatomMemo<WidgetAppProps>(({ instanceId }) => {
 
 const BANNER_TEXT: Record<Exclude<InstallBanner['kind'], 'hidden'>, (title: string) => string> = {
   prompt: (title) => `«${title}» на главный экран`,
-  'open-in-chrome': () => 'Чтобы установить: ⋮ вверху → «Открыть в Chrome»',
+  'open-in-chrome': () => 'Чтобы установить, откройте ссылку в Chrome',
   manual: () => 'Меню Chrome ⋮ → «Установить приложение»',
 }
 
