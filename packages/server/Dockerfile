@@ -31,8 +31,9 @@ COPY packages/widget-sdk/package.json ./packages/widget-sdk/
 COPY packages/scan-camera/package.json ./packages/scan-camera/
 COPY --from=widget-manifests /widgets ./packages/widgets
 COPY --from=widget-manifests /modules ./packages/modules
-# Server codegen only emits directory-derived server imports. The full workspace
-# install remains required in this stage. The store lives in a BuildKit cache
+# Server codegen imports only directory names and each widget's dependency-free
+# meta.ts (plus its package.json), never client.ts. The full workspace install
+# remains required in this stage. The store lives in a BuildKit cache
 # mount so cache-missed installs skip the network.
 RUN --mount=type=cache,id=pnpm-store,target=/pnpm-store \
     pnpm install --frozen-lockfile --store-dir /pnpm-store

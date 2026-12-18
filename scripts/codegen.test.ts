@@ -7,6 +7,7 @@ import { describe, expect, expectTypeOf, it, vi } from 'vitest'
 const { mkdirSync, mkdtempSync, readFileSync, writeFileSync } = fs
 
 import type { ModuleScope as SharedModuleScope } from '../packages/shared/modules/contracts'
+import type { WidgetStaticMeta as SharedWidgetStaticMeta } from '../packages/shared/widgets/catalog'
 import { emitBrowserList, generateBrowser } from './codegen/browser'
 import {
   emitCatalog,
@@ -30,10 +31,16 @@ import {
   InvalidCodegenTargetError,
   InvalidPortsConfigError,
   parseCodegenTarget,
+  MissingWidgetEntrypointError,
   PortAllocationError,
   writeGeneratedOutputs,
   type CodegenPaths,
 } from './codegen/shared'
+import {
+  InvalidWidgetMetaError,
+  WidgetModuleDependencyMismatchError,
+  type WidgetStaticMeta as CodegenWidgetStaticMeta,
+} from './codegen/widget-meta'
 
 const metas: WidgetMeta[] = [
   {
@@ -172,6 +179,60 @@ describe('codegen generation', () => {
     })
     expect(result).not.toBeInstanceOf(Error)
     expect(readFileSync(serverListFile, 'utf8')).toContain('@widgets/probe/server')
+  })
+
+  it('emits a server catalog from meta.ts without importing client entrypoints', async () => {
+    const root = mkdtempSync(join(tmpdir(), 'server-catalog-'))
+    const widgetsDir = join(root, 'widgets')
+    const widgetDir = join(widgetsDir, 'probe')
+    const serverCatalogFile = join(root, 'widget-catalog.generated.ts')
+    mkdirSync(widgetDir, { recursive: true })
+    writeFileSync(
+      join(widgetDir, 'package.json'),
+      '{"name":"widgets-probe","dependencies":{"module-cats":"workspace:*"}}',
+    )
+    writeFileSync(join(widgetDir, 'meta.ts'), validMetaDefinition())
+    writeFileSync(join(widgetDir, 'server.ts'), 'export default {}')
+    writeFileSync(join(widgetDir, 'client.ts'), "throw new Error('must not import client')")
+    const result = await generateServer({
+      ...createTempCodegenPaths('server-catalog-no-client'),
+      widgetsDir,
+      serverListFile: join(root, 'widget-server-list.generated.ts'),
+      scopedOwnersFile: join(root, 'scoped-owners.generated.ts'),
+      serverCatalogFile,
+    })
+    expect(result).not.toBeInstanceOf(Error)
+    const output = readFileSync(serverCatalogFile, 'utf8')
+    expect(output).toContain('export const serverWidgetCatalog')
+    expect(output).toContain('typeId: "probe"')
+    expect(output).toContain('modules: ["cats"]')
+    expect(output).toContain('hasServerEvents: true')
+    expect(output).toContain('group: "general"')
+  })
+
+  it('returns a tagged error for an invalid meta.ts in server codegen', async () => {
+    const paths = createTempCodegenPaths('server-catalog-invalid-meta')
+    writeFileSync(join(paths.widgetsDir, 'probe', 'meta.ts'), 'export default { title: 42 }')
+    expect(await generateServer(paths)).toBeInstanceOf(InvalidWidgetMetaError)
+  })
+
+  it('client codegen fails when a client widget has no meta.ts', async () => {
+    const paths = createTempCodegenPaths('client-missing-meta')
+    fs.rmSync(join(paths.widgetsDir, 'probe', 'meta.ts'))
+    writeFileSync(join(paths.widgetsDir, 'probe', 'client.ts'), validClientDefinition())
+    const result = await generateClient(paths)
+    expect(result).toBeInstanceOf(MissingWidgetEntrypointError)
+    expect((result as Error).message).toContain('missing its meta entrypoint')
+  })
+
+  it('client codegen fails when module refs disagree with package.json', async () => {
+    const paths = createTempCodegenPaths('client-module-mismatch')
+    addModule(paths, 'notes')
+    writeFileSync(
+      join(paths.widgetsDir, 'probe', 'client.ts'),
+      clientDefinition("modules: [{ id: 'notes' }]"),
+    )
+    expect(await generateClient(paths)).toBeInstanceOf(WidgetModuleDependencyMismatchError)
   })
 
   it('omits browser-only packages from client outputs and port allocation', async () => {
@@ -332,6 +393,7 @@ describe('codegen generation', () => {
     mkdirSync(existingDir, { recursive: true })
     writeFileSync(join(existingDir, 'package.json'), '{"name":"widgets-existing"}')
     writeFileSync(join(existingDir, 'client.ts'), validClientDefinition())
+    writeFileSync(join(existingDir, 'meta.ts'), validMetaDefinition())
     writeFileSync(paths.portsFile, '{"existing":65535}')
     expect(await generateClient(paths)).toBeInstanceOf(PortAllocationError)
   })
@@ -399,6 +461,10 @@ describe('codegen modules', () => {
     const paths = createTempCodegenPaths('modules-catalog')
     addModule(paths, 'notes')
     writeFileSync(
+      join(paths.widgetsDir, 'probe', 'package.json'),
+      '{"name":"widgets-probe","dependencies":{"module-notes":"workspace:*"}}',
+    )
+    writeFileSync(
       join(paths.widgetsDir, 'probe', 'client.ts'),
       clientDefinition("modules: [{ id: 'notes' }]"),
     )
@@ -432,6 +498,10 @@ describe('codegen modules', () => {
 
   it('keeps the codegen ModuleScope mirror identical to the shared one', () => {
     expectTypeOf<CodegenModuleScope>().toEqualTypeOf<SharedModuleScope>()
+  })
+
+  it('keeps the codegen WidgetStaticMeta mirror identical to the shared one', () => {
+    expectTypeOf<CodegenWidgetStaticMeta>().toEqualTypeOf<SharedWidgetStaticMeta>()
   })
 
   it('maps module package names to their package versions', async () => {
@@ -503,6 +573,7 @@ function createTempCodegenPaths(name: string): CodegenPaths {
   const widgetDir = join(widgetsDir, 'probe')
   mkdirSync(widgetDir, { recursive: true })
   writeFileSync(join(widgetDir, 'package.json'), '{"name":"widgets-probe"}')
+  writeFileSync(join(widgetDir, 'meta.ts'), validMetaDefinition())
   const hostPackageFile = join(root, 'client-package.json')
   writeFileSync(hostPackageFile, JSON.stringify({ name: 'client', dependencies: {} }))
   return {
@@ -513,6 +584,7 @@ function createTempCodegenPaths(name: string): CodegenPaths {
     clientCatalogFile: join(root, 'widget-catalog.generated.ts'),
     clientIconsFile: join(root, 'widget-icons.generated.ts'),
     serverListFile: join(root, 'widget-server-list.generated.ts'),
+    serverCatalogFile: join(root, 'server-widget-catalog.generated.ts'),
     browserListFile: join(root, 'widget-browser-list.generated.ts'),
     modulesDir: join(root, 'modules'),
     modulePackagesFile: join(root, 'module-packages.generated.ts'),
@@ -549,6 +621,12 @@ function addModule(
   )
   if (options.server) writeFileSync(join(moduleDir, 'server.ts'), 'export default {}')
   return moduleDir
+}
+
+function validMetaDefinition() {
+  return `export default {
+    title: 'Probe', description: 'Probe', defaultSize: { w: 1, h: 1 }, icon: 'Clock'
+  }`
 }
 
 function validClientDefinition() {

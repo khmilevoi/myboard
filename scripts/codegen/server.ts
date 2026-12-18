@@ -7,8 +7,11 @@ import {
   discoverWidgetDirs,
   uniqueBindings,
   writeGeneratedOutputs,
+  type GeneratedOutput,
+  stableJson,
   type ServerCodegenPaths,
 } from './shared'
+import { loadWidgetStaticMetas, type LoadedWidgetStaticMeta } from './widget-meta'
 
 export function emitServerList(widgetDirs: string[]) {
   const bindings = uniqueBindings(widgetDirs)
@@ -29,6 +32,27 @@ ${imports}
 export const widgetServerList = [
 ${list}
 ]
+`
+}
+
+export function emitServerCatalog(widgets: LoadedWidgetStaticMeta[]) {
+  const entries = [...widgets]
+    .sort((a, b) => a.dir.localeCompare(b.dir))
+    .map(
+      ({ dir, meta, modules, hasServer }) => `  {
+    typeId: ${JSON.stringify(dir)},
+    title: ${JSON.stringify(meta.title)},
+    description: ${JSON.stringify(meta.description)},
+    group: ${JSON.stringify(meta.group ?? 'general')},
+    defaultSize: ${stableJson(meta.defaultSize).replace(/\n/g, '\n    ')},
+    modules: ${JSON.stringify(modules)},
+    hasServerEvents: ${hasServer},
+  },`,
+    )
+  const list = entries.length === 0 ? '[]' : ['[', ...entries, ']'].join('\n')
+  return `${BANNER}import type { ServerWidgetCatalogEntry } from '@shared/widgets/catalog'
+
+export const serverWidgetCatalog: readonly ServerWidgetCatalogEntry[] = ${list}
 `
 }
 
@@ -57,17 +81,25 @@ export function emitScopedOwners(input: {
 `
 }
 
-export function prepareServer(
-  { widgetsDir, serverListFile, scopedOwnersFile }: ServerCodegenPaths,
+export async function prepareServer(
+  { widgetsDir, serverListFile, serverCatalogFile, scopedOwnersFile }: ServerCodegenPaths,
   modules: ModuleMeta[],
-) {
+): Promise<Error | GeneratedOutput[]> {
   const widgetDirs = discoverWidgetDirs(widgetsDir)
   if (widgetDirs instanceof Error) return widgetDirs
   const existedWidgetDirs = widgetDirs.filter((dir) =>
     fs.existsSync(path.resolve(widgetsDir, dir, 'server.ts')),
   )
+  // Only the dependency-free meta.ts is imported: never client.ts, whose imports (React,
+  // widget-sdk, module packages) are not installed in the server image.
+  const catalogWidgets = await loadWidgetStaticMetas(
+    widgetsDir,
+    widgetDirs.filter((dir) => fs.existsSync(path.resolve(widgetsDir, dir, 'meta.ts'))),
+  )
+  if (catalogWidgets instanceof Error) return catalogWidgets
   return [
     { file: serverListFile, content: emitServerList(existedWidgetDirs) },
+    { file: serverCatalogFile, content: emitServerCatalog(catalogWidgets) },
     {
       file: scopedOwnersFile,
       content: emitScopedOwners({
@@ -81,7 +113,7 @@ export function prepareServer(
 export async function generateServer(paths: ServerCodegenPaths) {
   const modules = await generateModules(paths)
   if (modules instanceof Error) return modules
-  const outputs = prepareServer(paths, modules)
+  const outputs = await prepareServer(paths, modules)
   if (outputs instanceof Error) return outputs
   return writeGeneratedOutputs(outputs)
 }
