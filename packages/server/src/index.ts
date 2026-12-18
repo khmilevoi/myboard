@@ -16,6 +16,7 @@ import { productionScopedOwners } from './storage/production-scoped-owners'
 import { createValkeyOps, createValkeySubscriber } from './storage/valkey'
 import { makeTestControls } from './test-controls'
 import { productionWidgetServerRegistry } from './widgets/production-registry'
+import { serverWidgetCatalog } from './widgets/widget-catalog.generated'
 
 const browserConfig = loadBrowserGatewayConfig(process.env)
 if (browserConfig instanceof Error) {
@@ -50,6 +51,7 @@ const { server, startCron } = createApp({
   now: testSetup?.now ?? Date.now,
   widgetRegistry: productionWidgetServerRegistry,
   moduleRegistry: productionModuleServerRegistry,
+  widgetCatalog: serverWidgetCatalog,
   browserClient,
   authConfig,
   scopedOwners: productionScopedOwners,
