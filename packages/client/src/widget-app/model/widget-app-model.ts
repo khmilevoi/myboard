@@ -17,8 +17,12 @@ export type WidgetAppLookup =
 
 /** Finds the instance on any board this device knows: the local one or a shared one. */
 export function lookupWidgetAppInstance(instanceId: string): WidgetAppLookup {
+  // Read the values first: reading them is what connects the storage-backed atoms and starts
+  // their load. Checking isLoading() alone never subscribes and stays `true` forever.
+  const local = localBoard()
+  const shared = boards()
   if (localBoard.isLoading() || boards.isLoading()) return { status: 'loading' }
-  const all = [localBoard(), ...(boards() ?? [])]
+  const all = [local, ...(shared ?? [])]
   for (const board of all) {
     const instance = board.instances?.find((item) => item.id === instanceId)
     if (instance) return { status: 'found', instance }
