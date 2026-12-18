@@ -11,6 +11,7 @@ skills and loads them on demand; other agents read the files directly.
 | `docs/agent/deployment.md` | deploying, pushing secrets, editing `rpi*.toml`, using the branch stand, signing an agent into a stand (`pnpm stand:login`), releasing `dev` into `main` |
 | `docs/agent/test-troubleshooting.md` | a test run or a pnpm/node invocation misbehaves on this machine |
 | `docs/agent/widget-server.md` | writing a widget's `server.ts`, a cron job, or code that stamps a record's author |
+| `docs/agent/agent-cli.md` | changing the myboard CLI or `/api/agent/*`, or adding a module action / widget event an agent must see |
 | `docs/agent/radix-stacked-dialogs.md` | closing one Radix dialog or popover also dismisses the one underneath |
 | `docs/agent/browser-history-traversal.md` | touching `overlay-history.ts`, or a test disagrees with the browser about history traversal timing |
 | `docs/architecture/overview.md` | you need the widget/storage/server picture beyond the map below |
@@ -68,7 +69,7 @@ Valkey, bundled to `dist` with every widget server function in it), `shared`, `w
 singleton live runtime: storage, widget RPC, SSE/BroadcastChannel, server time, contracts),
 `widget-sdk` (stateless Reatom/React glue and shared widget UI), `browser-automation` (the browser
 service and generated task registry), `scan-camera` (picks and tunes the phone camera a QR/barcode
-scanner opens), one package per `packages/widgets/*`, and one package per `packages/modules/*` (the shared,
+scanner opens), `cli` (the `myboard` agent CLI, bundled with esbuild), one package per `packages/widgets/*`, and one package per `packages/modules/*` (the shared,
 widget-independent modules; the module ID is the directory basename).
 
 The non-obvious rules:
@@ -83,7 +84,7 @@ The non-obvious rules:
   bundled into the server image.
 - The widget directory basename is the canonical widget ID. Root `client.ts`, `server.ts` and the
   optional `browser.ts` export their definitions **without** an `id` / `typeId` / `widgetId` —
-  codegen injects the basename. A widget package also carries `types.ts`, a federation
+  codegen injects the basename. Every widget also needs a dependency-free `meta.ts` (title, description, size, icon); client and server codegen both fail without it. A widget package also carries `types.ts`, a federation
   `vite.config.ts`, and a standalone `dev/` harness for the entry points it provides.
 
 ## Commands
@@ -99,6 +100,7 @@ pnpm test                # codegen, then all workspace Vitest tests
 pnpm typecheck           # codegen, then workspace-wide tsc --noEmit
 pnpm build               # codegen, every widget remote, then the client host and PWA
 pnpm test:e2e:docker     # board Playwright e2e, fully isolated (ephemeral Valkey + browsers)
+pnpm cli:install         # build, pack and globally install the myboard CLI and its Claude Code skill
 pnpm start:docker        # production-style Docker stack (pnpm dev:docker for hot reload)
 ```
 

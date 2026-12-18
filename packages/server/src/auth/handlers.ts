@@ -1,5 +1,6 @@
 import type { IncomingMessage } from 'node:http'
 
+import { cliDeviceLabelFromUa } from '@shared/agent/cli-device'
 import type {
   AuthenticationResponseJSON,
   AuthenticatorTransportFuture,
@@ -79,6 +80,9 @@ function detect(ua: string, patterns: Array<[RegExp, string]>): string | undefin
 
 export function deviceLabelFromUa(ua: string | undefined): string {
   if (!ua) return 'Board device'
+
+  const cliLabel = cliDeviceLabelFromUa(ua)
+  if (cliLabel !== null) return cliLabel
 
   const browser = detect(ua, BROWSER_PATTERNS)
   const os = detect(ua, OS_PATTERNS)

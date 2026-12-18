@@ -12,7 +12,8 @@
     "paths": {
       "@shared/*": ["../shared/*"],
       "@widgets/*": ["../widgets/*"],
-      "@modules/*": ["../modules/*"]
+      "@modules/*": ["../modules/*"],
+      "@cli/*": ["../cli/src/*"]
     }
   },
   "include": ["**/*.ts"]

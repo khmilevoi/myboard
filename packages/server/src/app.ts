@@ -3,10 +3,12 @@ import { createServer, type IncomingMessage, type Server, type ServerResponse } 
 
 import { MeasurementSchema } from '@modules/health/domain/measurement'
 import { scopedEventKey, type ScopedStorageRef } from '@shared/storage/scoped'
+import type { ServerWidgetCatalogEntry } from '@shared/widgets/catalog'
 import { PublicWidgetError } from '@shared/widgets/public-error'
 import Router from 'find-my-way'
 import { z } from 'zod'
 
+import { registerAgentRoutes } from './agent/routes'
 import { registerAuthRoutes } from './auth'
 import { addDeviceToAccount, createAccount } from './auth/accounts'
 import { makeAuditLogger, type AuditLogger } from './auth/audit'
@@ -110,6 +112,8 @@ export type AppDeps = {
   now: () => number
   widgetRegistry: WidgetServerRegistry
   moduleRegistry: ModuleServerRegistry
+  /** Every widget type, for the agent manifest. Absent means none (tests that never ask). */
+  widgetCatalog?: readonly ServerWidgetCatalogEntry[]
   browserClient: BrowserAutomationClient
   authConfig: AuthConfig
   scopedOwners: ScopedOwners
@@ -244,6 +248,15 @@ export function createApp(deps: AppDeps): App {
   registerAuthRoutes({ router, ...authDeps })
   registerScopedStorageRoutes({ router, ops, authDeps, owners: deps.scopedOwners })
   registerPushRoutes({ router, authDeps, push: pushService })
+  registerAgentRoutes({
+    router,
+    ops,
+    authDeps,
+    moduleRegistry: deps.moduleRegistry,
+    widgetRegistry: deps.widgetRegistry,
+    catalog: deps.widgetCatalog ?? [],
+    now,
+  })
   registerFileRoutes({
     router,
     ops,

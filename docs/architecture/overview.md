@@ -11,7 +11,7 @@ anchored to the code.
   icon map. Only `loadComponent` crosses the Module Federation boundary, and only when a placed
   widget mounts.
 - **`packages/widgets/<widget-name>`** — one pnpm package per widget, split into `model/` and `ui/`,
-  exposing only `./ui` as a federation remote and providing a standalone `dev/` harness. Adding a
+  exposing only `./ui` as a federation remote and providing a standalone `dev/` harness. Each widget also has a dependency-free `meta.ts` (title, description, size, icon) that server codegen reads; codegen fails without it. Adding a
   widget package and running codegen updates the client catalog, the server registry and the stable
   port map without editing a hand-written registry.
 - **`packages/client/src/widget-host`** — mounts first-party widget components in the board React
@@ -189,6 +189,25 @@ when the board is added to the home screen):
   `typeId: 'module:<id>'`, to `/api/modules/<id>/actions/<event>`, closing the notification on 2xx
   and opening `url` otherwise; a body click focuses a board window or opens `url`;
   `pushsubscriptionchange` re-registers.
+
+## Agent API and CLI
+
+`packages/server/src/agent/` serves a session-gated `/api/agent/*` surface and `packages/cli` is its
+client (`myboard`, bundled with esbuild, installed with `pnpm cli:install`). Details and the
+authoring rules are in `docs/agent/agent-cli.md`.
+
+- **Manifest builder** (`manifest.ts`) turns module contracts and the widget catalog into one
+  `AgentManifest`: every module action and widget event with its `description` and `kind`
+  (`query` / `command`), validated by `action-metadata.test.ts`. The CLI is generic and learns
+  everything from it.
+- **Widget catalog.** Each widget keeps its static metadata in a dependency-free `meta.ts`; codegen
+  (`scripts/codegen/widget-meta.ts`) imports only that file, never `client.ts`, and generates
+  `serverWidgetCatalog` for the server (module ids come from the widget's `module-*` dependencies).
+- **Board routes** (`boards.ts`, `routes.ts`) place and remove widget instances on `root:boards`
+  under `runExclusive('root:boards')` and then `publishChange`, so open boards update over SSE.
+  Browsers still `PUT` that key unlocked: the lock orders only server writers.
+- **CLI auth.** The CLI is a device with its own WebAuthn passkey (`packages/cli/src/webauthn/`),
+  signs in through the normal login routes, and re-signs in when its session lapses.
 
 ## Files
 

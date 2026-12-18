@@ -16,6 +16,7 @@ import { productionFilePolicies } from './storage/production-file-policies'
 import { productionScopedOwners } from './storage/production-scoped-owners'
 import { createValkeySubscriber, createValkeyTestOps } from './storage/valkey'
 import { productionWidgetServerRegistry } from './widgets/production-registry'
+import { serverWidgetCatalog } from './widgets/widget-catalog.generated'
 
 // Dedicated e2e entry. Running this bundle (vs dist/index.cjs) IS the
 // test-mode gate: it exposes /api/test/* control routes and a settable clock.
@@ -73,6 +74,7 @@ const { server } = createApp({
   now: () => currentNow,
   widgetRegistry: productionWidgetServerRegistry,
   moduleRegistry: productionModuleServerRegistry,
+  widgetCatalog: serverWidgetCatalog,
   browserClient,
   authConfig,
   scopedOwners: productionScopedOwners,

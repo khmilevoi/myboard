@@ -173,47 +173,63 @@ export const NUTRITION_STALE_MS = 86_400_000
  * - `missing`: a day that has started with nothing recorded — a gap, never a zero.
  * - `upcoming`: a day that has not started yet.
  */
-export type NutritionDayStatus = 'logged' | 'missing' | 'upcoming'
+export const NutritionDayStatusSchema = z.enum(['logged', 'missing', 'upcoming'])
+export type NutritionDayStatus = z.infer<typeof NutritionDayStatusSchema>
 
 /** Why a day is or is not part of the balance. */
-export type NutritionBalanceReason = 'counted' | 'not-finished' | 'no-food' | 'no-expenditure'
+export const NutritionBalanceReasonSchema = z.enum([
+  'counted',
+  'not-finished',
+  'no-food',
+  'no-expenditure',
+])
+export type NutritionBalanceReason = z.infer<typeof NutritionBalanceReasonSchema>
 
-export type NutritionDaySummary = NutritionDay & {
-  weekday: number
-  status: NutritionDayStatus
-  isToday: boolean
-  balanceReason: NutritionBalanceReason
+export const NutritionDaySummarySchema = NutritionDaySchema.extend({
+  /** 0 = Monday … 6 = Sunday. */
+  weekday: z
+    .number()
+    .int()
+    .min(0)
+    .max(NUTRITION_DAYS - 1),
+  status: NutritionDayStatusSchema,
+  isToday: z.boolean(),
+  balanceReason: NutritionBalanceReasonSchema,
   /** kcal − expenditure on a counted day; null otherwise. */
-  balanceKcal: number | null
-}
+  balanceKcal: z.number().nullable(),
+})
+export type NutritionDaySummary = z.infer<typeof NutritionDaySummarySchema>
 
-export type NutritionSummary = {
-  weekStart: string
-  weekEnd: string
-  updatedAt: number
+/** The Zod mirror of what `summarizeNutrition` returns; the `nutritionSummary` action's result. */
+export const NutritionSummarySchema = z.strictObject({
+  weekStart: CalendarDateSchema,
+  weekEnd: CalendarDateSchema,
+  /** `updatedAt` of the stored week, epoch ms. */
+  updatedAt: z.number(),
   /** Sum of the recorded days; null when no day has a record. */
-  eatenKcal: number | null
-  targetKcal: number | null
+  eatenKcal: z.number().nullable(),
+  targetKcal: z.number().nullable(),
   /** target − eaten; null without a target. Negative when over the target. */
-  remainingKcal: number | null
+  remainingKcal: z.number().nullable(),
   /** eaten / target clamped to [0, 1]; null without a target. */
-  progress: number | null
-  days: NutritionDaySummary[]
+  progress: z.number().min(0).max(1).nullable(),
+  days: z.array(NutritionDaySummarySchema).length(NUTRITION_DAYS),
   /** Started days without a record, in order. */
-  missingDates: string[]
-  incomplete: boolean
-  anyEstimated: boolean
+  missingDates: z.array(CalendarDateSchema),
+  incomplete: z.boolean(),
+  anyEstimated: z.boolean(),
   /** Sum of (kcal − expenditure) over the counted days; null when there is none. */
-  balanceKcal: number | null
-  balanceDays: number
-  finishedDays: number
-  workouts: number | null
-  workoutGoal: number
+  balanceKcal: z.number().nullable(),
+  balanceDays: z.number().int().nonnegative(),
+  finishedDays: z.number().int().nonnegative(),
+  workouts: z.number().int().nonnegative().nullable(),
+  workoutGoal: z.number().int(),
   /** No update for longer than NUTRITION_STALE_MS. */
-  stale: boolean
+  stale: z.boolean(),
   /** The stored week is the Europe/Warsaw week of `now`. */
-  isCurrentWeek: boolean
-}
+  isCurrentWeek: z.boolean(),
+})
+export type NutritionSummary = z.infer<typeof NutritionSummarySchema>
 
 function balanceReason(day: NutritionDay): NutritionBalanceReason {
   if (!day.complete) return 'not-finished'

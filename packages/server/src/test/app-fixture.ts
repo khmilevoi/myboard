@@ -1,5 +1,7 @@
 import type { AddressInfo } from 'node:net'
 
+import type { ServerWidgetCatalogEntry } from '@shared/widgets/catalog'
+
 import { createApp } from '../app'
 import { issueSession } from '../auth/sessions'
 import { makeFakeBrowserAutomationClient } from '../browser/testing/fake-client'
@@ -81,6 +83,7 @@ export async function startTestApp(
     scopedOwners?: ScopedOwners
     widgetRegistry?: WidgetServerRegistry
     moduleRegistry?: ModuleServerRegistry
+    widgetCatalog?: readonly ServerWidgetCatalogEntry[]
     filePolicies?: FilePolicies
     push?: PushSetup
   } = {},
@@ -99,6 +102,7 @@ export async function startTestApp(
     now: clock.now,
     widgetRegistry: options.widgetRegistry ?? emptyRegistry,
     moduleRegistry: options.moduleRegistry ?? new Map(),
+    widgetCatalog: options.widgetCatalog ?? [],
     browserClient: makeFakeBrowserAutomationClient().client,
     authConfig: config,
     ...(options.push !== undefined ? { push: options.push } : {}),

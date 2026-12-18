@@ -1,3 +1,4 @@
+import type { BoardSnapshot, LayoutItem } from '@shared/board/types'
 // @vitest-environment node
 import { describe, expect, it } from 'vitest'
 
@@ -9,7 +10,6 @@ import {
   reconcileMobileLayout,
   resolveBoardLayout,
 } from './mobile-layout'
-import type { BoardSnapshot, LayoutItem } from './types'
 
 const desktop: LayoutItem[] = [
   { i: 'right', x: 6, y: 0, w: 3, h: 4, minW: 2, minH: 2 },

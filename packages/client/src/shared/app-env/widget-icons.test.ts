@@ -12,9 +12,9 @@ import { WIDGET_ICON_FILES, widgetIconDir } from './widget-icons'
 
 const publicDir = fileURLToPath(new URL('../../../public', import.meta.url))
 const widgetsDir = fileURLToPath(new URL('../../../../widgets/', import.meta.url))
-// Every widget whose client.ts names a catalog icon, the same set the generator draws.
+// Every widget whose meta.ts names a catalog icon, the same set the generator draws.
 const widgetIds = (readdirSync(widgetsDir) as string[]).filter((id) => {
-  const client = `${widgetsDir}${id}/client.ts`
+  const client = `${widgetsDir}${id}/meta.ts`
   return existsSync(client) && /\bicon:\s*['"]/.test(readFileSync(client, 'utf8') as string)
 })
 const envs = Object.keys(APP_ENVS) as AppEnvName[]

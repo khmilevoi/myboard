@@ -28,12 +28,12 @@ const outRoot = resolve(clientRoot, 'public', 'widget-icons')
 
 type IconProps = { color: string; size: number; strokeWidth: number }
 
-/** `icon: 'Pill'` in each widget's client.ts, the same field the catalog codegen reads. */
+/** `icon: 'Pill'` in each widget's meta.ts, the same field the catalog codegen reads. */
 async function readWidgetIcons(): Promise<{ id: string; icon: string }[]> {
   const result: { id: string; icon: string }[] = []
   for (const entry of await readdir(widgetsRoot, { withFileTypes: true })) {
     if (!entry.isDirectory()) continue
-    const source = await readFile(resolve(widgetsRoot, entry.name, 'client.ts'), 'utf8').catch(
+    const source = await readFile(resolve(widgetsRoot, entry.name, 'meta.ts'), 'utf8').catch(
       () => null,
     )
     const icon = source?.match(/\bicon:\s*['"]([A-Za-z0-9]+)['"]/)?.[1]

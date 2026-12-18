@@ -1,11 +1,12 @@
 import { action, atom } from '@reatom/core'
+import { makeLayout, placeInstance, removeInstanceFromBoard } from '@shared/board/placement'
+import { BoardSnapshot, type LayoutItem } from '@shared/board/types'
 import { nanoid } from 'nanoid'
 
-import { findWidgetType, WidgetType } from '@/widget-registry/model/registry'
+import { findWidgetType } from '@/widget-registry/model/registry'
 
 import { activeBoard, boards } from './board-storage'
 import { resolveBoardLayout } from './mobile-layout'
-import { BoardSnapshot, type LayoutItem } from './types'
 
 export const expandedInstanceId = atom<string | null>(null, 'board.expandedInstanceId')
 
@@ -51,39 +52,16 @@ export const addInstance = action((typeId: string) => {
 
   activeBoard.update((active) => {
     if (!active) return active
-    const nextY = active.layout.reduce((max, item) => Math.max(max, item.y + item.h), 0)
-
-    return {
-      ...active,
-      instances: [{ id, typeId }, ...active.instances],
-      layout: [makeLayout(id, nextY, type.defaultSize), ...active.layout],
-    }
+    return placeInstance(active, { id, typeId }, type.defaultSize)
   })
 }, 'board.addInstance')
 
-export const makeLayout = (
-  id: string,
-  y: number,
-  defaultSize: WidgetType['defaultSize'],
-): LayoutItem => ({
-  i: id,
-  x: 0,
-  y,
-  w: defaultSize.w,
-  h: defaultSize.h,
-  minW: defaultSize.minW,
-  minH: defaultSize.minH,
-})
+export { makeLayout }
 
 export const removeInstance = action((id: string) => {
   activeBoard.update((active) => {
     if (!active) return active
-    return {
-      ...active,
-      instances: active.instances.filter((instance) => instance.id !== id),
-      layout: active.layout.filter((item) => item.i !== id),
-      mobileLayout: active.mobileLayout?.filter((item) => item.i !== id),
-    }
+    return removeInstanceFromBoard(active, id)
   })
 }, 'board.removeInstance')
 

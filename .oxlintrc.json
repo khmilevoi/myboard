@@ -19,7 +19,11 @@
   },
   "overrides": [
     {
-      "files": ["packages/widgets/*/domain/**", "packages/modules/*/domain/**"],
+      "files": [
+        "packages/widgets/*/domain/**",
+        "packages/modules/*/domain/**",
+        "packages/widgets/*/meta.ts"
+      ],
       "rules": {
         "no-restricted-imports": [
           "error",
