@@ -9,6 +9,11 @@ import type { WidgetServerContext } from '@shared/widgets/contracts'
 import { PublicWidgetError } from '@shared/widgets/public-error'
 
 import { makePassportCheckerServer, mapRejectedTask } from './server'
+import {
+  PASSPORT_ID_CARD_LAST_RESULT_V2_KEY,
+  PASSPORT_INTERNATIONAL_PASSPORT_LAST_RESULT_V2_KEY,
+  PASSPORT_LEGACY_LAST_RESULT_KEY,
+} from './types'
 
 function rejected(code: string, meta?: Record<string, unknown>) {
   return new BrowserTaskRejectedError({
@@ -179,5 +184,78 @@ describe('passport checker server', () => {
     const mapped = mapRejectedTask(rejected('upstream_response'))
 
     expect(mapped.publicMessage).toBe('public message for upstream_response')
+  })
+})
+
+describe('passport checker lastResults', () => {
+  const ID_CARD = { status: 200, message: 'ID ready', checkedAt: 1_000 }
+  const PASSPORT = { status: 202, message: 'Passport in progress', checkedAt: 2_000 }
+  const LEGACY = { status: 100, message: 'Legacy ID', checkedAt: 500 }
+
+  async function runLastResults(seed: Record<string, unknown>) {
+    const store = new Map<string, unknown>(Object.entries(seed))
+    const reads: string[] = []
+    const context = {
+      typeId: 'passport-checker',
+      instanceId: 'placement-1',
+      ip: null,
+      viewer: null,
+      now: () => 0,
+      api: {
+        storage: {
+          shared: {
+            get: async (key: string) => {
+              reads.push(key)
+              return store.get(key) ?? null
+            },
+          },
+        },
+      },
+    } as unknown as WidgetServerContext
+    const definition = makePassportCheckerServer()
+    const result = await definition.handlers.lastResults({}, context)
+    return { result, reads, schema: definition.schemas.lastResults }
+  }
+
+  it('lastResults reads both V2 keys', async () => {
+    const { result, schema } = await runLastResults({
+      [PASSPORT_ID_CARD_LAST_RESULT_V2_KEY]: ID_CARD,
+      [PASSPORT_INTERNATIONAL_PASSPORT_LAST_RESULT_V2_KEY]: PASSPORT,
+      [PASSPORT_LEGACY_LAST_RESULT_KEY]: LEGACY,
+    })
+
+    expect(result).toEqual({ idCard: ID_CARD, internationalPassport: PASSPORT })
+    expect(schema.result.safeParse(result).success).toBe(true)
+    expect(schema.kind).toBe('query')
+  })
+
+  it('lastResults falls back to the legacy key for the ID card when V2 is absent', async () => {
+    const { result } = await runLastResults({
+      [PASSPORT_INTERNATIONAL_PASSPORT_LAST_RESULT_V2_KEY]: PASSPORT,
+      [PASSPORT_LEGACY_LAST_RESULT_KEY]: LEGACY,
+    })
+
+    expect(result).toEqual({ idCard: LEGACY, internationalPassport: PASSPORT })
+  })
+
+  it('lastResults returns nulls for empty storage', async () => {
+    const { result, reads } = await runLastResults({})
+
+    expect(result).toEqual({ idCard: null, internationalPassport: null })
+    expect(reads.toSorted()).toEqual(
+      [
+        PASSPORT_ID_CARD_LAST_RESULT_V2_KEY,
+        PASSPORT_INTERNATIONAL_PASSPORT_LAST_RESULT_V2_KEY,
+        PASSPORT_LEGACY_LAST_RESULT_KEY,
+      ].toSorted(),
+    )
+  })
+
+  it('stores the keys under their unchanged names', () => {
+    expect(PASSPORT_LEGACY_LAST_RESULT_KEY).toBe('lastResult')
+    expect(PASSPORT_ID_CARD_LAST_RESULT_V2_KEY).toBe('lastResultV2:idCard')
+    expect(PASSPORT_INTERNATIONAL_PASSPORT_LAST_RESULT_V2_KEY).toBe(
+      'lastResultV2:internationalPassport',
+    )
   })
 })

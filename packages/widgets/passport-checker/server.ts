@@ -8,7 +8,17 @@ import {
 import { defineWidgetServer } from '@shared/widgets/contracts'
 import { PublicWidgetError } from '@shared/widgets/public-error'
 
-import { passportCheckerBrowserSchemas, passportCheckerBrowserTasks } from './types'
+import {
+  PASSPORT_ID_CARD_LAST_RESULT_V2_KEY,
+  PASSPORT_INTERNATIONAL_PASSPORT_LAST_RESULT_V2_KEY,
+  PASSPORT_LEGACY_LAST_RESULT_KEY,
+  legacyStoredResultSchema,
+  passportCheckPayloadSchema,
+  passportCheckerBrowserSchemas,
+  passportCheckerBrowserTasks,
+  passportLastResultsSchema,
+  storedDocumentResultSchema,
+} from './types'
 
 // docker-compose.yml maps the noVNC container port to a per-stack host port
 // via NOVNC_HOST_PORT (default 6080). The recovery error meta carries the
@@ -123,6 +133,16 @@ const passportCheckerServerSchemas = {
       "board's passport-checker card. " +
       BROWSER_FAILURES,
   },
+  lastResults: {
+    payload: passportCheckPayloadSchema,
+    result: passportLastResultsSchema,
+    kind: 'query',
+    description:
+      "Reads the last results stored on the board's passport-checker card, without running a " +
+      'check: `{ idCard, internationalPassport }`, each `{ status, message, checkedAt }` ' +
+      '(`checkedAt` epoch ms) or null when that document was never checked from the card. ' +
+      'Checks run with `checkV2` are not stored, so they never show up here.',
+  },
 } as const
 
 export function makePassportCheckerServer() {
@@ -138,6 +158,22 @@ export function makePassportCheckerServer() {
         const result = await context.api.browser.invoke(passportCheckerBrowserTasks.checkV2, {})
         if (isBrowserGatewayError(result)) return mapBrowserError(result)
         return result
+      },
+      // Mirrors the card: the ID card falls back to the legacy ID-only key while no V2 result exists.
+      async lastResults(_payload, context) {
+        const storage = context.api.storage.shared
+        const [idCard, internationalPassport, legacy] = await Promise.all([
+          storage.get(PASSPORT_ID_CARD_LAST_RESULT_V2_KEY, storedDocumentResultSchema),
+          storage.get(
+            PASSPORT_INTERNATIONAL_PASSPORT_LAST_RESULT_V2_KEY,
+            storedDocumentResultSchema,
+          ),
+          storage.get(PASSPORT_LEGACY_LAST_RESULT_KEY, legacyStoredResultSchema),
+        ])
+        if (idCard instanceof Error) return idCard
+        if (internationalPassport instanceof Error) return internationalPassport
+        if (legacy instanceof Error) return legacy
+        return { idCard: idCard ?? legacy, internationalPassport }
       },
     },
   })

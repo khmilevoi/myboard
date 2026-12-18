@@ -4,7 +4,7 @@ import { z } from 'zod'
 import { MAX_RANGE_MONTHS, MAX_TIMESTAMP, monthSpan } from './keys'
 import { MeasurementSchema } from './measurement'
 import { METRIC_KINDS } from './metrics'
-import { NutritionWeekSchema } from './nutrition'
+import { NutritionSummarySchema, NutritionWeekSchema } from './nutrition'
 import { ProfileSchema } from './profile'
 
 const OkSchema = z.object({ ok: z.literal(true) })
@@ -81,6 +81,17 @@ export const healthActionSchemas = {
       "Reads the signed-in account's stored nutrition week (the latest imported one): `weekStart` " +
       'Monday (ISO YYYY-MM-DD), seven `days` with eaten and expended kcal, the kcal target and ' +
       'workouts; null when nothing was imported. Private to the account.',
+  },
+  nutritionSummary: {
+    payload: z.object({}),
+    result: NutritionSummarySchema.nullable(),
+    kind: 'query',
+    description:
+      "Summarizes the signed-in account's stored nutrition week exactly as the card shows it: " +
+      'eaten, target and remaining kcal, progress 0-1, per-day status (logged | missing | ' +
+      'upcoming) and kcal balance, missing dates (ISO YYYY-MM-DD), workouts against the goal, ' +
+      '`stale` (no update for a day) and `isCurrentWeek` (Europe/Warsaw); null when nothing was ' +
+      'imported. Private to the account.',
   },
   /**
    * Stores the viewer's own week. `stored: false` means an equal-or-newer week is already there

@@ -46,9 +46,22 @@ describe('agent action metadata', () => {
   it('marks the health reads as queries', () => {
     const health = productionModuleServerRegistry.get('health')
     expect(health).toBeDefined()
-    for (const name of ['getProfile', 'listMeasurements', 'latestMeasurement', 'getNutrition']) {
+    for (const name of [
+      'getProfile',
+      'listMeasurements',
+      'latestMeasurement',
+      'getNutrition',
+      'nutritionSummary',
+    ]) {
       expect(health?.actions[name]?.kind).toBe('query')
     }
+  })
+
+  it('marks the passport-checker card read as a query', () => {
+    const passport = productionWidgetServerRegistry.get('passport-checker')
+    expect(passport).toBeDefined()
+    expect(passport?.schemas.lastResults?.kind).toBe('query')
+    expect(passport?.schemas.checkV2?.kind).toBe('command')
   })
 
   it('marks the health and cats writes as commands', () => {
