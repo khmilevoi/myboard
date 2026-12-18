@@ -1,5 +1,4 @@
 import type { WidgetServerStorage } from '@shared/widgets/contracts'
-import { PublicWidgetError } from '@shared/widgets/public-error'
 import * as errore from 'errore'
 
 import {
@@ -51,6 +50,7 @@ import {
   todayLatestStool,
   type StoolEntry,
 } from './domain/stool'
+import { InvalidDateError, UnknownCatError, UnknownLitterError } from './errors'
 import { readLitterSettings } from './litter-settings'
 import {
   readCatRegistry,
@@ -58,8 +58,6 @@ import {
   readLitterIds,
   readProfile,
   readRegistryWith,
-  unknownCat,
-  unknownLitter,
 } from './storage-read'
 
 /**
@@ -214,7 +212,7 @@ export async function catDetails(
   const facts = await readCatFacts(storage, catId)
   if (facts instanceof Error) return facts
   // Registered, but the model would not show it: answer as for any cat the agent cannot see.
-  if (facts.profile === null) return unknownCat(catId)
+  if (facts.profile === null) return new UnknownCatError({ catId })
 
   const events = await readEvents(storage, catStoolKey(catId), StoolEventsSchema)
   if (events instanceof Error) return events
@@ -259,17 +257,10 @@ export async function catDetails(
  * week. The payload schemas already require a calendar day; a string Temporal cannot parse still
  * answers 422 rather than throwing.
  */
-export function normalizeWeekStart(isoDate: string): PublicWidgetError | string {
+export function normalizeWeekStart(isoDate: string): InvalidDateError | string {
   return errore.try({
     try: () => weekStartISO(Temporal.PlainDate.from(isoDate)),
-    catch: (cause) =>
-      new PublicWidgetError({
-        code: 'invalid_date',
-        status: 422,
-        publicMessage: 'Expected an ISO YYYY-MM-DD calendar day',
-        meta: { date: isoDate },
-        cause,
-      }),
+    catch: (cause) => new InvalidDateError({ date: isoDate }, { cause }),
   })
 }
 
@@ -280,7 +271,7 @@ async function readKnownLitterTitle(
 ): Promise<Error | string> {
   const litterIds = await readLitterIds(storage)
   if (litterIds instanceof Error) return litterIds
-  if (!litterIds.includes(litterId)) return unknownLitter(litterId)
+  if (!litterIds.includes(litterId)) return new UnknownLitterError({ litterId })
 
   const users = await readLitterUsers(storage)
   if (users instanceof Error) return users
@@ -363,7 +354,7 @@ export async function weekComments(
 ): Promise<Error | WeekComments> {
   const litterIds = await readLitterIds(storage)
   if (litterIds instanceof Error) return litterIds
-  if (!litterIds.includes(litterId)) return unknownLitter(litterId)
+  if (!litterIds.includes(litterId)) return new UnknownLitterError({ litterId })
 
   const week = normalizeWeekStart(weekStart)
   if (week instanceof Error) return week

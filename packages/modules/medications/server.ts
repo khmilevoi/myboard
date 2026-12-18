@@ -5,7 +5,6 @@ import {
   type ModuleHandlers,
 } from '@shared/modules/contracts'
 import type { WidgetServerStorage } from '@shared/widgets/contracts'
-import { PublicWidgetError } from '@shared/widgets/public-error'
 
 import { HISTORY_MAX_DAYS, type DoseView, type MedInput } from './domain/actions'
 import { medicationsContract } from './domain/contract'
@@ -37,20 +36,20 @@ import {
   monthsBetween,
   type LocalMoment,
 } from './domain/time'
+import {
+  FutureDateError,
+  InvalidCourseError,
+  NotTodayError,
+  RangeTooLongError,
+  SignInRequiredError,
+  UnknownDoseError,
+  UnknownMedError,
+} from './errors'
 
 const OK = { ok: true } as const
 
 /** How long a day's reminder bookkeeping is kept. */
 const PUSH_SENT_TTL_MS = 3 * 86_400_000
-
-function publicError(status: number, code: string, publicMessage: string): PublicWidgetError {
-  return new PublicWidgetError({ status, code, publicMessage })
-}
-
-const unknownMed = () => publicError(404, 'unknown_med', 'No such medication in the course')
-const unknownDose = () =>
-  publicError(404, 'unknown_dose', 'That medication is not scheduled at that date and time')
-const futureDate = () => publicError(422, 'future_date', 'A future day cannot be marked yet')
 
 /** The account's settings and its local "now" in the settings' time zone. */
 async function clock(
@@ -130,7 +129,7 @@ async function changeMed(
   const meds = await readMeds(storage)
   if (meds instanceof Error) return meds
   const med = meds.find((candidate) => candidate.id === medId)
-  if (!med) return unknownMed()
+  if (!med) return new UnknownMedError()
   const appended = await appendMed(storage, { op: 'upsert', med: change(med) })
   if (appended instanceof Error) return appended
   return OK
@@ -189,7 +188,7 @@ const handlers: ModuleHandlers<typeof medicationsContract> = {
 
   history: async ({ from, to }, context) => {
     if (daysBetween(from, to) + 1 > HISTORY_MAX_DAYS) {
-      return publicError(422, 'range_too_long', `At most ${HISTORY_MAX_DAYS} days at once`)
+      return new RangeTooLongError()
     }
     const storage = context.api.storage.account
     const time = await clock(storage, context.now())
@@ -233,7 +232,7 @@ const handlers: ModuleHandlers<typeof medicationsContract> = {
     const meds = await readMeds(storage)
     if (meds instanceof Error) return meds
     const chosen = medId === undefined ? meds : meds.filter((med) => med.id === medId)
-    if (medId !== undefined && chosen.length === 0) return unknownMed()
+    if (medId !== undefined && chosen.length === 0) return new UnknownMedError()
     const items = []
     for (const med of chosen) {
       const amount = await readStock(storage, med.id)
@@ -255,7 +254,7 @@ const handlers: ModuleHandlers<typeof medicationsContract> = {
   upsertMed: async ({ med: input, stock }, context) => {
     const storage = context.api.storage.account
     if (input.endDate != null && input.endDate < input.startDate) {
-      return publicError(422, 'invalid_course', 'The course cannot end before it starts')
+      return new InvalidCourseError()
     }
     let id = input.id
     let createdAt = context.now()
@@ -263,7 +262,7 @@ const handlers: ModuleHandlers<typeof medicationsContract> = {
       const meds = await readMeds(storage)
       if (meds instanceof Error) return meds
       const existing = meds.find((candidate) => candidate.id === id)
-      if (!existing) return unknownMed()
+      if (!existing) return new UnknownMedError()
       createdAt = existing.createdAt
     } else {
       id = crypto.randomUUID()
@@ -284,7 +283,7 @@ const handlers: ModuleHandlers<typeof medicationsContract> = {
     const storage = context.api.storage.account
     const meds = await readMeds(storage)
     if (meds instanceof Error) return meds
-    if (!meds.some((med) => med.id === medId)) return unknownMed()
+    if (!meds.some((med) => med.id === medId)) return new UnknownMedError()
     const appended = await appendMed(storage, { op: 'remove', medId })
     if (appended instanceof Error) return appended
     const removed = await storage.delete(stockKey(medId))
@@ -307,13 +306,13 @@ const handlers: ModuleHandlers<typeof medicationsContract> = {
     const nowMs = context.now()
     const time = await clock(storage, nowMs)
     if (time instanceof Error) return time
-    if (date > time.now.date) return futureDate()
+    if (date > time.now.date) return new FutureDateError()
     const meds = await readMeds(storage)
     if (meds instanceof Error) return meds
     const intake = await readIntake(storage, [monthOf(date)])
     if (intake instanceof Error) return intake
     const current = findDose(meds, intake, date, medId, slot)
-    if (!current) return unknownDose()
+    if (!current) return new UnknownDoseError()
     const taken = status === 'taken'
     const marked = await markDose(
       storage,
@@ -336,15 +335,13 @@ const handlers: ModuleHandlers<typeof medicationsContract> = {
     const nowMs = context.now()
     const time = await clock(storage, nowMs)
     if (time instanceof Error) return time
-    if (date !== time.now.date) {
-      return publicError(422, 'not_today', 'Only a dose of today can be moved')
-    }
+    if (date !== time.now.date) return new NotTodayError()
     const meds = await readMeds(storage)
     if (meds instanceof Error) return meds
     const intake = await readIntake(storage, [monthOf(date)])
     if (intake instanceof Error) return intake
     const current = findDose(meds, intake, date, medId, slot)
-    if (!current) return unknownDose()
+    if (!current) return new UnknownDoseError()
     const marked = await markDose(
       storage,
       current,
@@ -365,7 +362,7 @@ const handlers: ModuleHandlers<typeof medicationsContract> = {
     const storage = context.api.storage.account
     const meds = await readMeds(storage)
     if (meds instanceof Error) return meds
-    if (!meds.some((med) => med.id === medId)) return unknownMed()
+    if (!meds.some((med) => med.id === medId)) return new UnknownMedError()
     const written = await writeStock(storage, medId, amount, context.now())
     if (written instanceof Error) return written
     return OK
@@ -392,7 +389,7 @@ const handlers: ModuleHandlers<typeof medicationsContract> = {
     if (time instanceof Error) return time
     // A snooze after midnight has no day left to move the dose into; a take still records it.
     if (action === 'snooze' && date !== time.now.date) return { updated: 0 }
-    if (date > time.now.date) return futureDate()
+    if (date > time.now.date) return new FutureDateError()
     const doses = await openDoses(storage, date, items)
     if (doses instanceof Error) return doses
     const movedTo = addMinutesInDay(time.now.time, SNOOZE_MINUTES)
@@ -417,9 +414,7 @@ const handlers: ModuleHandlers<typeof medicationsContract> = {
   },
 
   testReminder: async (_payload, context) => {
-    if (!context.viewer) {
-      return publicError(401, 'account_required', 'Sign in to send a test reminder')
-    }
+    if (!context.viewer) return new SignInRequiredError()
     const sent = await context.api.push.notify(context.viewer.accountId, testNotification())
     if (sent instanceof Error) return sent
     return { delivered: sent.delivered }

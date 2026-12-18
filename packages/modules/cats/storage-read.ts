@@ -1,5 +1,4 @@
 import type { WidgetServerStorage } from '@shared/widgets/contracts'
-import { PublicWidgetError } from '@shared/widgets/public-error'
 import type { z } from 'zod'
 
 import { CatProfileSchema, type CatProfile } from './domain/cat'
@@ -11,6 +10,7 @@ import {
   foldLitterRegistry,
   type CatRegistry,
 } from './domain/registry'
+import { UnknownCatError } from './errors'
 
 /**
  * Reads an append-only registry key. The raw value is parsed here, not through `get`'s schema
@@ -44,16 +44,7 @@ export async function readRegistryWith(
   const known =
     registry.active.includes(catId) || registry.archived.some((cat) => cat.catId === catId)
   if (known) return registry
-  return unknownCat(catId)
-}
-
-export function unknownCat(catId: string): PublicWidgetError {
-  return new PublicWidgetError({
-    code: 'unknown_cat',
-    status: 404,
-    publicMessage: 'Unknown cat',
-    meta: { catId },
-  })
+  return new UnknownCatError({ catId })
 }
 
 /** The litter ids in the litter registry, in add order. */
@@ -61,15 +52,6 @@ export async function readLitterIds(storage: WidgetServerStorage): Promise<Error
   const events = await readEvents(storage, LITTERS_REGISTRY_KEY, LitterRegistryEventsSchema)
   if (events instanceof Error) return events
   return foldLitterRegistry(events)
-}
-
-export function unknownLitter(litterId: string): PublicWidgetError {
-  return new PublicWidgetError({
-    code: 'unknown_litter',
-    status: 404,
-    publicMessage: 'Unknown litter',
-    meta: { litterId },
-  })
 }
 
 /** A cat's profile; null when absent or unparseable (the model skips such a cat). */

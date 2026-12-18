@@ -1,6 +1,5 @@
 import { defineModuleServer, type ModuleServerContext } from '@shared/modules/contracts'
 import type { WidgetServerStorage } from '@shared/widgets/contracts'
-import { PublicWidgetError } from '@shared/widgets/public-error'
 import * as errore from 'errore'
 
 import {
@@ -39,6 +38,14 @@ import {
   activeStools,
   type StoolEventDraft,
 } from './domain/stool'
+import {
+  FutureStoolError,
+  FutureWeighingError,
+  LastActiveCatError,
+  NotStoolAuthorError,
+  UnknownLitterError,
+  UnknownStoolError,
+} from './errors'
 import { readLitterSettings } from './litter-settings'
 import {
   catDetails,
@@ -48,13 +55,7 @@ import {
   normalizeWeekStart,
   weekComments,
 } from './queries'
-import {
-  readCatRegistry,
-  readEvents,
-  readLitterIds,
-  readRegistryWith,
-  unknownLitter,
-} from './storage-read'
+import { readCatRegistry, readEvents, readLitterIds, readRegistryWith } from './storage-read'
 
 const OK = { ok: true } as const
 
@@ -177,7 +178,7 @@ async function resolveLitter(
     const litterIds = await readLitterIds(storage)
     if (litterIds instanceof Error) return litterIds
     if (litterIds.includes(choice.litterId)) return choice.litterId
-    return unknownLitter(choice.litterId)
+    return new UnknownLitterError({ litterId: choice.litterId })
   }
 
   const litterId = crypto.randomUUID()
@@ -280,12 +281,7 @@ const catsServer = defineModuleServer(catsContract, {
       if (registry instanceof Error) return registry
       if (!registry.active.includes(catId)) return OK
       if (registry.active.length > 1) return appendCatEvent(storage, { catId, op: 'archive' })
-      return new PublicWidgetError({
-        code: 'last_active_cat',
-        status: 409,
-        publicMessage: 'The last active cat cannot be archived',
-        meta: { catId },
-      })
+      return new LastActiveCatError({ catId })
     },
 
     restoreCat: async ({ catId }, context) => {
@@ -329,12 +325,7 @@ const catsServer = defineModuleServer(catsContract, {
       // The history is append-only: a weighing dated after today would stay the current weight.
       const today = plainDateIn(DUTY_TIME_ZONE, context.now())
       if (Temporal.PlainDate.compare(Temporal.PlainDate.from(at), today) > 0) {
-        return new PublicWidgetError({
-          code: 'future_weighing',
-          status: 422,
-          publicMessage: 'A weighing cannot be dated after today',
-          meta: { catId, at },
-        })
+        return new FutureWeighingError({ catId, at })
       }
 
       const written = await storage.append(catWeightKey(catId), {
@@ -354,12 +345,7 @@ const catsServer = defineModuleServer(catsContract, {
       if (registry instanceof Error) return registry
 
       if (at > context.now() + STOOL_CLOCK_SKEW_MS) {
-        return new PublicWidgetError({
-          code: 'future_stool',
-          status: 422,
-          publicMessage: 'A stool cannot be logged in the future',
-          meta: { catId, at },
-        })
+        return new FutureStoolError({ catId, at })
       }
 
       const event: StoolEventDraft = {
@@ -386,22 +372,12 @@ const catsServer = defineModuleServer(catsContract, {
       if (events instanceof Error) return events
       const entry = activeStools(events).find((candidate) => candidate.id === entryId)
       if (entry === undefined) {
-        return new PublicWidgetError({
-          code: 'unknown_stool',
-          status: 404,
-          publicMessage: 'Unknown stool entry',
-          meta: { catId, entryId },
-        })
+        return new UnknownStoolError({ catId, entryId })
       }
 
       const author = entry.createdBy?.accountId
       if (context.viewer === null || author === undefined || author !== context.viewer.accountId) {
-        return new PublicWidgetError({
-          code: 'not_stool_author',
-          status: 403,
-          publicMessage: 'Only the author can remove a stool entry',
-          meta: { catId, entryId },
-        })
+        return new NotStoolAuthorError({ catId, entryId })
       }
 
       const event: StoolEventDraft = { op: 'remove', entryId, createdBy: context.viewer }
