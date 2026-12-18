@@ -120,7 +120,9 @@ describe('POST /api/modules/:moduleId/actions/:action', () => {
     )
 
     expect(res.status).toBe(422)
-    expect(await errorCode(res)).toBe('payload_invalid')
+    const body = (await res.json()) as { error: { code: string; message: string } }
+    expect(body.error.code).toBe('payload_invalid')
+    expect(body.error.message).toMatch(/^Module action payload is invalid: text: /)
     expect(spy).not.toHaveBeenCalled()
   })
 
