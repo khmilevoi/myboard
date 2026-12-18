@@ -8,7 +8,17 @@ import {
 import { defineWidgetServer } from '@shared/widgets/contracts'
 import { PublicWidgetError } from '@shared/widgets/public-error'
 
-import { passportCheckerBrowserSchemas, passportCheckerBrowserTasks } from './types'
+import {
+  PASSPORT_ID_CARD_LAST_RESULT_V2_KEY,
+  PASSPORT_INTERNATIONAL_PASSPORT_LAST_RESULT_V2_KEY,
+  PASSPORT_LEGACY_LAST_RESULT_KEY,
+  legacyStoredResultSchema,
+  passportCheckPayloadSchema,
+  passportCheckerBrowserSchemas,
+  passportCheckerBrowserTasks,
+  passportLastResultsSchema,
+  storedDocumentResultSchema,
+} from './types'
 
 // docker-compose.yml maps the noVNC container port to a per-stack host port
 // via NOVNC_HOST_PORT (default 6080). The recovery error meta carries the
@@ -96,9 +106,48 @@ function mapBrowserError(error: BrowserGatewayError): PublicWidgetError {
   })
 }
 
+const BROWSER_FAILURES =
+  'Runs browser automation against the passport status service, so it is slow (tens of seconds) and can ' +
+  'fail with `browser_session_required` (409, an operator must clear a captcha over noVNC), ' +
+  '`browser_unavailable` (503), `automation_timeout` (504), `automation_protocol` (502) or ' +
+  '`browser_configuration` (500).'
+
+// The agent metadata lives here, not in `passportCheckerBrowserSchemas`: that object also
+// defines the browser tasks, which carry no agent-facing description.
+const passportCheckerServerSchemas = {
+  check: {
+    ...passportCheckerBrowserSchemas.check,
+    kind: 'command',
+    description:
+      'Legacy check of the ID-card application status only; prefer `checkV2`. Takes an empty ' +
+      'payload and returns the raw service response (`status`, `send_status_msg`, …). ' +
+      BROWSER_FAILURES,
+  },
+  checkV2: {
+    ...passportCheckerBrowserSchemas.checkV2,
+    kind: 'command',
+    description:
+      'Checks the status of both document applications and returns `{ idCard, ' +
+      'internationalPassport }`, each `{ kind: "success", status, send_status_msg }` or ' +
+      '`{ kind: "error", code }`. Takes an empty payload. Does NOT update the result stored on the ' +
+      "board's passport-checker card. " +
+      BROWSER_FAILURES,
+  },
+  lastResults: {
+    payload: passportCheckPayloadSchema,
+    result: passportLastResultsSchema,
+    kind: 'query',
+    description:
+      "Reads the last results stored on the board's passport-checker card, without running a " +
+      'check: `{ idCard, internationalPassport }`, each `{ status, message, checkedAt }` ' +
+      '(`checkedAt` epoch ms) or null when that document was never checked from the card. ' +
+      'Checks run with `checkV2` are not stored, so they never show up here.',
+  },
+} as const
+
 export function makePassportCheckerServer() {
   return defineWidgetServer({
-    schemas: passportCheckerBrowserSchemas,
+    schemas: passportCheckerServerSchemas,
     handlers: {
       async check(_payload, context) {
         const result = await context.api.browser.invoke(passportCheckerBrowserTasks.check, {})
@@ -109,6 +158,22 @@ export function makePassportCheckerServer() {
         const result = await context.api.browser.invoke(passportCheckerBrowserTasks.checkV2, {})
         if (isBrowserGatewayError(result)) return mapBrowserError(result)
         return result
+      },
+      // Mirrors the card: the ID card falls back to the legacy ID-only key while no V2 result exists.
+      async lastResults(_payload, context) {
+        const storage = context.api.storage.shared
+        const [idCard, internationalPassport, legacy] = await Promise.all([
+          storage.get(PASSPORT_ID_CARD_LAST_RESULT_V2_KEY, storedDocumentResultSchema),
+          storage.get(
+            PASSPORT_INTERNATIONAL_PASSPORT_LAST_RESULT_V2_KEY,
+            storedDocumentResultSchema,
+          ),
+          storage.get(PASSPORT_LEGACY_LAST_RESULT_KEY, legacyStoredResultSchema),
+        ])
+        if (idCard instanceof Error) return idCard
+        if (internationalPassport instanceof Error) return internationalPassport
+        if (legacy instanceof Error) return legacy
+        return { idCard: idCard ?? legacy, internationalPassport }
       },
     },
   })

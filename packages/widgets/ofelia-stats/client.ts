@@ -1,6 +1,8 @@
 import { catsModule } from 'module-cats'
 import { defineWidgetClient } from 'widget-sdk/define-widget-client'
 
+import meta from './meta'
+
 async function ensureTemporal(): Promise<void> {
   if (typeof globalThis.Temporal !== 'undefined') return
 
@@ -13,11 +15,7 @@ async function ensureTemporal(): Promise<void> {
 }
 
 export const ofeliaStatsWidget = defineWidgetClient({
-  title: 'Статистика лотка',
-  description: 'Уборки и долги за 30 дней',
-  defaultSize: { w: 3, h: 4, minW: 2, minH: 3 },
-  icon: 'ChartColumn',
-  group: 'pets',
+  ...meta,
   modules: [catsModule],
   loadComponent: async () => {
     await ensureTemporal()

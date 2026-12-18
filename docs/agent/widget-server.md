@@ -84,6 +84,12 @@ A module (`packages/modules/<id>/`) has its own `server.ts`, written as
 `domain/contract.ts`, and `server.ts` imports it from there rather than from the client entry,
 because the server bundle may only reach dependency-free `domain/` code.
 
+Every action in the contract (and every widget `events` entry) needs a `description` and a `kind`:
+`'query'` for a read, `'command'` for a write. They feed the agent manifest behind the `myboard`
+CLI, and `packages/server/src/agent/action-metadata.test.ts` fails without them. A query reuses the
+`domain/` functions, returns ISO strings rather than `Temporal` values, and ids a command needs are
+listed by some query. See `docs/agent/agent-cli.md`.
+
 Actions are dispatched through `POST /api/modules/:moduleId/actions/:action` with `{ payload }`.
 Only the declared scopes (`shared`, `account`) appear on `context.api.storage`. A module that
 declares `account` answers `401 account_required` to a request with no session, and the dispatch

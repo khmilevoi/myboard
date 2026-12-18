@@ -1,13 +1,13 @@
-import { resolveEntryAuthor, type EntryAuthor, type MemberLookup } from '../domain/author'
-import { debtDeltaFor, type DebtDelta } from '../domain/debt'
-import { latestOutcomesByDate, type LedgerEntry, type LedgerType } from '../domain/ledger'
+import { resolveEntryAuthor, type EntryAuthor, type MemberLookup } from './author'
+import { debtDeltaFor, type DebtDelta } from './debt'
+import { latestOutcomesByDate, type LedgerEntry, type LedgerType } from './ledger'
 import {
   DUTY_TIME_ZONE,
   plainDateIn,
   weekStartISO,
   type LitterSettings,
   type Person,
-} from '../domain/roster'
+} from './roster'
 
 export type HistoryEntryView = {
   id: string

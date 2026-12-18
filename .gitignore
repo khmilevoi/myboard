@@ -51,6 +51,7 @@ test-results/
 # generated widget registries
 packages/client/src/widget-registry/model/*.generated.ts
 packages/server/src/widgets/widget-server-list.generated.ts
+packages/server/src/widgets/widget-catalog.generated.ts
 packages/server/src/storage/scoped-owners.generated.ts
 packages/browser-automation/src/tasks/widget-browser-list.generated.ts
 packages/modules/*/generated/
