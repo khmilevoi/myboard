@@ -48,6 +48,43 @@ export function ensureWidgetManifest(typeId: string, instanceId: string) {
   document.head.append(link)
 }
 
+const STALE_SHELL_KEY = 'widget-app.stale-shell-reload'
+
+/**
+ * Whether this page's HTML came from a service worker older than the `/w/` navigation denylist
+ * (vite.config.ts): such a worker answers every navigation with the precached board shell, whose
+ * manifest is the board's, so installing from this page installs the board. Call before
+ * ensureWidgetManifest, which hides the evidence.
+ */
+export function servedByStaleWorker(typeId: string, instanceId: string): boolean {
+  const initial = document.querySelector('link[rel="manifest"]')?.getAttribute('href')
+  return (
+    initial !== widgetManifestHref(typeId, instanceId) &&
+    navigator.serviceWorker?.controller != null &&
+    sessionStorage.getItem(STALE_SHELL_KEY) === null
+  )
+}
+
+/**
+ * Moves this origin to the current service worker and reloads once, so the next navigation reaches
+ * nginx and gets the widget's own manifest in its HTML. The board's update banner waits for a tap,
+ * which a widget page opened for installing may never get.
+ */
+export async function replaceStaleWorker() {
+  sessionStorage.setItem(STALE_SHELL_KEY, '1')
+  const registration = await navigator.serviceWorker.getRegistration()
+  if (!registration) return
+  await registration.update().catch(() => undefined)
+  const worker = registration.waiting ?? registration.installing
+  if (!worker) return
+  navigator.serviceWorker.addEventListener('controllerchange', () => window.location.reload(), {
+    once: true,
+  })
+  const skip = () => worker.postMessage({ type: 'SKIP_WAITING' })
+  if (worker.state === 'installed') skip()
+  else worker.addEventListener('statechange', () => worker.state === 'installed' && skip())
+}
+
 /** The tab and the desktop window show the widget's own icon, not the board's. */
 export function applyWidgetIcon(typeId: string) {
   const icon = `${widgetIconDir(currentAppEnv, typeId)}pwa-icon-192.png`
