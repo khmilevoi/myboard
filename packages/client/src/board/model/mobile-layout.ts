@@ -1,6 +1,6 @@
-import { findWidgetType } from '@/widget-registry/model/registry'
+import type { BoardSnapshot, LayoutItem, WidgetInstance } from '@shared/board/types'
 
-import type { BoardSnapshot, LayoutItem, WidgetInstance } from './types'
+import { findWidgetType } from '@/widget-registry/model/registry'
 
 /**
  * Ids of the one-shot migrations applied by migrateBoardLayoutHeights below.

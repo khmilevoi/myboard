@@ -1,10 +1,5 @@
 import { atom, effect } from '@reatom/core'
 import { computed } from '@reatom/core'
-import { withStorageKey } from 'widget-runtime'
-import z from 'zod'
-
-import { rootStorage } from '../storage'
-import { migrateBoardLayoutHeights } from './mobile-layout'
 import {
   BoardMigrations,
   BoardMigrationsSchema,
@@ -12,7 +7,12 @@ import {
   BoardSnapshots,
   BoardSnapshotSchema,
   BoardSnapshotsShema,
-} from './types'
+} from '@shared/board/types'
+import { withStorageKey } from 'widget-runtime'
+import z from 'zod'
+
+import { rootStorage } from '../storage'
+import { migrateBoardLayoutHeights } from './mobile-layout'
 
 export const LOCAL_BOARD_ID = 'local'
 
