@@ -142,7 +142,7 @@ describe('CatStool — tiers', () => {
       screen.getByText('Кровь в понедельник. Если повторится — к ветеринару.'),
     ).toBeInTheDocument()
     expect(screen.getByRole('button', { name: 'Записать' })).toBeInTheDocument()
-    expect(screen.getByRole('button', { name: 'Удалить' })).toBeInTheDocument()
+    expect(screen.getByRole('button', { name: 'Ещё' })).toBeInTheDocument()
   })
 
   it('compact: the latest entry and the button', async () => {
@@ -159,7 +159,7 @@ describe('CatStool — tiers', () => {
       'Пока нет записей. Отметьте после уборки лотка.',
     )
     expect(screen.getByRole('button', { name: 'Записать' })).toBeInTheDocument()
-    expect(screen.getByRole('button', { name: 'Удалить' })).toBeInTheDocument()
+    expect(screen.getByRole('button', { name: 'Ещё' })).toBeInTheDocument()
   })
 
   it('warns when there has been no stool for more than two days', async () => {
@@ -172,7 +172,7 @@ describe('CatStool — tiers', () => {
     renderStool(setup({ options: { catRegistry: [] } }).props)
 
     expect(await screen.findByText(NO_CAT_TEXT)).toBeInTheDocument()
-    expect(screen.getByRole('button', { name: 'Удалить' })).toBeInTheDocument()
+    expect(screen.getByRole('button', { name: 'Ещё' })).toBeInTheDocument()
   })
 
   it('a failed stool read offers a retry that loads the card', async () => {
@@ -183,7 +183,7 @@ describe('CatStool — tiers', () => {
     renderStool(setup({ events: null, shared: storage }).props)
 
     expect(await screen.findByText('Не удалось загрузить записи')).toBeInTheDocument()
-    expect(screen.getByRole('button', { name: 'Удалить' })).toBeInTheDocument()
+    expect(screen.getByRole('button', { name: 'Ещё' })).toBeInTheDocument()
     recover()
     fireEvent.click(screen.getByRole('button', { name: 'Повторить' }))
     expect(await screen.findByTestId('stool-latest')).toBeInTheDocument()

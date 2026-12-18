@@ -26,6 +26,7 @@ import {
 } from 'widget-runtime'
 import { createFakeStorage, makeFakeFileSlots } from 'widget-runtime/storage/test/fakes'
 import { createFakeTimer } from 'widget-runtime/timer/fakes'
+import { deleteWidgetViaMenu } from 'widget-sdk/test/widget-controls'
 
 import { OfeliaPoopDuty } from './OfeliaPoopDuty'
 
@@ -167,7 +168,7 @@ describe('OfeliaPoopDuty tier routing', () => {
     fireEvent.click(screen.getByRole('button', { name: 'Развернуть' }))
     expect(widgetProps.requestFullscreen).toHaveBeenCalledOnce()
 
-    fireEvent.click(screen.getByRole('button', { name: 'Удалить' }))
+    await deleteWidgetViaMenu()
     expect(widgetProps.requestDelete).toHaveBeenCalledOnce()
   })
 
@@ -175,7 +176,7 @@ describe('OfeliaPoopDuty tier routing', () => {
     renderWidget(props('fullscreen'))
     await waitForLoaded()
     expect(screen.queryByRole('button', { name: 'Развернуть' })).not.toBeInTheDocument()
-    expect(screen.queryByRole('button', { name: 'Удалить' })).not.toBeInTheDocument()
+    expect(screen.queryByRole('button', { name: 'Ещё' })).not.toBeInTheDocument()
   })
 
   it('large — shows the week navigation and the empty history/comments', async () => {
@@ -268,7 +269,7 @@ describe('OfeliaPoopDuty litter choice', () => {
 
     expect(await screen.findByRole('status')).toHaveTextContent(EMPTY_TEXT)
     expect(screen.queryByRole('heading')).not.toBeInTheDocument()
-    fireEvent.click(screen.getByRole('button', { name: 'Удалить' }))
+    await deleteWidgetViaMenu()
     expect(widgetProps.requestDelete).toHaveBeenCalledOnce()
     expect(screen.queryByRole('button', { name: 'Развернуть' })).not.toBeInTheDocument()
   })
@@ -407,15 +408,14 @@ const STATES: CardState[] = [
 ]
 
 describe('OfeliaPoopDuty card controls', () => {
-  it.each(STATES)('$name — one "Удалить" that removes the card', async (state) => {
+  it.each(STATES)('$name — one "Ещё" menu whose delete removes the card', async (state) => {
     const widgetProps = props('standard')
     state.setup(widgetProps)
     renderWidget(widgetProps)
     await state.reached()
 
-    const remove = screen.getAllByRole('button', { name: 'Удалить' })
-    expect(remove).toHaveLength(1)
-    fireEvent.click(remove[0]!)
+    expect(screen.getAllByRole('button', { name: 'Ещё' })).toHaveLength(1)
+    await deleteWidgetViaMenu()
     expect(widgetProps.requestDelete).toHaveBeenCalledOnce()
 
     const expand = screen.queryAllByRole('button', { name: 'Развернуть' })
@@ -429,7 +429,7 @@ describe('OfeliaPoopDuty card controls', () => {
     await state.reached()
 
     expect(screen.getAllByRole('button', { name: 'Закрыть' })).toHaveLength(1)
-    expect(screen.queryByRole('button', { name: 'Удалить' })).not.toBeInTheDocument()
+    expect(screen.queryByRole('button', { name: 'Ещё' })).not.toBeInTheDocument()
     expect(screen.queryByRole('button', { name: 'Развернуть' })).not.toBeInTheDocument()
   })
 })

@@ -304,7 +304,7 @@ test.describe('compact header', () => {
     // The compact tier: its icon actions, and the two inline controls in the header row.
     await expect(card.getByRole('button', { name: 'Какашки убраны' })).toBeVisible()
     await expect(card.getByRole('button', { name: 'Развернуть' })).toBeVisible()
-    await expect(card.getByRole('button', { name: 'Удалить' })).toBeVisible()
+    await expect(card.getByRole('button', { name: 'Ещё' })).toBeVisible()
     await expect(card.getByRole('button', { name: SWITCHER })).toHaveCount(0)
 
     const box = await title.evaluate((element) => {

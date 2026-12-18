@@ -25,8 +25,12 @@ export class BoardPage {
     await this.getCard(index).getByRole('button', { name: 'Развернуть' }).click()
   }
 
+  // Delete lives in the card's «Ещё» menu behind a confirm step. Radix portals
+  // the menu to the body, so its items are looked up on the page, not the card.
   async removeCard(index: number): Promise<void> {
     await this.getCard(index).hover()
-    await this.getCard(index).getByRole('button', { name: 'Удалить' }).click()
+    await this.getCard(index).getByRole('button', { name: 'Ещё' }).click()
+    await this.page.getByRole('menuitem', { name: 'Удалить с доски' }).click()
+    await this.page.getByRole('menuitem', { name: 'Удалить' }).click()
   }
 }

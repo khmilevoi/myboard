@@ -23,6 +23,7 @@ import {
   type WidgetRuntimeProps,
 } from 'widget-runtime'
 import { createFakeStorage, makeFakeFileSlots } from 'widget-runtime/storage/test/fakes'
+import { deleteWidgetViaMenu } from 'widget-sdk/test/widget-controls'
 
 import { OfeliaStats } from './OfeliaStats'
 
@@ -298,15 +299,14 @@ const STATES: CardState[] = [
 ]
 
 describe('OfeliaStats card controls', () => {
-  it.each(STATES)('$name — one "Удалить" that removes the card', async (state) => {
+  it.each(STATES)('$name — one "Ещё" menu whose delete removes the card', async (state) => {
     const modules = state.modules()
     const widgetProps = props(modules)
     renderStats(modules, widgetProps)
     await state.reached()
 
-    const remove = screen.getAllByRole('button', { name: 'Удалить' })
-    expect(remove).toHaveLength(1)
-    fireEvent.click(remove[0]!)
+    expect(screen.getAllByRole('button', { name: 'Ещё' })).toHaveLength(1)
+    await deleteWidgetViaMenu()
     expect(widgetProps.requestDelete).toHaveBeenCalledOnce()
 
     const expand = screen.queryAllByRole('button', { name: 'Развернуть' })
@@ -319,7 +319,7 @@ describe('OfeliaStats card controls', () => {
     await state.reached()
 
     expect(screen.getAllByRole('button', { name: 'Закрыть' })).toHaveLength(1)
-    expect(screen.queryByRole('button', { name: 'Удалить' })).not.toBeInTheDocument()
+    expect(screen.queryByRole('button', { name: 'Ещё' })).not.toBeInTheDocument()
     expect(screen.queryByRole('button', { name: 'Развернуть' })).not.toBeInTheDocument()
   })
 })

@@ -2,6 +2,7 @@
 import { fireEvent, render, screen, within } from '@testing-library/react'
 import type { ReactNode } from 'react'
 import { describe, expect, it, vi } from 'vitest'
+import { deleteWidgetViaMenu } from 'widget-sdk/test/widget-controls'
 
 import { ofeliaContext } from '../ofelia-context'
 import type { OfeliaContextValue } from '../ofelia-context'
@@ -27,7 +28,7 @@ describe('TinyTier', () => {
     expect(screen.queryByRole('button')).not.toBeInTheDocument()
   })
 
-  it('draws its expand/delete controls when wired', () => {
+  it('draws its expand/delete controls when wired', async () => {
     const onExpand = vi.fn()
     const onDelete = vi.fn()
     withOfelia(makeOfeliaValue(), <TinyTier chrome={{ onExpand, onDelete }} />)
@@ -35,7 +36,7 @@ describe('TinyTier', () => {
     fireEvent.click(screen.getByRole('button', { name: 'Развернуть' }))
     expect(onExpand).toHaveBeenCalledOnce()
 
-    fireEvent.click(screen.getByRole('button', { name: 'Удалить' }))
+    await deleteWidgetViaMenu()
     expect(onDelete).toHaveBeenCalledOnce()
   })
 })
@@ -57,7 +58,7 @@ describe('CompactTier', () => {
     expect(onConfirm).toHaveBeenCalledOnce()
   })
 
-  it('draws its expand/delete controls when wired', () => {
+  it('draws its expand/delete controls when wired', async () => {
     const onExpand = vi.fn()
     const onDelete = vi.fn()
     withOfelia(makeOfeliaValue(), <CompactTier chrome={{ onExpand, onDelete }} />)
@@ -65,7 +66,7 @@ describe('CompactTier', () => {
     fireEvent.click(screen.getByRole('button', { name: 'Развернуть' }))
     expect(onExpand).toHaveBeenCalledOnce()
 
-    fireEvent.click(screen.getByRole('button', { name: 'Удалить' }))
+    await deleteWidgetViaMenu()
     expect(onDelete).toHaveBeenCalledOnce()
   })
 

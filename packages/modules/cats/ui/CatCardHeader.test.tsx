@@ -1,6 +1,7 @@
 // @vitest-environment jsdom
 import { fireEvent, render, screen } from '@testing-library/react'
 import { describe, expect, it, vi } from 'vitest'
+import { deleteWidgetViaMenu } from 'widget-sdk/test/widget-controls'
 
 import { CatCardHeader } from './CatCardHeader'
 
@@ -8,7 +9,7 @@ const labels = () =>
   screen.getAllByRole('button').map((button) => button.getAttribute('aria-label'))
 
 describe('CatCardHeader', () => {
-  it('renders the icon, the title, the switcher, then the board-card controls', () => {
+  it('renders the icon, the title, the switcher, then the board-card controls', async () => {
     const onExpand = vi.fn()
     const onDelete = vi.fn()
     render(
@@ -24,13 +25,9 @@ describe('CatCardHeader', () => {
 
     expect(screen.getByTestId('icon')).toBeInTheDocument()
     expect(screen.getByText('Лоток · Офелия и Буся')).toBeInTheDocument()
-    expect(labels()).toEqual([
-      'Выбрать лоток · сейчас Лоток · Офелия и Буся',
-      'Развернуть',
-      'Удалить',
-    ])
+    expect(labels()).toEqual(['Выбрать лоток · сейчас Лоток · Офелия и Буся', 'Развернуть', 'Ещё'])
 
-    fireEvent.click(screen.getByRole('button', { name: 'Удалить' }))
+    await deleteWidgetViaMenu()
     expect(onDelete).toHaveBeenCalledOnce()
     fireEvent.click(screen.getByRole('button', { name: 'Развернуть' }))
     expect(onExpand).toHaveBeenCalledOnce()
@@ -44,12 +41,12 @@ describe('CatCardHeader', () => {
   })
 
   // A card that is still loading, failed, or empty hands over the chrome minus "Развернуть":
-  // "Удалить" must still be there.
+  // delete (behind "Ещё") must still be there.
   it('renders delete alone when the chrome has only delete', () => {
     render(
       <CatCardHeader icon={null} title="Лоток" switcher={null} chrome={{ onDelete: vi.fn() }} />,
     )
-    expect(labels()).toEqual(['Удалить'])
+    expect(labels()).toEqual(['Ещё'])
   })
 
   it('renders only close in the fullscreen mount', () => {

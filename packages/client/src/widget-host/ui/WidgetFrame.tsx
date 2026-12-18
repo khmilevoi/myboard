@@ -37,22 +37,14 @@ export type WidgetFrameProps = {
   onRequestFullscreen?: () => void
   onRequestClose?: () => void
   onDelete?: () => void
-  /** Prototype: offered in fullscreen on the board — open the widget as an app of its own. */
+  /** Offered on the board card and in fullscreen: open the widget as an app of its own. */
   onRequestOpenApp?: () => void
-  /** Prototype: set inside a widget app — leave it for the board. */
+  /** Set inside a widget app: leave it for the board. */
   onRequestOpenBoard?: () => void
 }
 
 export const WidgetFrame = reatomMemo<WidgetFrameProps>(
-  ({
-    instanceId,
-    typeId,
-    mode,
-    tier: tierOverride,
-    onRequestOpenApp,
-    onRequestOpenBoard,
-    ...callbacks
-  }) => {
+  ({ instanceId, typeId, mode, tier: tierOverride, ...callbacks }) => {
     const type = findWidgetType(typeId)
     const theme = resolvedTheme()
     const reloadKey = getWidgetReloadKey(instanceId)
@@ -66,6 +58,13 @@ export const WidgetFrame = reatomMemo<WidgetFrameProps>(
     // the host passed nothing — it cannot be used to decide whether a delete
     // affordance exists. The raw prop can.
     const deleteAction = callbacks.onDelete ? onDelete : undefined
+
+    // Same reasoning: stable handles, so an inline arrow from the host does not
+    // rebuild the runtime props on every render, and absent stays absent.
+    const openApp = useEvent(callbacks.onRequestOpenApp ?? (() => null))
+    const openBoard = useEvent(callbacks.onRequestOpenBoard ?? (() => null))
+    const openAppAction = callbacks.onRequestOpenApp ? openApp : undefined
+    const openBoardAction = callbacks.onRequestOpenBoard ? openBoard : undefined
 
     const tiers = type instanceof Error ? DEFAULT_TIERS : (type.tiers ?? DEFAULT_TIERS)
     const tier = tierOverride ?? resolveTier({ width, height }, tiers)
@@ -114,8 +113,8 @@ export const WidgetFrame = reatomMemo<WidgetFrameProps>(
         board,
         hardware,
         push,
-        requestOpenApp: onRequestOpenApp,
-        requestOpenBoard: onRequestOpenBoard,
+        requestOpenApp: openAppAction,
+        requestOpenBoard: openBoardAction,
       }
     }, [
       instanceId,
@@ -132,8 +131,8 @@ export const WidgetFrame = reatomMemo<WidgetFrameProps>(
       board,
       hardware,
       push,
-      onRequestOpenApp,
-      onRequestOpenBoard,
+      openAppAction,
+      openBoardAction,
     ])
 
     if (type instanceof Error) {
