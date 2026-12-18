@@ -174,6 +174,28 @@ describe('codegen generation', () => {
     expect(readFileSync(serverListFile, 'utf8')).toContain('@widgets/probe/server')
   })
 
+  it('reads widget titles from client.ts as text, without importing it', async () => {
+    const root = mkdtempSync(join(tmpdir(), 'server-titles-'))
+    const widgetsDir = join(root, 'widgets')
+    const widgetDir = join(widgetsDir, 'probe')
+    const serverWidgetTitlesFile = join(root, 'widget-titles.generated.ts')
+    mkdirSync(widgetDir, { recursive: true })
+    writeFileSync(join(widgetDir, 'package.json'), '{"name":"widgets-probe"}')
+    writeFileSync(
+      join(widgetDir, 'client.ts'),
+      "throw new Error('must not import client')\nexport default {\n  title: 'Проба',\n}\n",
+    )
+    const result = await generateServer({
+      ...createTempCodegenPaths('server-titles'),
+      widgetsDir,
+      serverListFile: join(root, 'widget-server-list.generated.ts'),
+      scopedOwnersFile: join(root, 'scoped-owners.generated.ts'),
+      serverWidgetTitlesFile,
+    })
+    expect(result).not.toBeInstanceOf(Error)
+    expect(readFileSync(serverWidgetTitlesFile, 'utf8')).toContain('"probe": "Проба"')
+  })
+
   it('omits browser-only packages from client outputs and port allocation', async () => {
     const paths = createTempCodegenPaths('browser-only-client-codegen')
     const widgetDir = join(paths.widgetsDir, 'probe')

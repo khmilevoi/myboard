@@ -95,14 +95,6 @@ export const WIDGET_ICONS: Record<WidgetIconName, LucideIcon> = { ${icons.join('
 `
 }
 
-/** Every catalog widget's title, for the server (the widget-app manifest's name). */
-export function emitTitles(metas: WidgetMeta[]) {
-  const entries = [...metas]
-    .sort((a, b) => a.dir.localeCompare(b.dir))
-    .map((meta) => `  ${JSON.stringify(meta.dir)}: ${JSON.stringify(meta.title)},`)
-  return `${BANNER}export const WIDGET_TITLES: Record<string, string> = {\n${entries.join('\n')}\n}\n`
-}
-
 export async function prepareClient(
   paths: ClientCodegenPaths,
   modules: ModuleMeta[],
@@ -152,7 +144,6 @@ export async function prepareClient(
     { file: paths.portsFile, content: `${stableJson(ports)}\n` },
     { file: paths.clientCatalogFile, content: emitCatalog(metas) },
     { file: paths.clientIconsFile, content: emitIcons(metas) },
-    { file: paths.serverWidgetTitlesFile, content: emitTitles(metas) },
   ]
 }
 

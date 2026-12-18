@@ -30,12 +30,12 @@ export type ModulesCodegenPaths = Pick<
 >
 export type ClientCodegenPaths = Pick<
   CodegenPaths,
-  'widgetsDir' | 'portsFile' | 'clientCatalogFile' | 'clientIconsFile' | 'serverWidgetTitlesFile'
+  'widgetsDir' | 'portsFile' | 'clientCatalogFile' | 'clientIconsFile'
 > &
   ModulesCodegenPaths
 export type ServerCodegenPaths = Pick<
   CodegenPaths,
-  'widgetsDir' | 'serverListFile' | 'scopedOwnersFile'
+  'widgetsDir' | 'serverListFile' | 'scopedOwnersFile' | 'serverWidgetTitlesFile'
 > &
   ModulesCodegenPaths
 export type BrowserCodegenPaths = Pick<CodegenPaths, 'widgetsDir' | 'browserListFile'>
