@@ -1,3 +1,5 @@
+import { BoardPage } from './pages/BoardPage.js'
+import { HeaderPage } from './pages/HeaderPage.js'
 import { expect, test, type Page } from './support/test.js'
 
 /**
@@ -64,4 +66,28 @@ test('«Обновить» activates the waiting release and reloads the page', 
       () => (window as unknown as { __beforeUpdate?: boolean }).__beforeUpdate ?? false,
     ),
   ).toBe(false)
+})
+
+test('the toast waits under an open modal dialog and returns when it closes', async ({ page }) => {
+  await loadControlledBoard(page)
+  const board = new BoardPage(page)
+  await new HeaderPage(page).addWidget('Часы')
+  await expect(board.widgetCards).toHaveCount(1)
+  await publishNewRelease(page)
+
+  const toast = page.getByTestId('update-toast')
+  // The new worker precaches the whole release (~150 files) before it waits.
+  await expect(toast).toBeVisible({ timeout: 20_000 })
+
+  // A modal dialog (here the fullscreen view) turns pointer events off outside itself: a toast left
+  // on top of it would cover the dialog's bottom buttons and take no taps of its own.
+  await board.expandCard(0)
+  await expect(page.getByRole('dialog')).toBeVisible()
+  await expect(toast).toBeHidden()
+
+  await page.keyboard.press('Escape')
+  await expect(page.getByRole('dialog')).toBeHidden()
+  await expect(toast).toBeVisible()
+  await toast.getByRole('button', { name: 'Позже' }).click()
+  await expect(toast).toBeHidden()
 })
