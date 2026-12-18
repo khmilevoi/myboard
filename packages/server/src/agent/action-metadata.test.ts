@@ -57,6 +57,9 @@ describe('agent action metadata', () => {
     expect(health?.actions.importNutrition?.kind).toBe('command')
     const cats = productionModuleServerRegistry.get('cats')
     expect(cats).toBeDefined()
-    for (const schema of Object.values(cats?.actions ?? {})) expect(schema.kind).toBe('command')
+    const catsQueries = new Set(['listCats', 'listLitters', 'catDetails'])
+    for (const [name, schema] of Object.entries(cats?.actions ?? {})) {
+      expect(schema.kind, name).toBe(catsQueries.has(name) ? 'query' : 'command')
+    }
   })
 })

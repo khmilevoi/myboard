@@ -9,6 +9,7 @@ import {
   WeighingSchema,
 } from './cat'
 import { EntityIdSchema } from './ids'
+import { CatDetailsSchema, ListCatsResultSchema, ListLittersResultSchema } from './query-schemas'
 import { IsoDateSchema } from './roster'
 import { StoolEntrySchema } from './stool'
 
@@ -36,6 +37,49 @@ const DAY_IDS =
 const UNKNOWN_CAT = 'Fails with `unknown_cat` (404) when `catId` is neither active nor archived.'
 
 export const catsActionSchemas = {
+  listCats: {
+    payload: z.object({}),
+    result: ListCatsResultSchema,
+    kind: 'query',
+    description:
+      'Lists every cat: active ones in add order, then archived ones. Each has its `id` (the ' +
+      '`catId` of `catDetails`, `weigh`, `setGoal`, `logStool`, `removeStool`, `saveProfile`, ' +
+      '`archiveCat`, `restoreCat`), name, status, `archivedAt` (epoch ms), `litterId` (see ' +
+      '`listLitters`), sex, ISO birth date, the kcal goal in force today and the latest weighing. ' +
+      '`today` is the current ISO YYYY-MM-DD day in Europe/Warsaw; copy dates from it.',
+  },
+  listLitters: {
+    payload: z.object({}),
+    result: ListLittersResultSchema,
+    kind: 'query',
+    description:
+      'Lists the litters at least one active cat uses, in add order: `id` (the `litterId` of ' +
+      '`clean`, `debt`, `forgive`, `undo`, `comment` and of `{ kind: "existing", litterId }` in ' +
+      '`addCat` / `saveProfile`), the card title, the active `catIds` (from `listCats`) and the ' +
+      'duty settings: `rotation` (members in duty order) and `baseDate` (ISO YYYY-MM-DD day the ' +
+      'first member is on duty).',
+  },
+  catDetails: {
+    payload: CatPayloadSchema.extend({
+      days: z
+        .number()
+        .int()
+        .min(1)
+        .max(365)
+        .default(30)
+        .describe('How many recent days of weighings and stools to return, 1-365; default 30.'),
+    }),
+    result: CatDetailsSchema,
+    kind: 'query',
+    description:
+      'Describes one cat, active or archived: its full profile (send it back edited to ' +
+      '`saveProfile`), today (ISO YYYY-MM-DD, Europe/Warsaw), the kcal goal today and the goal ' +
+      'history, the latest weighing, the 30-day weight trend in grams, the weighings and stool ' +
+      'entries of the last `days` days newest first (stool `id` is the `entryId` of ' +
+      '`removeStool`; stool `at` is epoch ms), the 7-day stool strip, the 14-day stool summary ' +
+      'and the alerts the card shows. `catId` from `cats.listCats`. ' +
+      UNKNOWN_CAT,
+  },
   clean: {
     payload: DayPayloadSchema,
     result: OkSchema,

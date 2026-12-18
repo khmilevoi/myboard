@@ -2,7 +2,6 @@ import { defineModuleServer, type ModuleServerContext } from '@shared/modules/co
 import type { WidgetServerStorage } from '@shared/widgets/contracts'
 import { PublicWidgetError } from '@shared/widgets/public-error'
 import * as errore from 'errore'
-import type { z } from 'zod'
 
 import {
   CatProfileSchema,
@@ -33,11 +32,8 @@ import {
 } from './domain/keys'
 import { LedgerEntriesSchema, resolveDays, type LedgerEntryDraft } from './domain/ledger'
 import {
-  CatRegistryEventsSchema,
   LitterRegistryEventsSchema,
-  foldCatRegistry,
   foldLitterRegistry,
-  type CatRegistry,
   type CatRegistryEventDraft,
   type LitterRegistryEventDraft,
 } from './domain/registry'
@@ -49,6 +45,8 @@ import {
   type StoolEventDraft,
 } from './domain/stool'
 import { readLitterSettings } from './litter-settings'
+import { catDetails, listCats, listLitters } from './queries'
+import { readCatRegistry, readEvents, readRegistryWith } from './storage-read'
 
 const OK = { ok: true } as const
 
@@ -90,46 +88,6 @@ async function appendLedger(
   const written = await context.api.storage.shared.append(ledgerKey(litterId), draft)
   if (written instanceof Error) return written
   return OK
-}
-
-/**
- * Reads an append-only registry key. The raw value is parsed here, not through `get`'s schema
- * argument, so a hand-written junk value reads as an empty log rather than as a storage failure;
- * only a storage failure is an Error.
- */
-async function readEvents<T>(
-  storage: WidgetServerStorage,
-  key: string,
-  schema: z.ZodType<T[], unknown>,
-): Promise<Error | T[]> {
-  const raw = await storage.get(key)
-  if (raw instanceof Error) return raw
-  const parsed = schema.safeParse(raw)
-  return parsed.success ? parsed.data : []
-}
-
-async function readCatRegistry(storage: WidgetServerStorage): Promise<Error | CatRegistry> {
-  const events = await readEvents(storage, CATS_REGISTRY_KEY, CatRegistryEventsSchema)
-  if (events instanceof Error) return events
-  return foldCatRegistry(events)
-}
-
-/** The registry, once `catId` is known to be in it, active or archived. */
-async function readRegistryWith(
-  storage: WidgetServerStorage,
-  catId: string,
-): Promise<Error | CatRegistry> {
-  const registry = await readCatRegistry(storage)
-  if (registry instanceof Error) return registry
-  const known =
-    registry.active.includes(catId) || registry.archived.some((cat) => cat.catId === catId)
-  if (known) return registry
-  return new PublicWidgetError({
-    code: 'unknown_cat',
-    status: 404,
-    publicMessage: 'Unknown cat',
-    meta: { catId },
-  })
 }
 
 /**
@@ -233,6 +191,13 @@ async function resolveLitter(
 // never offered by a switcher nor closed by the cron.
 const catsServer = defineModuleServer(catsContract, {
   handlers: {
+    listCats: (_payload, context) => listCats(context.api.storage.shared, context.now()),
+
+    listLitters: (_payload, context) => listLitters(context.api.storage.shared),
+
+    catDetails: (payload, context) =>
+      catDetails(context.api.storage.shared, payload, context.now()),
+
     clean: async (payload, context) => {
       const input = await readDraftInput(context, payload)
       if (input instanceof Error) return input
