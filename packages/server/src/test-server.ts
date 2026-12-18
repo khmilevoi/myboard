@@ -10,6 +10,7 @@ import { makeDeferredImageDecoder, startImageCodecs } from './files/image-check'
 import { makeEntryBlobStore, startEntryBlobStoreBootstrap } from './files/production-blob-store'
 import { productionMigrations, runMigrations } from './migrations'
 import { productionModuleServerRegistry } from './modules/production-registry'
+import { makeTestPushSetup } from './push/setup'
 import { EVENTS_CHANNEL } from './storage/handlers'
 import { productionFilePolicies } from './storage/production-file-policies'
 import { productionScopedOwners } from './storage/production-scoped-owners'
@@ -56,6 +57,7 @@ if (authConfig instanceof Error) {
 }
 
 const browserClient = createHttpBrowserAutomationClient(browserConfig)
+const testPush = makeTestPushSetup(process.env)
 
 // With FILES_S3_ENDPOINT set, file routes answer 503 until the Garage bootstrap succeeds.
 const blobs = makeEntryBlobStore(process.env)
@@ -76,7 +78,9 @@ const { server } = createApp({
   scopedOwners: productionScopedOwners,
   files: { blobs, policies: productionFilePolicies, images },
   recovery: browserConfig.recovery,
+  push: testPush.setup,
   testControls: {
+    pushOutbox: testPush.outbox,
     setNow: (ms) => {
       currentNow = ms
     },

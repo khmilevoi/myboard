@@ -6,6 +6,7 @@ import { makeFakeBrowserAutomationClient } from '../browser/testing/fake-client'
 import { makeMemoryBlobStore, type MemoryBlobStore } from '../files/memory-blob-store'
 import { makeFilePolicies, type FilePolicies } from '../files/policies'
 import type { ModuleServerRegistry } from '../modules/registry'
+import type { PushSetup } from '../push/service'
 import { makeScopedOwners, type ScopedOwners } from '../storage/scoped'
 import { createWidgetServerRegistry, type WidgetServerRegistry } from '../widgets/registry'
 import { seedAccountWithDevice, makeClock, makeConfig } from './auth-fixtures'
@@ -81,6 +82,7 @@ export async function startTestApp(
     widgetRegistry?: WidgetServerRegistry
     moduleRegistry?: ModuleServerRegistry
     filePolicies?: FilePolicies
+    push?: PushSetup
   } = {},
 ): Promise<TestApp> {
   const pubsub = createMemoryPubSub()
@@ -99,6 +101,7 @@ export async function startTestApp(
     moduleRegistry: options.moduleRegistry ?? new Map(),
     browserClient: makeFakeBrowserAutomationClient().client,
     authConfig: config,
+    ...(options.push !== undefined ? { push: options.push } : {}),
     recovery: { tokenTtlMs: 60_000, maxSessionMs: 60_000, upstreamUrl: 'http://127.0.0.1:1' },
     scopedOwners: options.scopedOwners ?? makeScopedOwners({ widgetTypeIds: [], moduleScopes: {} }),
     files: {

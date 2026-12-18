@@ -17,6 +17,7 @@ import { z } from 'zod'
 
 import type { BrowserAutomationClientResult } from '../browser/client'
 import { makeFakeBrowserAutomationClient } from '../browser/testing/fake-client'
+import { PUSH_NOWHERE } from '../push/service'
 import { createMemoryOps, createMemoryPubSub } from '../test/memory-ops'
 import { dispatchWidgetEvent, type DispatchWidgetEventOptions } from './dispatch'
 import {
@@ -133,6 +134,7 @@ function dispatch(overrides: DispatchTestOverrides = {}) {
     ip: '127.0.0.1',
     viewer: null,
     now: () => 100,
+    push: PUSH_NOWHERE,
     ...dispatchOverrides,
   })
 }

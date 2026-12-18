@@ -19,6 +19,7 @@
     "find-my-way": "catalog:",
     "iovalkey": "^0.3.3",
     "qrcode-terminal": "^0.12.0",
+    "web-push": "^3.6.7",
     "zod": "catalog:"
   },
   "devDependencies": {
@@ -26,6 +27,7 @@
     "@rspack/core": "catalog:",
     "@types/node": "catalog:",
     "@types/qrcode-terminal": "^0.12.2",
+    "@types/web-push": "^3.6.4",
     "@types/ws": "^8.18.1",
     "image-codec": "workspace:*",
     "typescript": "catalog:",

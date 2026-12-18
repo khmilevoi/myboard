@@ -10,9 +10,21 @@ import { z } from 'zod'
  * dispatch route `POST /api/widgets/<onAction.typeId>/<onAction.event>` with the device's own
  * session cookie, so the handler runs as that account; when that request fails the worker opens
  * `url` instead, so the owner can act in the app.
+ *
+ * `onAction.typeId` names either a widget type (`medications`) or a module as
+ * `module:<moduleId>` (`module:medications`). A module target is posted to the module action route
+ * `POST /api/modules/<moduleId>/actions/<onAction.event>` with
+ * `{ payload: { ...onAction.payload, action: <action id> } }` instead (module actions have no
+ * instance), with the same session cookie and the same fallback to `url`.
  */
 
 export const PUSH_ACTION_ID_PATTERN = /^[a-z][A-Za-z0-9]{0,31}$/
+
+/** A widget type id, or `module:<moduleId>` for a module action. */
+export const PUSH_ACTION_TARGET_PATTERN = /^(?:module:)?[a-z0-9][a-z0-9-]{0,63}$/
+
+/** The prefix that turns `onAction.typeId` into a module target. */
+export const PUSH_MODULE_TARGET_PREFIX = 'module:'
 
 export const PushActionSchema = z.object({
   id: z.string().regex(PUSH_ACTION_ID_PATTERN),
@@ -34,7 +46,7 @@ export const PushNotificationSchema = z.object({
   actions: z.array(PushActionSchema).max(2),
   onAction: z
     .object({
-      typeId: z.string().regex(/^[a-z0-9][a-z0-9-]{0,63}$/),
+      typeId: z.string().regex(PUSH_ACTION_TARGET_PATTERN),
       event: z.string().regex(/^[A-Za-z][A-Za-z0-9]{0,63}$/),
       payload: z.record(z.string(), z.unknown()),
     })

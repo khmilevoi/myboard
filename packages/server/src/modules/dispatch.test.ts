@@ -3,6 +3,7 @@ import type { WidgetViewer } from '@shared/widgets/contracts'
 import { describe, expect, it, vi } from 'vitest'
 import { z } from 'zod'
 
+import { PUSH_NOWHERE } from '../push/service'
 import { createMemoryOps, createMemoryPubSub } from '../test/memory-ops'
 import { dispatchModuleAction } from './dispatch'
 import { InvalidModuleResultError, ModuleAccountRequiredError, ModuleHandlerError } from './errors'
@@ -44,6 +45,7 @@ describe('dispatchModuleAction', () => {
       payload: {},
       viewer: null,
       now: () => 1,
+      push: PUSH_NOWHERE,
     })
     expect(result).toBeInstanceOf(ModuleAccountRequiredError)
     expect(handler).not.toHaveBeenCalled()
@@ -62,6 +64,7 @@ describe('dispatchModuleAction', () => {
       payload: {},
       viewer,
       now: () => 1,
+      push: PUSH_NOWHERE,
     })
     expect(result).toBeInstanceOf(ModuleHandlerError)
   })
@@ -76,7 +79,27 @@ describe('dispatchModuleAction', () => {
       payload: {},
       viewer,
       now: () => 1,
+      push: PUSH_NOWHERE,
     })
     expect(result).toBeInstanceOf(InvalidModuleResultError)
+  })
+
+  it('hands the handler the push api', async () => {
+    const { registry, handler, ops } = setup()
+    const push = { ...PUSH_NOWHERE }
+    await dispatchModuleAction({
+      registry,
+      ops,
+      moduleId: 'm',
+      action: 'boom',
+      payload: {},
+      viewer,
+      now: () => 1,
+      push,
+    })
+    expect(handler).toHaveBeenCalledWith(
+      {},
+      expect.objectContaining({ api: expect.objectContaining({ push }) }),
+    )
   })
 })

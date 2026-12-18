@@ -34,6 +34,11 @@
  * `hw:gateway:<id>`, `hw:gateway-token:<tokenHash>`, `hw:hardware-ids`, `hw:hardware:<id>`,
  * `hw:bindings:<hardwareId>`, `hw:scan:<gatewayId>`, `hw:pairing:<id>`, `hw:command:<id>`. Binding
  * records hold the only copy of each scale's consent code, so renaming any of them orphans it.
+ *
+ * Server-owned Web Push subscriptions (`packages/server/src/push/keys.ts`) all start with `push:`
+ * and are outside `ALLOWED_STORAGE_NAMESPACES`: `push:sub:<accountId>:<endpointHash>` (one
+ * subscribed device of an account) and `push:endpoint:<endpointHash>` (the account that holds an
+ * endpoint). Renaming either silently unsubscribes every device until it registers again.
  */
 export function instanceNamespace(instanceId: string): string {
   return `w:i:${instanceId}:`

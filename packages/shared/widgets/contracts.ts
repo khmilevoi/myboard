@@ -1,7 +1,7 @@
 import type { z } from 'zod'
 
-import type { WidgetServerBrowserApi } from './browser-contracts'
 import type { PushNotification } from '../push/contract'
+import type { WidgetServerBrowserApi } from './browser-contracts'
 
 export type WidgetEventSchemas = Record<
   string,
