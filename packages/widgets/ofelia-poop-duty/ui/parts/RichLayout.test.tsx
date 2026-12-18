@@ -2,6 +2,7 @@
 import { fireEvent, render, screen } from '@testing-library/react'
 import type { ReactNode } from 'react'
 import { describe, expect, it, vi } from 'vitest'
+import { deleteWidgetViaMenu } from 'widget-sdk/test/widget-controls'
 
 import { ofeliaContext } from '../ofelia-context'
 import type { OfeliaContextValue } from '../ofelia-context'
@@ -61,7 +62,7 @@ describe('RichLayout', () => {
     expect(screen.queryByRole('button', { name: 'Закрыть' })).not.toBeInTheDocument()
   })
 
-  it('shows expand/delete affordances only when those callbacks are provided', () => {
+  it('shows expand/delete affordances only when those callbacks are provided', async () => {
     const onExpand = vi.fn()
     const onDelete = vi.fn()
     renderRich(makeOfeliaValue(), <RichLayout chrome={{ onExpand, onDelete }} />)
@@ -69,7 +70,7 @@ describe('RichLayout', () => {
     fireEvent.click(screen.getByRole('button', { name: 'Развернуть' }))
     expect(onExpand).toHaveBeenCalledOnce()
 
-    fireEvent.click(screen.getByRole('button', { name: 'Удалить' }))
+    await deleteWidgetViaMenu()
     expect(onDelete).toHaveBeenCalledOnce()
   })
 

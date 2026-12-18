@@ -33,10 +33,9 @@ export type WidgetLoadingCardProps = {
  * rather than reaching this card. What lands here is the later fetch of the
  * widget's own component chunk, after the board is already interactive.
  *
- * The controls are `inline`, not the board card's usual `overlay`. An overlay
- * is hover-revealed, and hover-hiding the only useful control on a card that
- * is stuck loading is exactly the trap this fixes; `inline` already means
- * "always visible, in the flow", so no new visibility rule was needed.
+ * The controls are `inline`, in the head beside the title. With only `onDelete`
+ * they are the «Ещё» (⋯) menu alone, which stays on screen (faint with a mouse,
+ * full on touch), so a card stuck loading can always be removed.
  */
 export const WidgetLoadingCard = reatomMemo<WidgetLoadingCardProps>(({ type, onDelete }) => {
   const Icon = WIDGET_ICONS[type.icon as WidgetIconName] ?? Box

@@ -3,6 +3,7 @@ import { type CSSProperties } from 'react'
 import ReactGridLayout, { useContainerWidth, verticalCompactor } from 'react-grid-layout'
 import { reatomMemo } from 'widget-sdk/reatom/reatom-memo'
 
+import { openWidgetApp } from '@/app/model/app-route'
 import { WidgetFrame } from '@/widget-host/ui/WidgetFrame'
 
 import { isBoardInteracting } from '../model/board-interaction-model'
@@ -100,6 +101,7 @@ export const Board = reatomMemo(() => {
                       mode="small"
                       onRequestFullscreen={wrap(() => expandedInstanceId.set(instance.id))}
                       onDelete={wrap(() => removeInstance(instance.id))}
+                      onRequestOpenApp={() => openWidgetApp(instance.typeId, instance.id)}
                     />
                   </div>
                 </div>

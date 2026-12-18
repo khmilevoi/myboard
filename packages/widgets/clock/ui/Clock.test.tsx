@@ -7,6 +7,7 @@ import {
   type WidgetRuntimeProps,
   WidgetRuntimeContext,
 } from 'widget-runtime'
+import { deleteWidgetViaMenu } from 'widget-sdk/test/widget-controls'
 
 import { Clock } from './Clock'
 
@@ -51,14 +52,14 @@ describe('Clock', () => {
     expect(screen.getByText(/\d{4}/)).toBeInTheDocument()
   })
 
-  it('draws its own expand/delete controls wired to runtime callbacks', () => {
+  it('draws its own expand/delete controls wired to runtime callbacks', async () => {
     const widgetProps = props('small')
     renderClock(widgetProps)
 
     fireEvent.click(screen.getByRole('button', { name: 'Развернуть' }))
     expect(widgetProps.requestFullscreen).toHaveBeenCalledOnce()
 
-    fireEvent.click(screen.getByRole('button', { name: 'Удалить' }))
+    await deleteWidgetViaMenu()
     expect(widgetProps.requestDelete).toHaveBeenCalledOnce()
   })
 
@@ -67,7 +68,7 @@ describe('Clock', () => {
     renderClock(widgetProps)
 
     expect(screen.queryByRole('button', { name: 'Развернуть' })).not.toBeInTheDocument()
-    expect(screen.queryByRole('button', { name: 'Удалить' })).not.toBeInTheDocument()
+    expect(screen.queryByRole('button', { name: 'Ещё' })).not.toBeInTheDocument()
 
     fireEvent.click(screen.getByRole('button', { name: 'Закрыть' }))
     expect(widgetProps.requestClose).toHaveBeenCalledOnce()

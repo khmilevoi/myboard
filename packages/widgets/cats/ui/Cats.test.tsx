@@ -22,6 +22,7 @@ import {
   type WidgetTier,
 } from 'widget-runtime'
 import { createFakeStorage, makeFakeFileSlots } from 'widget-runtime/storage/test/fakes'
+import { deleteWidgetViaMenu } from 'widget-sdk/test/widget-controls'
 
 import { Cats } from './Cats'
 
@@ -389,14 +390,13 @@ const STATES: CardState[] = [
 ]
 
 describe('Cats card controls', () => {
-  it.each(STATES)('$name — one "Удалить" that removes the card', async (state) => {
+  it.each(STATES)('$name — one "Ещё" menu whose delete removes the card', async (state) => {
     const { props } = state.setup()
     renderCats(props)
     await state.reached()
 
-    const remove = screen.getAllByRole('button', { name: 'Удалить' })
-    expect(remove).toHaveLength(1)
-    fireEvent.click(remove[0]!)
+    expect(screen.getAllByRole('button', { name: 'Ещё' })).toHaveLength(1)
+    await deleteWidgetViaMenu()
     expect(props.requestDelete).toHaveBeenCalledOnce()
 
     const expand = screen.queryAllByRole('button', { name: 'Развернуть' })
@@ -411,7 +411,7 @@ describe('Cats card controls', () => {
     await state.reached()
 
     expect(screen.getAllByRole('button', { name: 'Закрыть' })).toHaveLength(1)
-    expect(screen.queryByRole('button', { name: 'Удалить' })).not.toBeInTheDocument()
+    expect(screen.queryByRole('button', { name: 'Ещё' })).not.toBeInTheDocument()
     expect(screen.queryByRole('button', { name: 'Развернуть' })).not.toBeInTheDocument()
   })
 })

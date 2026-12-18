@@ -17,6 +17,7 @@ import {
   makeFakeFileSlotApi,
   makeFakeFileSlots,
 } from 'widget-runtime/storage/test/fakes'
+import { openWidgetMenu } from 'widget-sdk/test/widget-controls'
 
 import { Cats } from '../Cats'
 
@@ -109,18 +110,19 @@ describe('FullscreenTier', () => {
     expect(tabs().getByRole('button', { name: 'Профиль' })).toHaveAttribute('aria-pressed', 'true')
     // One cat: no switcher.
     expect(screen.queryByRole('button', { name: /^Выбрать кошку/ })).not.toBeInTheDocument()
-    expect(screen.queryByRole('button', { name: 'Удалить' })).not.toBeInTheDocument()
+    expect(screen.queryByRole('button', { name: 'Ещё' })).not.toBeInTheDocument()
     fireEvent.click(screen.getByRole('button', { name: 'Закрыть' }))
     expect(props.requestClose).toHaveBeenCalledOnce()
   })
 
-  it('the large board tier: the same view with "Развернуть" and "Удалить"', async () => {
+  it('the large board tier: the same view with "Развернуть" and delete in the "Ещё" menu', async () => {
     setup(ONE_CAT, { mode: 'small', tier: 'large' })
 
     expect(await screen.findByRole('heading', { name: 'Офелия' })).toBeInTheDocument()
     expect(screen.getByRole('button', { name: 'Развернуть' })).toBeInTheDocument()
-    expect(screen.getByRole('button', { name: 'Удалить' })).toBeInTheDocument()
     expect(screen.getByLabelText('Имя')).toHaveValue('Офелия')
+    const menu = await openWidgetMenu()
+    expect(within(menu).getByRole('menuitem', { name: 'Удалить с доски' })).toBeInTheDocument()
   })
 
   it('two cats: the header has the switcher', async () => {

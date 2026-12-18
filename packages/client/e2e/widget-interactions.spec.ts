@@ -43,13 +43,17 @@ test('widget can be expanded without duplicate fullscreen or close controls', as
 
   // The desktop half of the visibility rule, which mobile-board.spec.ts cannot
   // reach: that file runs under `hasTouch: true`, where the `@media (hover: hover)`
-  // block is inactive. Read opacity off the controls container — opacity is not
-  // inherited, so asserting it on the button would always report the button's own
-  // untouched `1` and could never fail.
-  const controls = board.getCard(0).locator('[data-placement="overlay"]')
-  await expect(controls).toHaveCSS('opacity', '0')
+  // block is inactive. Design 07б: with a mouse «Ещё» (⋯) stays on screen but
+  // faint, so the card always shows where its actions are, and «Развернуть»
+  // appears with it on hover. The buttons carry the opacity themselves.
+  const expand = board.getCard(0).getByRole('button', { name: 'Развернуть' })
+  const more = board.getCard(0).getByRole('button', { name: 'Ещё' })
+  await page.mouse.move(0, 0)
+  await expect(expand).toHaveCSS('opacity', '0')
+  await expect(more).toHaveCSS('opacity', '0.5')
   await board.getCard(0).hover()
-  await expect(controls).toHaveCSS('opacity', '1')
+  await expect(expand).toHaveCSS('opacity', '1')
+  await expect(more).toHaveCSS('opacity', '1')
 
   await board.expandCard(0)
   const overlay = new OverlayPage(page)

@@ -119,8 +119,8 @@ test('a touch on the drag grip cancels scrolling so the card can be dragged', as
 })
 
 // The card controls used to be revealed only by `.frame:hover`, which a touch
-// device never fires — leaving an invisible but fully clickable "Удалить"
-// button in the corner of every card. The stylesheet now hides them only where
+// device never fires — leaving an invisible but fully clickable delete control
+// in the corner of every card (now the «Ещё» menu button that holds delete). The stylesheet now hides them only where
 // hover exists, so on a touch device they must be on screen, opaque, and
 // actually usable without any hover.
 test('card controls are visible and usable on a touch device without hovering', async ({
@@ -130,7 +130,7 @@ test('card controls are visible and usable on a touch device without hovering', 
 
   const board = new BoardPage(page)
   const card = board.getCard(0)
-  const remove = card.getByRole('button', { name: 'Удалить' })
+  const remove = card.getByRole('button', { name: 'Ещё' })
 
   // Read opacity off the container the stylesheet sets it on. opacity is not
   // inherited, so asserting it on the button would always report the button's
