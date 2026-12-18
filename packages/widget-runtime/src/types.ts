@@ -41,6 +41,25 @@ export type WidgetHardwareAccess = {
   refreshScale(): Promise<ScaleRefreshOutcome>
 }
 
+/**
+ * This device's Web Push state for the signed-in viewer:
+ * - `unsupported`: no service worker / Push API here (or an iPhone that has not installed the
+ *   board to the home screen);
+ * - `unconfigured`: the server has no VAPID keys;
+ * - `denied`: the owner blocked notifications for the board in the browser;
+ * - `off`: allowed or not yet asked, but this device is not subscribed;
+ * - `on`: subscribed and registered with the server for the viewer's account.
+ */
+export type WidgetPushStatus = 'unsupported' | 'unconfigured' | 'denied' | 'off' | 'on'
+
+export type WidgetPushAccess = {
+  status(): Promise<WidgetPushStatus>
+  /** Asks for permission (call it from a click), subscribes and registers this device. */
+  enable(): Promise<Error | WidgetPushStatus>
+  /** Unsubscribes this device and forgets it on the server. */
+  disable(): Promise<Error | WidgetPushStatus>
+}
+
 export type WidgetRuntimeProps<Events extends WidgetEventMap = WidgetEventMap> = {
   instanceId: string
   typeId: string
@@ -59,6 +78,8 @@ export type WidgetRuntimeProps<Events extends WidgetEventMap = WidgetEventMap> =
   board?: WidgetBoardAccess
   /** Host-only: the board's hardware (gateway, scales); harnesses leave it out. */
   hardware?: WidgetHardwareAccess
+  /** Host-only: Web Push on this device; harnesses leave it out. */
+  push?: WidgetPushAccess
 }
 
 declare const widgetEvents: unique symbol

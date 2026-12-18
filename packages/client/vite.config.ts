@@ -231,7 +231,10 @@ export default defineConfig(({ command }) => {
           // by the browser and the OS, on demand. Precaching all of them would
           // put ~24 dead files into every release's sw.js manifest and change
           // production's service worker for no reason.
-          globIgnores: ['env/**'],
+          globIgnores: ['env/**', 'push-sw.js'],
+          // Web Push handlers (push, notificationclick, pushsubscriptionchange); a static file in
+          // public/, outside the precache: importScripts never goes through the fetch handler.
+          importScripts: ['/push-sw.js'],
           runtimeCaching: [
             {
               urlPattern: ({ request }) => request.mode === 'navigate',

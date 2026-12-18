@@ -31,6 +31,7 @@ x-workspace-volumes: &workspace-volumes
   - modules_cats_node_modules:/app/packages/modules/cats/node_modules
   - widgets_cats_node_modules:/app/packages/widgets/cats/node_modules
   - modules_health_node_modules:/app/packages/modules/health/node_modules
+  - modules_medications_node_modules:/app/packages/modules/medications/node_modules
   - widgets_clock_node_modules:/app/packages/widgets/clock/node_modules
   - widgets_ofelia_poop_duty_node_modules:/app/packages/widgets/ofelia-poop-duty/node_modules
   - widgets_ofelia_stats_node_modules:/app/packages/widgets/ofelia-stats/node_modules
@@ -38,6 +39,7 @@ x-workspace-volumes: &workspace-volumes
   - widgets_weight_node_modules:/app/packages/widgets/weight/node_modules
   - widgets_nutrition_node_modules:/app/packages/widgets/nutrition/node_modules
   - widgets_cat_stool_node_modules:/app/packages/widgets/cat-stool/node_modules
+  - widgets_medications_node_modules:/app/packages/widgets/medications/node_modules
 
 services:
   valkey:
@@ -171,6 +173,7 @@ volumes:
   modules_cats_node_modules:
   widgets_cats_node_modules:
   modules_health_node_modules:
+  modules_medications_node_modules:
   widgets_clock_node_modules:
   widgets_ofelia_poop_duty_node_modules:
   widgets_ofelia_stats_node_modules:
@@ -178,6 +181,7 @@ volumes:
   widgets_weight_node_modules:
   widgets_nutrition_node_modules:
   widgets_cat_stool_node_modules:
+  widgets_medications_node_modules:
   redisinsight:
   browser_profile_dev:
 

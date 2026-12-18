@@ -10,6 +10,7 @@ import { makeDeferredImageDecoder, startImageCodecs } from './files/image-check'
 import { makeEntryBlobStore, startEntryBlobStoreBootstrap } from './files/production-blob-store'
 import { MigrationFailedError, productionMigrations, runMigrations } from './migrations'
 import { productionModuleServerRegistry } from './modules/production-registry'
+import { makePushSetupFromEnv, makeTestPushSetup } from './push/setup'
 import { productionFilePolicies } from './storage/production-file-policies'
 import { productionScopedOwners } from './storage/production-scoped-owners'
 import { createValkeyOps, createValkeySubscriber } from './storage/valkey'
@@ -32,6 +33,8 @@ const browserClient = createHttpBrowserAutomationClient(browserConfig)
 
 const ops = createValkeyOps()
 const testSetup = process.env.ALLOW_TEST_DB_RESET === '1' ? makeTestControls(ops) : undefined
+// Test mode never sends real pushes: it records them for /api/test/push/sent instead.
+const testPush = testSetup ? makeTestPushSetup(process.env) : undefined
 
 // With FILES_S3_ENDPOINT set, file routes answer 503 until the Garage bootstrap succeeds.
 const blobs = makeEntryBlobStore(process.env)
@@ -52,7 +55,8 @@ const { server, startCron } = createApp({
   scopedOwners: productionScopedOwners,
   files: { blobs, policies: productionFilePolicies, images },
   recovery: browserConfig.recovery,
-  ...(testSetup ? { testControls: testSetup.controls } : {}),
+  push: testPush?.setup ?? makePushSetupFromEnv(process.env),
+  ...(testSetup ? { testControls: { ...testSetup.controls, pushOutbox: testPush?.outbox } } : {}),
 })
 
 const port = Number(process.env.PORT ?? 8787)

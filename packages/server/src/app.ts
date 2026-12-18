@@ -30,6 +30,9 @@ import { clientIp } from './http/client-ip'
 import { csrfBlocked } from './http/csrf'
 import { dispatchModuleAction } from './modules/dispatch'
 import type { ModuleServerRegistry } from './modules/registry'
+import { registerPushRoutes } from './push/routes'
+import { makePushService, pushApiOf, type PushSetup } from './push/service'
+import type { RecordingPushTransport } from './push/testing/recording-transport'
 import { SseRegistry, writeSseEvent, fanout } from './realtime/sse'
 import { makeRecoveryCapabilityStore } from './recovery/capability'
 import { recoveryCookieName } from './recovery/cookie'
@@ -91,6 +94,8 @@ const RevokeDeviceBodySchema = z.object({ credentialId: z.string().min(1) })
 export type TestControls = {
   setNow: (ms: number) => void
   reset: () => Promise<void> | void
+  /** What the push transport was asked to send (`/api/test/push/sent`); test mode only. */
+  pushOutbox?: RecordingPushTransport
 }
 
 export type AppDeps = {
@@ -113,6 +118,11 @@ export type AppDeps = {
     maxSessionMs: number
     upstreamUrl: string
   }
+  /**
+   * The VAPID public key and the transport that delivers Web Push. Absent or `null`: push is off,
+   * `/api/push/config` answers `publicKey: null` and `notify` delivers to nobody.
+   */
+  push?: PushSetup
   testControls?: TestControls
   audit?: AuditLogger
   cron?: { intervalMs?: number }
@@ -140,11 +150,15 @@ export function createApp(deps: AppDeps): App {
     store: recoveryStore,
   })
 
+  const pushService = makePushService({ ops, now, setup: deps.push ?? null })
+  const push = pushApiOf(pushService)
+
   const cronScheduler = makeCronScheduler({
     registry: deps.widgetRegistry,
     moduleRegistry: deps.moduleRegistry,
     ops,
     browserClient,
+    push,
     now,
     ...(deps.cron?.intervalMs !== undefined ? { intervalMs: deps.cron.intervalMs } : {}),
   })
@@ -223,6 +237,7 @@ export function createApp(deps: AppDeps): App {
 
   registerAuthRoutes({ router, ...authDeps })
   registerScopedStorageRoutes({ router, ops, authDeps, owners: deps.scopedOwners })
+  registerPushRoutes({ router, authDeps, push: pushService })
   registerFileRoutes({
     router,
     ops,
@@ -505,6 +520,7 @@ export function createApp(deps: AppDeps): App {
       ip: clientIp(req),
       viewer,
       now,
+      push,
     })
     if (result instanceof Error) {
       sendWidgetError(res, result)
@@ -538,6 +554,7 @@ export function createApp(deps: AppDeps): App {
       payload: body.payload,
       viewer,
       now,
+      push,
     })
     if (result instanceof Error) {
       sendWidgetError(res, result)
@@ -613,6 +630,18 @@ export function createApp(deps: AppDeps): App {
 
     router.on('POST', '/api/test/reset', async (_req, res) => {
       await controls.reset()
+      controls.pushOutbox?.clear()
+      res.writeHead(204)
+      res.end()
+    })
+
+    router.on('GET', '/api/test/push/sent', (_req, res) => {
+      res.writeHead(200, { 'content-type': 'application/json' })
+      res.end(JSON.stringify({ sent: controls.pushOutbox?.sent() ?? [] }))
+    })
+
+    router.on('DELETE', '/api/test/push/sent', (_req, res) => {
+      controls.pushOutbox?.clear()
       res.writeHead(204)
       res.end()
     })

@@ -1,4 +1,4 @@
-import { action, atom, computed } from '@reatom/core'
+import { action, atom, computed, withConnectHook, wrap } from '@reatom/core'
 
 /**
  * The app's update flow. The service worker is built in `prompt` mode (vite.config.ts): a new
@@ -19,8 +19,36 @@ export const updateToastDismissed = atom(false, 'pwa.updateToastDismissed')
 /** «Обновить» was pressed; the page reloads as soon as the new worker takes control. */
 export const updateApplying = atom(false, 'pwa.updateApplying')
 
+/**
+ * Radix turns `pointer-events` off on `<body>` while a modal layer is open — a dialog, a widget's
+ * fullscreen view, a phone sheet — so nothing outside that layer takes a tap. Every widget remote
+ * bundles its own Radix, and they all signal it the same way, so `<body>` is the one place that
+ * knows.
+ */
+function isModalLayerOpen(): boolean {
+  return typeof document !== 'undefined' && document.body.style.pointerEvents === 'none'
+}
+
+/** A modal layer is open, and the page outside it ignores input. */
+export const modalLayerOpen = atom(false, 'pwa.modalLayerOpen')
+modalLayerOpen.extend(
+  withConnectHook(() => {
+    if (typeof MutationObserver === 'undefined') return
+    const sync = wrap(() => modalLayerOpen.set(isModalLayerOpen()))
+    sync()
+    const observer = new MutationObserver(() => sync())
+    observer.observe(document.body, { attributes: true, attributeFilter: ['style'] })
+    return () => observer.disconnect()
+  }),
+)
+
+/**
+ * The toast sits outside every dialog and above them (it is fixed to the bottom of the screen), so
+ * under an open dialog it covers the dialog's bottom buttons while taking no taps itself. It waits
+ * for the dialog to close instead; the account menu offers the update all along.
+ */
 export const updateToastVisible = computed(
-  () => updateReady() && !updateToastDismissed(),
+  () => updateReady() && !updateToastDismissed() && !modalLayerOpen(),
   'pwa.updateToastVisible',
 )
 

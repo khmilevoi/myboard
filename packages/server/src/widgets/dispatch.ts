@@ -1,4 +1,8 @@
-import type { WidgetServerContext, WidgetViewer } from '@shared/widgets/contracts'
+import type {
+  WidgetServerContext,
+  WidgetServerPushApi,
+  WidgetViewer,
+} from '@shared/widgets/contracts'
 import { PublicWidgetError } from '@shared/widgets/public-error'
 
 import type { BrowserAutomationClient } from '../browser/client'
@@ -24,6 +28,7 @@ export type DispatchWidgetEventOptions = {
   ip: string | null
   viewer: WidgetViewer | null
   now: () => number
+  push: WidgetServerPushApi
 }
 
 export type WidgetDispatchSuccess = { data: unknown }
@@ -65,6 +70,7 @@ export async function dispatchWidgetEvent(
       viewer: options.viewer,
       now: options.now,
       browserClient: options.browserClient,
+      push: options.push,
     }),
   }
 

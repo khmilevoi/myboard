@@ -9,6 +9,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 
 import { makeFakeBrowserAutomationClient } from '../browser/testing/fake-client'
 import { makeModuleServerRegistry } from '../modules/registry'
+import { PUSH_NOWHERE } from '../push/service'
 import { createMemoryOps, createMemoryPubSub } from '../test/memory-ops'
 import { dueOccurrence, makeCronScheduler } from './cron-scheduler'
 import { readCronState, readCronStateAt, writeCronState } from './cron-state'
@@ -77,6 +78,7 @@ describe('cron scheduler', () => {
       registry: makeRegistry(run),
       ops,
       browserClient: makeFakeBrowserAutomationClient().client,
+      push: PUSH_NOWHERE,
       now: () => nowMs,
     })
 
@@ -215,6 +217,7 @@ describe('cron scheduler', () => {
       registry: makeRegistry(run),
       ops,
       browserClient: makeFakeBrowserAutomationClient().client,
+      push: PUSH_NOWHERE,
       now: () => nowMs,
       intervalMs: 50,
     })
@@ -271,6 +274,7 @@ describe('cron scheduler with modules', () => {
       moduleRegistry,
       ops,
       browserClient: makeFakeBrowserAutomationClient().client,
+      push: PUSH_NOWHERE,
       now: () => nowMs,
     })
 
