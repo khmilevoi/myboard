@@ -3,6 +3,8 @@ import { describe, expect, it } from 'vitest'
 
 import { productionModuleServerRegistry } from '../modules/production-registry'
 import { productionWidgetServerRegistry } from '../widgets/production-registry'
+import { serverWidgetCatalog } from '../widgets/widget-catalog.generated'
+import { buildAgentManifest } from './manifest'
 
 const moduleActions: [string, string, WidgetEventSchema][] = [
   ...productionModuleServerRegistry.values(),
@@ -100,4 +102,56 @@ describe('agent action metadata', () => {
       expect(schema.kind, name).toBe(medicationsQueries.has(name) ? 'query' : 'command')
     }
   })
+
+  it('only points at actions that exist', () => {
+    const manifest = buildAgentManifest({
+      moduleRegistry: productionModuleServerRegistry,
+      widgetRegistry: productionWidgetServerRegistry,
+      catalog: serverWidgetCatalog,
+    })
+    const owners = [
+      ...manifest.modules.map((module) => ({ owner: module.id, actions: module.actions })),
+      ...manifest.widgets.map((widget) => ({ owner: widget.typeId, actions: widget.events })),
+    ]
+    // A module and a widget can share an id (`cats`), so a name may be either one's action.
+    const known = new Map<string, Set<string>>()
+    for (const { owner, actions } of owners) {
+      const names = known.get(owner) ?? new Set<string>()
+      for (const action of actions) names.add(action.name)
+      known.set(owner, names)
+    }
+
+    const references: string[] = []
+    const dangling: string[] = []
+    for (const { owner, actions } of owners) {
+      for (const action of actions) {
+        const texts = [
+          action.description,
+          ...descriptionsIn(action.payload),
+          ...descriptionsIn(action.result),
+        ]
+        for (const text of texts) {
+          // A backticked `<owner>.<action>`; other dotted names (`settings.timeZone`) are fields.
+          for (const [, target, name] of text.matchAll(/`([a-z][\w-]*)\.(\w+)`/g)) {
+            const actionsOfTarget = known.get(target)
+            if (actionsOfTarget === undefined) continue
+            references.push(`${target}.${name}`)
+            if (!actionsOfTarget.has(name))
+              dangling.push(`${owner}.${action.name} → ${target}.${name}`)
+          }
+        }
+      }
+    }
+    expect(references.length).toBeGreaterThan(0)
+    expect(dangling).toEqual([])
+  })
 })
+
+/** Every `description` string anywhere in a JSON Schema. */
+function descriptionsIn(schema: unknown): string[] {
+  if (Array.isArray(schema)) return schema.flatMap(descriptionsIn)
+  if (schema === null || typeof schema !== 'object') return []
+  return Object.entries(schema).flatMap(([key, value]) =>
+    key === 'description' && typeof value === 'string' ? [value] : descriptionsIn(value),
+  )
+}
