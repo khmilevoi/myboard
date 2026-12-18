@@ -1,9 +1,10 @@
 import { action, atom } from '@reatom/core'
 
+import { widgetManifestHref } from '@/app/model/app-route'
 import { boards, localBoard } from '@/board/model/board-storage'
 import type { WidgetInstance } from '@/board/model/types'
 import { currentAppEnv } from '@/shared/app-env/current'
-import { envIconPath } from '@/shared/app-env/icons'
+import { widgetIconDir } from '@/shared/app-env/widget-icons'
 
 /**
  * Prototype: one placed widget shown as an app of its own at `/w/<instanceId>/`
@@ -30,11 +31,6 @@ export function lookupWidgetAppInstance(instanceId: string): WidgetAppLookup {
   return { status: 'missing' }
 }
 
-export function widgetManifestHref(instanceId: string, name: string): string {
-  const query = new URLSearchParams({ name, iconBase: envIconPath(currentAppEnv, '') })
-  return `/api/pwa/widgets/${instanceId}/manifest.webmanifest?${query.toString()}`
-}
-
 /** The board's manifest must not describe a widget page: its scope is /board/. */
 export function removeBoardManifest() {
   document.querySelectorAll('link[rel="manifest"]').forEach((link) => link.remove())
@@ -44,8 +40,8 @@ export function removeBoardManifest() {
  * Points the page at the widget's own manifest. The manifest route sits behind
  * the session gate, and a manifest is fetched without cookies unless asked to.
  */
-export function applyWidgetManifest(instanceId: string, name: string) {
-  const href = widgetManifestHref(instanceId, name)
+export function applyWidgetManifest(instanceId: string, name: string, typeId: string) {
+  const href = widgetManifestHref(instanceId, name, typeId)
   const existing = document.querySelector<HTMLLinkElement>('link[rel="manifest"]')
   if (existing?.getAttribute('href') === href) return
   removeBoardManifest()
@@ -54,6 +50,17 @@ export function applyWidgetManifest(instanceId: string, name: string) {
   link.crossOrigin = 'use-credentials'
   link.href = href
   document.head.append(link)
+  // The tab and the desktop window show the widget's own icon, not the board's.
+  const icon = `${widgetIconDir(currentAppEnv, typeId)}pwa-icon-192.png`
+  document.querySelectorAll('link[rel="icon"], link[rel="apple-touch-icon"]').forEach((node) => {
+    node.remove()
+  })
+  for (const rel of ['icon', 'apple-touch-icon']) {
+    const node = document.createElement('link')
+    node.rel = rel
+    node.href = icon
+    document.head.append(node)
+  }
 }
 
 type BeforeInstallPromptEvent = Event & {
@@ -107,11 +114,22 @@ export async function checkRelatedInstalled() {
   if (apps.length > 0) relatedInstalled.set(true)
 }
 
+type WebInstallNavigator = Navigator & { install?: () => Promise<unknown> }
+
+/** Desktop Chrome 158+: the Web Install API can install the current page's app from a click. */
+export function canWebInstall(): boolean {
+  return typeof (navigator as WebInstallNavigator).install === 'function'
+}
+
 export const promptInstall = action(async () => {
   const event = installPrompt()
-  if (!event) return
-  installPrompt.set(null)
-  await event.prompt()
+  if (event) {
+    installPrompt.set(null)
+    await event.prompt()
+    return
+  }
+  // No awaits before this call: it needs the click's user activation.
+  await (navigator as WebInstallNavigator).install?.().catch(() => null)
 }, 'widgetApp.promptInstall')
 
 export const dismissInstallBanner = action(() => {

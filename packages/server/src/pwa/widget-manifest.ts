@@ -17,11 +17,8 @@ export const WidgetManifestParamsSchema = z.object({
 
 export const WidgetManifestQuerySchema = z.object({
   name: z.string().trim().min(1).max(40),
-  /** `/` for production, `/env/<name>/` for a branded environment. */
-  iconBase: z
-    .string()
-    .regex(/^\/(env\/[a-z]+\/)?$/)
-    .default('/'),
+  /** The widget's own icon directory, `/widget-icons/<env>/<widgetId>/` (generate-widget-icons.ts). */
+  iconBase: z.string().regex(/^\/widget-icons\/[a-z]+\/[a-z0-9-]+\/$/),
 })
 
 export type WidgetManifestInput = {

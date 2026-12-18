@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 
-import { boardUrlFor, parseAppRoute, widgetAppPath } from './app-route'
+import { boardUrlFor, parseAppRoute, webInstallOptions, widgetAppPath } from './app-route'
 
 describe('parseAppRoute', () => {
   it('reads a widget app path', () => {
@@ -26,5 +26,15 @@ describe('boardUrlFor', () => {
 
   it('leaves any other path alone', () => {
     expect(boardUrlFor({ pathname: '/board/', search: '', hash: '' })).toBeNull()
+  })
+})
+
+describe('webInstallOptions', () => {
+  it('names the widget manifest and its absolute id on this origin', () => {
+    const options = webInstallOptions('abc', 'Лекарства', 'medications', 'https://board.example')
+    expect(options.manifestId).toBe('https://board.example/w/abc/')
+    expect(options.manifest).toMatch(
+      /^https:\/\/board\.example\/api\/pwa\/widgets\/abc\/manifest\.webmanifest\?name=/,
+    )
   })
 })
