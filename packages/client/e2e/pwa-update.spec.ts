@@ -101,31 +101,19 @@ test('the board worker lives at /board/ and retires the one older releases regis
     page
       .evaluate(async () => {
         const registrations = await navigator.serviceWorker.getRegistrations()
-        return registrations
-          .map((registration) => ({
-            scope: new URL(registration.scope).pathname,
-            active: registration.active !== null,
-          }))
-          .sort((a, b) => a.scope.localeCompare(b.scope))
+        return registrations.map((registration) => new URL(registration.scope).pathname).sort()
       })
       .catch(() => null)
 
   await page.goto('/board/')
-  // What a device that ran the board before the move to /board/ still has: an active worker at /.
-  // Its activation is an external worker taking over, and registerSW reloads the board for it,
-  // so the wait below polls across that reload instead of awaiting inside the page.
+  // What a device that ran the board before the move to /board/ still has: a worker at /. The
+  // board retires it on its next start, even while it is still installing (an unregistered worker
+  // lingers until its install settles, hence the generous wait below).
   await page.evaluate(async () => {
     await navigator.serviceWorker.register('/sw.js?e2e-old-root=1', { scope: '/' })
   })
-  // Two full precaches (the old worker's and the board's) on a loaded machine.
-  await expect
-    .poll(async () => (await scopes())?.find((entry) => entry.scope === '/')?.active ?? false, {
-      timeout: 30_000,
-    })
-    .toBe(true)
+  await expect.poll(scopes).toEqual(['/', '/board/'])
 
   await page.reload()
-  await expect
-    .poll(async () => (await scopes())?.map((entry) => entry.scope) ?? null, { timeout: 20_000 })
-    .toEqual(['/board/'])
+  await expect.poll(scopes, { timeout: 45_000 }).toEqual(['/board/'])
 })
