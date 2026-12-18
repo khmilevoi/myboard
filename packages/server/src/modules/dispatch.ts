@@ -4,6 +4,7 @@ import { PublicWidgetError } from '@shared/widgets/public-error'
 
 import type { ValkeyOps } from '../storage/valkey'
 import type { PublicWidgetDispatchError } from '../widgets/errors'
+import { withPayloadIssues } from '../widgets/payload-issues'
 import { makeModuleServerStorage } from './api'
 import {
   InvalidModulePayloadError,
@@ -45,7 +46,9 @@ export async function dispatchModuleAction(
 
   const payload = schema.payload.safeParse(options.payload)
   if (!payload.success) {
-    return new InvalidModulePayloadError({ moduleId, action, cause: payload.error })
+    const error = new InvalidModulePayloadError({ moduleId, action, cause: payload.error })
+    error.publicMessage = withPayloadIssues(error.publicMessage, payload.error)
+    return error
   }
 
   // Refused here, not in the storage: a handler must never run half-authenticated.

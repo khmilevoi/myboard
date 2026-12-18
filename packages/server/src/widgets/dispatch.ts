@@ -15,6 +15,7 @@ import {
   WidgetHandlerError,
   type PublicWidgetDispatchError,
 } from './errors'
+import { withPayloadIssues } from './payload-issues'
 import { findWidgetServer, type WidgetServerRegistry } from './registry'
 
 export type DispatchWidgetEventOptions = {
@@ -50,11 +51,13 @@ export async function dispatchWidgetEvent(
 
   const payload = schema.payload.safeParse(options.payload)
   if (!payload.success) {
-    return new InvalidWidgetPayloadError({
+    const error = new InvalidWidgetPayloadError({
       typeId: options.typeId,
       event: options.event,
       cause: payload.error,
     })
+    error.publicMessage = withPayloadIssues(error.publicMessage, payload.error)
+    return error
   }
 
   const context: WidgetServerContext = {
