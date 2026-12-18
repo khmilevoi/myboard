@@ -77,6 +77,9 @@ for (const colorScheme of ['light', 'dark'] as const) {
       request,
     }, testInfo) => {
       test.slow()
+      // A spec that ran earlier on this worker may have left the server clock pinned in the
+      // past or future, which expires the add-device code at once: pin it to now.
+      await request.post('/api/test/time', { data: { ms: Date.now() } })
 
       const { token } = await seedInvite(request)
       await enableVirtualAuthenticator(page)
