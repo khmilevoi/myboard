@@ -7,7 +7,8 @@ export type InstallBanner =
   | { kind: 'hidden' }
   /** Chrome sent the event: the button starts the install. */
   | { kind: 'prompt' }
-  /** Opened inside another installed app (the board's window): no install there, go to Chrome. */
+  /** Opened inside another installed app (the board's window): no install there; explain how to
+   *  reach Chrome and offer to copy the link. */
   | { kind: 'open-in-chrome' }
   /** In the browser, no event (yet): point at Chrome's own menu item. */
   | { kind: 'manual' }

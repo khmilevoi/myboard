@@ -119,15 +119,18 @@ export const dismissInstallBanner = action(() => {
 }, 'widgetApp.dismissInstallBanner')
 
 /**
- * Inside the board's installed window a widget page is out of the board's scope, and Chrome
- * offers no install there. An intent URL with Chrome's package hands the page to the browser
- * itself, where the install prompt works.
+ * Inside another installed app's window (the board's) Chrome offers no install and gives a page
+ * no way to hand itself to the browser: an `intent://` URL to Chrome's package did not open
+ * Chrome on the owner's phone. What works is the window's own ⋮ menu → «Открыть в
+ * Chrome», or pasting the link into Chrome — so the banner says that and copies the link.
  */
-export function chromeIntentUrl(href: string): string {
-  const url = new URL(href)
-  return `intent://${url.host}${url.pathname}${url.search}#Intent;scheme=${url.protocol.replace(':', '')};package=com.android.chrome;end`
-}
+export const linkCopied = atom(false, 'widgetApp.linkCopied')
 
-export function openInChrome() {
-  window.location.href = chromeIntentUrl(window.location.href)
-}
+export const copyWidgetAppLink = action(async () => {
+  const url = `${window.location.origin}${window.location.pathname}`
+  const result = await navigator.clipboard?.writeText(url).then(
+    () => true,
+    () => false,
+  )
+  if (result) linkCopied.set(true)
+}, 'widgetApp.copyWidgetAppLink')

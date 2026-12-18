@@ -1,7 +1,6 @@
 import { describe, expect, it } from 'vitest'
 
 import { resolveInstallBanner, type InstallBannerInput } from './install-banner'
-import { chromeIntentUrl } from './widget-app-model'
 
 const base: InstallBannerInput = {
   dismissed: false,
@@ -43,13 +42,5 @@ describe('resolveInstallBanner', () => {
     expect(resolveInstallBanner({ ...base, android: false, standalone: true })).toEqual({
       kind: 'hidden',
     })
-  })
-})
-
-describe('chromeIntentUrl', () => {
-  it('hands the same page to Chrome', () => {
-    expect(chromeIntentUrl('https://board.example/w/abc/?x=1')).toBe(
-      'intent://board.example/w/abc/?x=1#Intent;scheme=https;package=com.android.chrome;end',
-    )
   })
 })

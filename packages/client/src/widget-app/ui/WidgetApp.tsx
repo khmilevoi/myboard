@@ -12,12 +12,13 @@ import {
   applyWidgetManifest,
   bannerDismissed,
   checkRelatedInstalled,
+  copyWidgetAppLink,
   dismissInstallBanner,
   installed,
   installPrompt,
   launchedAsApp,
+  linkCopied,
   lookupWidgetAppInstance,
-  openInChrome,
   promptInstall,
   relatedInstalled,
 } from '../model/widget-app-model'
@@ -83,7 +84,7 @@ export const WidgetApp = reatomMemo<WidgetAppProps>(({ instanceId }) => {
 
 const BANNER_TEXT: Record<Exclude<InstallBanner['kind'], 'hidden'>, (title: string) => string> = {
   prompt: (title) => `«${title}» на главный экран`,
-  'open-in-chrome': () => 'Установить можно из Chrome',
+  'open-in-chrome': () => 'Чтобы установить: ⋮ вверху → «Открыть в Chrome»',
   manual: () => 'Меню Chrome ⋮ → «Установить приложение»',
 }
 
@@ -105,8 +106,12 @@ const InstallBannerView = reatomMemo<{ banner: InstallBanner; title: string }>(
           </button>
         )}
         {banner.kind === 'open-in-chrome' && (
-          <button type="button" className={styles.bannerButton} onClick={openInChrome}>
-            Открыть в Chrome
+          <button
+            type="button"
+            className={styles.bannerButton}
+            onClick={wrap(() => copyWidgetAppLink())}
+          >
+            {linkCopied() ? 'Скопировано' : 'Ссылка'}
           </button>
         )}
         <button
