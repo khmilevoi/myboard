@@ -419,3 +419,29 @@ Android (checked on the owner's phone), so the copy-link detour is needed once p
 only; Android is announced as "later"). Then the same `navigator.install` call works there: check
 it on the owner's phone and drop the copy-link fallback. Feature detection (`'install' in
 navigator`) already switches it on by itself, so watch for the change rather than code it.
+
+## The root-worker retirement is migration code
+
+**Today.** `packages/client/src/app/model/root-worker.ts` runs on every start: it looks for the
+service worker older releases registered at `/`, drops its push subscription, unregisters it and
+subscribes the device again under the board's worker at `/board/`.
+
+**Why it is tolerable.** It costs one `getRegistrations()` call when there is nothing to retire.
+
+**What would trigger the work.** Once every device of the owner has opened the board after the
+release that moved the worker (a few weeks), delete the module, its call in `main.tsx`,
+`leaveStaleWorker` and `servedByStaleWorker`.
+
+## Push belongs to the board alone, and a lost subscription is silent
+
+**Today.** Only the board's worker receives push; a notification for a widget app opens the board.
+The server prunes a subscription on 410 without a trace, and a device registers its subscription
+again only when a widget that reads the push status mounts.
+
+**What would trigger the work.** A widget app that needs notifications of its own (shown with its
+icon and opened in its window): give widget apps their own worker in `/w/<type>/<id>/`, store which
+app a subscription belongs to and address `notify` to an app. At the same time: build notification
+URLs with helpers in `@shared/app-paths` and reject a `url` outside every app scope in the push
+contract; move `push-sw.js` to a TypeScript worker (`injectManifest`) that imports the shared paths
+instead of mirroring them; re-register the subscription once at board start; record each device's
+last delivery and pruning reason and show it in «Мои устройства».
