@@ -1,7 +1,6 @@
+import SOURCE from '/public/push-sw.js?raw'
 // @vitest-environment node
 import { describe, expect, it, vi } from 'vitest'
-
-import SOURCE from '/public/push-sw.js?raw'
 const ORIGIN = 'https://board.example'
 
 type Listener = (event: Record<string, unknown>) => void
