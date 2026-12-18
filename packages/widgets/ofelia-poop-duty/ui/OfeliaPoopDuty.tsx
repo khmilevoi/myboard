@@ -148,7 +148,7 @@ type OfeliaPoopDutyReadyProps = {
 }
 
 const OfeliaPoopDutyReady = reatomMemo<OfeliaPoopDutyReadyProps>(({ ofelia, card, chrome }) => {
-  const { tier, identity, requestClose } = useWidgetContext()
+  const { tier, identity } = useWidgetContext()
   const dutyModel = useMemo(() => ofeliaDutyModel({ ofelia }), [ofelia])
   const commentsModel = useMemo(
     () => ofeliaCommentsModel({ ofelia, viewWeekStart: dutyModel.viewWeekStart }),
@@ -264,7 +264,7 @@ const OfeliaPoopDutyReady = reatomMemo<OfeliaPoopDutyReadyProps>(({ ofelia, card
       content = <LargeTier chrome={chrome} />
       break
     case 'fullscreen':
-      content = <FullscreenTier onClose={requestClose} />
+      content = <FullscreenTier chrome={chrome} />
       break
   }
 
