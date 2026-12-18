@@ -1,5 +1,9 @@
-import type { ModuleCronContext, ModuleServerContext } from '@shared/modules/contracts'
-import { defineModuleServer } from '@shared/modules/contracts'
+import {
+  defineModuleServer,
+  type ModuleContextOf,
+  type ModuleCronContext,
+  type ModuleHandlers,
+} from '@shared/modules/contracts'
 import type { WidgetServerStorage } from '@shared/widgets/contracts'
 import { PublicWidgetError } from '@shared/widgets/public-error'
 
@@ -33,8 +37,6 @@ import {
   monthsBetween,
   type LocalMoment,
 } from './domain/time'
-
-type Context = ModuleServerContext<'shared' | 'account'>
 
 const OK = { ok: true } as const
 
@@ -152,11 +154,7 @@ async function openDoses(
   return doses
 }
 
-type Handlers = Parameters<
-  typeof defineModuleServer<typeof medicationsContract.actions, 'shared' | 'account'>
->[1]['handlers']
-
-const handlers: Handlers = {
+const handlers: ModuleHandlers<typeof medicationsContract> = {
   listMeds: async (_payload, context) => {
     const storage = context.api.storage.account
     const time = await clock(storage, context.now())
@@ -507,6 +505,6 @@ const medicationsServer = defineModuleServer(medicationsContract, {
   },
 })
 
-export type MedicationsServerContext = Context
+export type MedicationsServerContext = ModuleContextOf<typeof medicationsContract>
 
 export default medicationsServer
