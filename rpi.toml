@@ -30,7 +30,11 @@ timeout = "60s"
 # `files` of the config it runs against, and the `dev` group is pushed from this
 # file too, so anything put in `.env` would reach the non-production stacks as
 # well. `.env` is comment-only on purpose — production runs on the compose
-# defaults — and environment values live in .env.dev / .env.branch.
+# defaults — and environment values live in .env.dev / .env.branch. The one
+# exception is the optional Web Push identity (VAPID_PUBLIC_KEY,
+# VAPID_PRIVATE_KEY, VAPID_SUBJECT): production has no other bundle to carry a
+# secret, so it lives in `.env`; dev and the branch stand override it with a
+# pair of their own (docs/agent/deployment.md, "Web Push keys").
 [secrets]
 env = ".env"
 files = ["packages/widgets/passport-checker/secrets/number"]
