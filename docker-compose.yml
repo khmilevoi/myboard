@@ -71,6 +71,9 @@ services:
       PORT: '8787'
       BROWSER_AUTOMATION_URL: http://browser-automation:8788
       BROWSER_AUTOMATION_TIMEOUT_MS: '100000'
+      # The environment a widget app's manifest tints its icons for (pwa/widget-manifest.ts),
+      # interpolated the same way as the client's APP_ENV build arg below.
+      APP_ENV: '${RPI_ENV:-production}'
       # WebAuthn / device-invite auth gate (Task 1.1). No secrets here;
       # credentials/sessions live in Valkey.
       #

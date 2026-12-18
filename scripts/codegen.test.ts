@@ -512,6 +512,7 @@ function createTempCodegenPaths(name: string): CodegenPaths {
     portsFile: join(widgetsDir, '.ports.json'),
     clientCatalogFile: join(root, 'widget-catalog.generated.ts'),
     clientIconsFile: join(root, 'widget-icons.generated.ts'),
+    serverWidgetTitlesFile: join(root, 'widget-titles.generated.ts'),
     serverListFile: join(root, 'widget-server-list.generated.ts'),
     browserListFile: join(root, 'widget-browser-list.generated.ts'),
     modulesDir: join(root, 'modules'),

@@ -51,7 +51,7 @@ export const FullscreenOverlay = reatomMemo(() => {
             tier="fullscreen"
             onRequestClose={close}
             onDelete={wrap(() => removeInstance(instance.id))}
-            onRequestOpenApp={() => openWidgetApp(instance.id, title, instance.typeId)}
+            onRequestOpenApp={() => openWidgetApp(instance.typeId, instance.id)}
           />
         </div>
       </DialogContent>

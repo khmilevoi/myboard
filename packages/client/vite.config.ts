@@ -228,7 +228,9 @@ export default defineConfig(({ command }) => {
           // shell for them, and a revoked device loops through ceremonies
           // instead of landing on the activation page.
           // `/files/<blobId>` opened directly is a file, never the board shell.
-          navigateFallbackDenylist: [/^\/activate/, /^\/add-device/, /^\/files\//],
+          // `/w/…/` widget app pages must come from nginx, which writes the widget's own manifest into
+          // the HTML; the precached shell names the board's.
+          navigateFallbackDenylist: [/^\/activate/, /^\/add-device/, /^\/files\//, /^\/w\//],
           cleanupOutdatedCaches: true,
           globPatterns: ['**/*.{js,css,html,ico,png,svg,webmanifest,woff2}'],
           // Every environment's icon set is copied into dist/ by Vite's public

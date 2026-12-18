@@ -12,6 +12,8 @@ export type CodegenPaths = {
   portsFile: string
   clientCatalogFile: string
   clientIconsFile: string
+  /** Server-side `{ widgetId: title }`, for the widget-app manifests (prototype). */
+  serverWidgetTitlesFile: string
   serverListFile: string
   scopedOwnersFile: string
   browserListFile: string
@@ -28,7 +30,7 @@ export type ModulesCodegenPaths = Pick<
 >
 export type ClientCodegenPaths = Pick<
   CodegenPaths,
-  'widgetsDir' | 'portsFile' | 'clientCatalogFile' | 'clientIconsFile'
+  'widgetsDir' | 'portsFile' | 'clientCatalogFile' | 'clientIconsFile' | 'serverWidgetTitlesFile'
 > &
   ModulesCodegenPaths
 export type ServerCodegenPaths = Pick<
@@ -86,6 +88,10 @@ export const defaultCodegenPaths: CodegenPaths = {
     'client/src/widget-registry/model/widget-icons.generated.ts',
   ),
   serverListFile: path.resolve(packagesDir, 'server/src/widgets/widget-server-list.generated.ts'),
+  serverWidgetTitlesFile: path.resolve(
+    packagesDir,
+    'server/src/widgets/widget-titles.generated.ts',
+  ),
   scopedOwnersFile: path.resolve(packagesDir, 'server/src/storage/scoped-owners.generated.ts'),
   browserListFile: path.resolve(
     packagesDir,

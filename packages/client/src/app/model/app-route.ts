@@ -1,27 +1,25 @@
 /**
  * Prototype: the board and every placed widget are separate installable apps
  * with scopes that do not overlap — the board at `/board/`, a widget at
- * `/w/<instanceId>/`. The route is read once at load: moving between them is a
+ * `/w/<widgetId>/<instanceId>/`. The route is read once at load: moving between them is a
  * full navigation, so that Android can hand the link to the other app.
  */
 
-import { currentAppEnv } from '@/shared/app-env/current'
-import { widgetIconDir } from '@/shared/app-env/widget-icons'
-
 export const BOARD_PATH = '/board/'
 
-export type AppRoute = { kind: 'board' } | { kind: 'widget'; instanceId: string }
+export type AppRoute = { kind: 'board' } | { kind: 'widget'; typeId: string; instanceId: string }
 
-const WIDGET_APP_PATH = /^\/w\/([A-Za-z0-9_-]{1,64})\/?$/
+const WIDGET_APP_PATH = /^\/w\/([a-z0-9-]{1,64})\/([A-Za-z0-9_-]{1,64})\/?$/
 
 export function parseAppRoute(pathname: string): AppRoute {
   const match = WIDGET_APP_PATH.exec(pathname)
-  if (match) return { kind: 'widget', instanceId: match[1] }
+  if (match) return { kind: 'widget', typeId: match[1], instanceId: match[2] }
   return { kind: 'board' }
 }
 
-export function widgetAppPath(instanceId: string): string {
-  return `/w/${instanceId}/`
+/** `/w/<widgetId>/<instanceId>/`: the widget id lets the server name the app without board data. */
+export function widgetAppPath(typeId: string, instanceId: string): string {
+  return `/w/${typeId}/${instanceId}/`
 }
 
 /**
@@ -37,10 +35,12 @@ export function boardUrlFor(location: Pick<Location, 'pathname' | 'search' | 'ha
 export const appRoute: AppRoute =
   typeof window === 'undefined' ? { kind: 'board' } : parseAppRoute(window.location.pathname)
 
-/** The widget app's manifest, served by the server (packages/server/src/pwa/widget-manifest.ts). */
-export function widgetManifestHref(instanceId: string, name: string, typeId: string): string {
-  const query = new URLSearchParams({ name, iconBase: widgetIconDir(currentAppEnv, typeId) })
-  return `/api/pwa/widgets/${instanceId}/manifest.webmanifest?${query.toString()}`
+/**
+ * The widget app's manifest, inside its own scope. nginx writes this link into the page's HTML and
+ * proxies the file to the server (packages/server/src/pwa/widget-manifest.ts).
+ */
+export function widgetManifestHref(typeId: string, instanceId: string): string {
+  return `${widgetAppPath(typeId, instanceId)}manifest.webmanifest`
 }
 
 type WebInstallNavigator = Navigator & {
@@ -48,15 +48,10 @@ type WebInstallNavigator = Navigator & {
 }
 
 /** What the Web Install API needs to install another app of this origin. */
-export function webInstallOptions(
-  instanceId: string,
-  name: string,
-  typeId: string,
-  origin: string,
-) {
+export function webInstallOptions(typeId: string, instanceId: string, origin: string) {
   return {
-    manifest: new URL(widgetManifestHref(instanceId, name, typeId), origin).href,
-    manifestId: new URL(widgetAppPath(instanceId), origin).href,
+    manifest: new URL(widgetManifestHref(typeId, instanceId), origin).href,
+    manifestId: new URL(widgetAppPath(typeId, instanceId), origin).href,
   }
 }
 
@@ -66,18 +61,19 @@ export function webInstallOptions(
  * button is a plain navigation, which Android hands to the widget app once it is installed. The
  * call must stay synchronous inside the click: awaiting anything first spends the user activation.
  */
-export function openWidgetApp(instanceId: string, name: string, typeId: string) {
+export function openWidgetApp(typeId: string, instanceId: string) {
+  const path = widgetAppPath(typeId, instanceId)
   const nav = navigator as WebInstallNavigator
   if (typeof nav.install !== 'function') {
-    window.location.assign(widgetAppPath(instanceId))
+    window.location.assign(path)
     return
   }
   nav
-    .install(webInstallOptions(instanceId, name, typeId, window.location.origin))
+    .install(webInstallOptions(typeId, instanceId, window.location.origin))
     .catch((error: unknown) => {
       if (error instanceof DOMException && error.name === 'AbortError') return
       console.warn('Web Install failed, opening the widget page instead:', error)
-      window.location.assign(widgetAppPath(instanceId))
+      window.location.assign(path)
     })
 }
 

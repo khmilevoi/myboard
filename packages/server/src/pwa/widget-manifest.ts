@@ -1,30 +1,28 @@
 import { z } from 'zod'
 
+import { WIDGET_TITLES } from '../widgets/widget-titles.generated'
+
 /**
  * The web app manifest of one placed widget installed as an app of its own
- * (prototype). The board lives at `/board/`; a widget app at `/w/<instanceId>/`.
- * The two scopes do not overlap, so a link from one to the other leaves the
- * current app and Android may hand it to the other installed app.
- *
- * The client passes the display name and the icon directory of the build's
- * environment; the server only shapes them into a manifest. Nothing here is
- * secret, the route sits behind the nginx session gate like every /api call.
+ * (prototype). The board lives at `/board/`; a widget app at
+ * `/w/<widgetId>/<instanceId>/`, and its manifest inside that scope at
+ * `/w/<widgetId>/<instanceId>/manifest.webmanifest`. nginx writes that manifest
+ * link into the page's HTML (packages/client/nginx.conf), so Chrome never sees
+ * the board's manifest on a widget page. Public: installers fetch manifests
+ * without cookies, and it holds only ids, a catalog title and icon paths.
  */
 
 export const WidgetManifestParamsSchema = z.object({
+  widgetId: z.string().regex(/^[a-z0-9-]{1,64}$/),
   instanceId: z.string().regex(/^[A-Za-z0-9_-]{1,64}$/),
 })
 
-export const WidgetManifestQuerySchema = z.object({
-  name: z.string().trim().min(1).max(40),
-  /** The widget's own icon directory, `/widget-icons/<env>/<widgetId>/` (generate-widget-icons.ts). */
-  iconBase: z.string().regex(/^\/widget-icons\/[a-z]+\/[a-z0-9-]+\/$/),
-})
-
 export type WidgetManifestInput = {
+  widgetId: string
   instanceId: string
   name: string
-  iconBase: string
+  /** The build environment the icons are tinted for (`production`, `dev`, …). */
+  appEnv: string
   /**
    * This manifest's own absolute URL. Listed as a related `webapp`, it lets the widget page ask
    * Chrome (navigator.getInstalledRelatedApps) whether the app is already installed.
@@ -32,17 +30,28 @@ export type WidgetManifestInput = {
   manifestUrl?: string
 }
 
-export function widgetAppPath(instanceId: string): string {
-  return `/w/${instanceId}/`
+export function widgetAppPath(widgetId: string, instanceId: string): string {
+  return `/w/${widgetId}/${instanceId}/`
+}
+
+export function widgetTitle(widgetId: string): string | null {
+  return WIDGET_TITLES[widgetId] ?? null
+}
+
+/** `APP_ENV` as compose passes it to the server (`${RPI_ENV:-production}`). */
+export function resolveAppEnv(raw: string | undefined): string {
+  return raw && /^[a-z]+$/.test(raw) ? raw : 'production'
 }
 
 export function makeWidgetManifest({
+  widgetId,
   instanceId,
   name,
-  iconBase,
+  appEnv,
   manifestUrl,
 }: WidgetManifestInput) {
-  const path = widgetAppPath(instanceId)
+  const path = widgetAppPath(widgetId, instanceId)
+  const iconBase = `/widget-icons/${appEnv}/${widgetId}/`
   return {
     id: path,
     name,

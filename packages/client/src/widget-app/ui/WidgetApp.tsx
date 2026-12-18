@@ -9,7 +9,7 @@ import { findWidgetType } from '@/widget-registry/model/registry'
 
 import { resolveInstallBanner, type InstallBanner } from '../model/install-banner'
 import {
-  applyWidgetManifest,
+  applyWidgetIcon,
   canWebInstall,
   bannerDismissed,
   checkRelatedInstalled,
@@ -17,9 +17,11 @@ import {
   dismissInstallBanner,
   installed,
   installPrompt,
+  knownInstalled,
   launchedAsApp,
   linkCopied,
   lookupWidgetAppInstance,
+  openedInBoardWindow,
   promptInstall,
   relatedInstalled,
 } from '../model/widget-app-model'
@@ -40,6 +42,8 @@ export const WidgetApp = reatomMemo<WidgetAppProps>(({ instanceId }) => {
     installed: installed(),
     relatedInstalled: relatedInstalled(),
     launchedAsApp: launchedAsApp(),
+    knownInstalled: knownInstalled(),
+    openedInBoardWindow: openedInBoardWindow(),
     canPrompt: installPrompt() !== null || canWebInstall(),
     standalone: window.matchMedia('(display-mode: standalone)').matches,
     android: /Android/i.test(navigator.userAgent),
@@ -48,9 +52,9 @@ export const WidgetApp = reatomMemo<WidgetAppProps>(({ instanceId }) => {
   useEffect(() => {
     if (title === null) return
     document.title = title
-    applyWidgetManifest(instanceId, title, typeId)
+    applyWidgetIcon(typeId)
     void checkRelatedInstalled()
-  }, [instanceId, title, typeId])
+  }, [title, typeId])
 
   if (lookup.status === 'loading') return <div className={styles.app} />
 
