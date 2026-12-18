@@ -26,23 +26,35 @@ export type Seed = {
 /**
  * A server-side view of a client `StorageApi` that appends the way the server does: a fresh array
  * with `id`, `ts` and the empty `ip` stamped onto the entry, so a subscriber sees a new value.
+ * Appends run one at a time, as the server's per-key lock runs them, so «Принять все» marking
+ * several doses at once loses none of them.
  */
 export function makeStampingStorage(storage: StorageApi, now: () => number): WidgetServerStorage {
   let sequence = 0
+  let queue: Promise<unknown> = Promise.resolve()
+  const appendNow = async (
+    key: string,
+    entry: object,
+    options?: { cap?: number },
+  ): Promise<Error | void> => {
+    const current = await storage.get<unknown[]>(key)
+    if (current instanceof Error) return current
+    sequence += 1
+    const stamped = { id: `e${sequence}`, ts: now(), ip: '', ...entry }
+    const next = [...(Array.isArray(current) ? current : []), stamped]
+    const capped = options?.cap != null ? next.slice(-options.cap) : next
+    return storage.set(key, capped)
+  }
   return {
     get: (key, schema) => storage.get(key, schema),
     set: (key, value, options) => storage.set(key, value, options),
     delete: (key) => storage.delete(key),
     has: (key) => storage.has(key),
     keys: (prefix) => storage.keys(prefix),
-    append: async (key, entry, options) => {
-      const current = await storage.get<unknown[]>(key)
-      if (current instanceof Error) return current
-      sequence += 1
-      const stamped = { id: `e${sequence}`, ts: now(), ip: '', ...entry }
-      const next = [...(Array.isArray(current) ? current : []), stamped]
-      const capped = options?.cap != null ? next.slice(-options.cap) : next
-      return storage.set(key, capped)
+    append: (key, entry, options) => {
+      const run = queue.then(() => appendNow(key, entry, options))
+      queue = run.catch(() => undefined)
+      return run
     },
   }
 }
