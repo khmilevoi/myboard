@@ -101,7 +101,7 @@ export const Board = reatomMemo(() => {
                       mode="small"
                       onRequestFullscreen={wrap(() => expandedInstanceId.set(instance.id))}
                       onDelete={wrap(() => removeInstance(instance.id))}
-                      onRequestOpenApp={() => openWidgetApp(instance.id)}
+                      onRequestOpenApp={() => openWidgetApp(instance.typeId, instance.id)}
                     />
                   </div>
                 </div>
