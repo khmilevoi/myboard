@@ -27,7 +27,8 @@ test('the copied Clock standalone harness renders from the host artifact', async
 })
 
 test('Workbox precaches both remote entries with release revisions', async ({ page, request }) => {
-  await page.goto('/')
+  // The worker's scope is /board/: `ready` on a page opened at / never settles.
+  await page.goto('/board/')
   await page.evaluate(async () => {
     await navigator.serviceWorker.ready
   })

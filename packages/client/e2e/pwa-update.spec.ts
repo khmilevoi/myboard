@@ -5,11 +5,12 @@ import { expect, test, type Page } from './support/test.js'
 /**
  * A new release must announce itself instead of replacing the page silently. A second build is not
  * needed to get there: registering the same worker under another script URL is, for the browser,
- * an update of the `/` registration, so it installs and then waits — and the board reaches the
+ * an update of the `/board/` registration, so it installs and then waits — and the board reaches the
  * same `waiting` path in `registerSW` (as an "external" worker) that a real deploy takes.
  */
 async function loadControlledBoard(page: Page) {
-  await page.goto('/')
+  // The worker's scope is /board/: `ready` on a page opened at / never settles.
+  await page.goto('/board/')
   await page.evaluate(async () => {
     await navigator.serviceWorker.ready
   })
@@ -23,7 +24,7 @@ async function loadControlledBoard(page: Page) {
 
 async function publishNewRelease(page: Page) {
   await page.evaluate(async () => {
-    await navigator.serviceWorker.register('/sw.js?e2e-release=2', { scope: '/' })
+    await navigator.serviceWorker.register('/sw.js?e2e-release=2', { scope: '/board/' })
   })
 }
 
@@ -90,4 +91,29 @@ test('the toast waits under an open modal dialog and returns when it closes', as
   await expect(toast).toBeVisible()
   await toast.getByRole('button', { name: 'Позже' }).click()
   await expect(toast).toBeHidden()
+})
+
+test('the board worker lives at /board/ and retires the one older releases registered at /', async ({
+  page,
+}) => {
+  /** Scope paths of this origin's registrations; null while a navigation replaces the page. */
+  const scopes = () =>
+    page
+      .evaluate(async () => {
+        const registrations = await navigator.serviceWorker.getRegistrations()
+        return registrations.map((registration) => new URL(registration.scope).pathname).sort()
+      })
+      .catch(() => null)
+
+  await page.goto('/board/')
+  // What a device that ran the board before the move to /board/ still has: a worker at /. The
+  // board retires it on its next start, even while it is still installing (an unregistered worker
+  // lingers until its install settles, hence the generous wait below).
+  await page.evaluate(async () => {
+    await navigator.serviceWorker.register('/sw.js?e2e-old-root=1', { scope: '/' })
+  })
+  await expect.poll(scopes).toEqual(['/', '/board/'])
+
+  await page.reload()
+  await expect.poll(scopes, { timeout: 45_000 }).toEqual(['/board/'])
 })

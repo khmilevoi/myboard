@@ -51,10 +51,11 @@ export function ensureWidgetManifest(typeId: string, instanceId: string) {
 const STALE_SHELL_KEY = 'widget-app.stale-shell-reload'
 
 /**
- * Whether this page's HTML came from a service worker older than the `/w/` navigation denylist
- * (vite.config.ts): such a worker answers every navigation with the precached board shell, whose
- * manifest is the board's, so installing from this page installs the board. Call before
- * ensureWidgetManifest, which hides the evidence.
+ * Whether this page's HTML came from the board's old worker at `/` in a release older than the `/w/`
+ * navigation denylist: it answers every navigation with the precached board shell, whose manifest
+ * is the board's, so installing from this page installs the board. No other worker can control a
+ * widget page — the board's current one is scoped to `/board/`. Call before ensureWidgetManifest,
+ * which hides the evidence.
  */
 export function servedByStaleWorker(typeId: string, instanceId: string): boolean {
   const initial = document.querySelector('link[rel="manifest"]')?.getAttribute('href')
@@ -66,23 +67,14 @@ export function servedByStaleWorker(typeId: string, instanceId: string): boolean
 }
 
 /**
- * Moves this origin to the current service worker and reloads once, so the next navigation reaches
- * nginx and gets the widget's own manifest in its HTML. The board's update banner waits for a tap,
- * which a widget page opened for installing may never get.
+ * The stale worker is the board's old one at `/` (app/model/root-worker.ts): retiring it and
+ * reloading once lets the next navigation reach nginx and get the widget's own manifest in its
+ * HTML. The board's update banner waits for a tap, which a widget page opened for installing may
+ * never get.
  */
-export async function replaceStaleWorker() {
+export async function leaveStaleWorker(retireRootWorker: () => Promise<boolean>) {
   sessionStorage.setItem(STALE_SHELL_KEY, '1')
-  const registration = await navigator.serviceWorker.getRegistration()
-  if (!registration) return
-  await registration.update().catch(() => undefined)
-  const worker = registration.waiting ?? registration.installing
-  if (!worker) return
-  navigator.serviceWorker.addEventListener('controllerchange', () => window.location.reload(), {
-    once: true,
-  })
-  const skip = () => worker.postMessage({ type: 'SKIP_WAITING' })
-  if (worker.state === 'installed') skip()
-  else worker.addEventListener('statechange', () => worker.state === 'installed' && skip())
+  if (await retireRootWorker()) window.location.reload()
 }
 
 /** The tab and the desktop window show the widget's own icon, not the board's. */

@@ -1,3 +1,5 @@
+import { BOARD_PATH } from '@shared/app-paths'
+
 /**
  * Prototype: the board and every placed widget are separate installable apps
  * with scopes that do not overlap — the board at `/board/`, a widget at
@@ -5,7 +7,7 @@
  * full navigation, so that Android can hand the link to the other app.
  */
 
-export const BOARD_PATH = '/board/'
+export { BOARD_PATH }
 
 export type AppRoute = { kind: 'board' } | { kind: 'widget'; typeId: string; instanceId: string }
 
