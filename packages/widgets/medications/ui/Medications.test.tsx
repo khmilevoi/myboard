@@ -488,6 +488,18 @@ describe('Medications — reminders', () => {
     expect(push.enable).toHaveBeenCalledTimes(1)
   })
 
+  it('off: the day count shows once, on the card and in the fullscreen «Сегодня»', async () => {
+    const push = makePush('off')
+    renderCard(setup({ push }).props)
+    await screen.findByTestId('no-reminders')
+    expect(screen.getAllByText(/^\d+ из \d+$/)).toHaveLength(1)
+    cleanup()
+
+    renderCard(setup({ tier: 'fullscreen', push }).props)
+    await screen.findByRole('progressbar', { name: 'Отмечено за день' })
+    expect(screen.getAllByText(/^\d+ из \d+$/)).toHaveLength(1)
+  })
+
   it.each([
     ['denied', 'Уведомления запрещены'],
     ['unsupported', 'Нужна установленная борда'],
