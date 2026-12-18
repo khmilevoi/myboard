@@ -12,10 +12,11 @@ export type StandardTierProps = {
   onOpenRecovery: () => void
   onDelete?: () => void
   onClose?: () => void
+  onOpenApp?: () => void
 }
 
 export const StandardTier = reatomMemo(
-  ({ onOpenRecovery, onDelete, onClose }: StandardTierProps) => {
+  ({ onOpenRecovery, onDelete, onClose, onOpenApp }: StandardTierProps) => {
     const { checkModel } = usePassportChecker()
     const view = checkModel.viewState()
     const check = wrap(() => {
@@ -29,7 +30,7 @@ export const StandardTier = reatomMemo(
 
     return (
       <div className={styles.standard}>
-        <WidgetControls onDelete={onDelete} onClose={onClose} />
+        <WidgetControls onDelete={onDelete} onClose={onClose} onOpenApp={onOpenApp} />
         <header className={styles.header}>
           <span
             className={cn(styles.iconChip, view.kind === 'invalidConfig' && styles.iconChipMuted)}

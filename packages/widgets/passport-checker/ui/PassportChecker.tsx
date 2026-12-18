@@ -77,13 +77,19 @@ export const PassportChecker = reatomMemo(() => {
             onOpenBoard={onOpenBoard}
           />
         ) : isStandardLayout(tier) ? (
-          <StandardTier onOpenRecovery={openModalRecovery} onDelete={onDelete} onClose={onClose} />
+          <StandardTier
+            onOpenRecovery={openModalRecovery}
+            onDelete={onDelete}
+            onClose={onClose}
+            onOpenApp={onOpenApp}
+          />
         ) : (
           <TinyTier
             onOpenRecovery={openModalRecovery}
             onExpand={onExpand}
             onDelete={onDelete}
             onClose={onClose}
+            onOpenApp={onOpenApp}
           />
         )}
       </div>
