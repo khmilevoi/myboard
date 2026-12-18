@@ -31,12 +31,7 @@ import {
   litterSettingsKey,
 } from './domain/keys'
 import { LedgerEntriesSchema, resolveDays, type LedgerEntryDraft } from './domain/ledger'
-import {
-  LitterRegistryEventsSchema,
-  foldLitterRegistry,
-  type CatRegistryEventDraft,
-  type LitterRegistryEventDraft,
-} from './domain/registry'
+import type { CatRegistryEventDraft, LitterRegistryEventDraft } from './domain/registry'
 import { DEFAULT_LITTER_SETTINGS, DUTY_TIME_ZONE, plainDateIn } from './domain/roster'
 import {
   STOOL_CLOCK_SKEW_MS,
@@ -45,8 +40,21 @@ import {
   type StoolEventDraft,
 } from './domain/stool'
 import { readLitterSettings } from './litter-settings'
-import { catDetails, listCats, listLitters } from './queries'
-import { readCatRegistry, readEvents, readRegistryWith } from './storage-read'
+import {
+  catDetails,
+  listCats,
+  listLitters,
+  litterStatus,
+  normalizeWeekStart,
+  weekComments,
+} from './queries'
+import {
+  readCatRegistry,
+  readEvents,
+  readLitterIds,
+  readRegistryWith,
+  unknownLitter,
+} from './storage-read'
 
 const OK = { ok: true } as const
 
@@ -97,8 +105,8 @@ async function appendLedger(
 async function readLitterIdsInUse(storage: WidgetServerStorage): Promise<Error | string[]> {
   const cats = await readCatRegistry(storage)
   if (cats instanceof Error) return cats
-  const litterEvents = await readEvents(storage, LITTERS_REGISTRY_KEY, LitterRegistryEventsSchema)
-  if (litterEvents instanceof Error) return litterEvents
+  const litterIds = await readLitterIds(storage)
+  if (litterIds instanceof Error) return litterIds
 
   const used = new Set<string>()
   for (const catId of cats.active) {
@@ -107,7 +115,7 @@ async function readLitterIdsInUse(storage: WidgetServerStorage): Promise<Error |
     const profile = CatProfileSchema.safeParse(raw)
     if (profile.success) used.add(profile.data.litterId)
   }
-  return foldLitterRegistry(litterEvents).filter((litterId) => used.has(litterId))
+  return litterIds.filter((litterId) => used.has(litterId))
 }
 
 /** Closes the unresolved days of one litter's ledger with system entries. */
@@ -166,15 +174,10 @@ async function resolveLitter(
   choice: LitterChoice,
 ): Promise<Error | string> {
   if (choice.kind === 'existing') {
-    const events = await readEvents(storage, LITTERS_REGISTRY_KEY, LitterRegistryEventsSchema)
-    if (events instanceof Error) return events
-    if (foldLitterRegistry(events).includes(choice.litterId)) return choice.litterId
-    return new PublicWidgetError({
-      code: 'unknown_litter',
-      status: 404,
-      publicMessage: 'Unknown litter',
-      meta: { litterId: choice.litterId },
-    })
+    const litterIds = await readLitterIds(storage)
+    if (litterIds instanceof Error) return litterIds
+    if (litterIds.includes(choice.litterId)) return choice.litterId
+    return unknownLitter(choice.litterId)
   }
 
   const litterId = crypto.randomUUID()
@@ -197,6 +200,17 @@ const catsServer = defineModuleServer(catsContract, {
 
     catDetails: (payload, context) =>
       catDetails(context.api.storage.shared, payload, context.now()),
+
+    litterStatus: (payload, context) =>
+      litterStatus(
+        context.api.storage.shared,
+        payload,
+        context.now(),
+        context.viewer?.accountId ?? null,
+      ),
+
+    weekComments: (payload, context) =>
+      weekComments(context.api.storage.shared, payload, context.viewer?.accountId ?? null),
 
     clean: async (payload, context) => {
       const input = await readDraftInput(context, payload)
@@ -222,14 +236,16 @@ const catsServer = defineModuleServer(catsContract, {
       return appendLedger(context, payload.litterId, makeUndoDraft(input))
     },
 
+    // Any day of a week addresses that week's thread: a Wednesday must not write to a key the
+    // card never reads. A Monday normalizes to itself, so the client's key is unchanged.
     comment: async ({ litterId, weekStart, text }, context) => {
+      const week = normalizeWeekStart(weekStart)
+      if (week instanceof Error) return week
+
       const draft = makeCommentDraft({ text, createdBy: context.viewer })
       if (draft === null) return OK
 
-      const written = await context.api.storage.shared.append(
-        commentsKey(litterId, weekStart),
-        draft,
-      )
+      const written = await context.api.storage.shared.append(commentsKey(litterId, week), draft)
       if (written instanceof Error) return written
       return OK
     },

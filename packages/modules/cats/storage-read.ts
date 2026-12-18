@@ -3,8 +3,14 @@ import { PublicWidgetError } from '@shared/widgets/public-error'
 import type { z } from 'zod'
 
 import { CatProfileSchema, type CatProfile } from './domain/cat'
-import { CATS_REGISTRY_KEY, catProfileKey } from './domain/keys'
-import { CatRegistryEventsSchema, foldCatRegistry, type CatRegistry } from './domain/registry'
+import { CATS_REGISTRY_KEY, LITTERS_REGISTRY_KEY, catProfileKey } from './domain/keys'
+import {
+  CatRegistryEventsSchema,
+  LitterRegistryEventsSchema,
+  foldCatRegistry,
+  foldLitterRegistry,
+  type CatRegistry,
+} from './domain/registry'
 
 /**
  * Reads an append-only registry key. The raw value is parsed here, not through `get`'s schema
@@ -47,6 +53,22 @@ export function unknownCat(catId: string): PublicWidgetError {
     status: 404,
     publicMessage: 'Unknown cat',
     meta: { catId },
+  })
+}
+
+/** The litter ids in the litter registry, in add order. */
+export async function readLitterIds(storage: WidgetServerStorage): Promise<Error | string[]> {
+  const events = await readEvents(storage, LITTERS_REGISTRY_KEY, LitterRegistryEventsSchema)
+  if (events instanceof Error) return events
+  return foldLitterRegistry(events)
+}
+
+export function unknownLitter(litterId: string): PublicWidgetError {
+  return new PublicWidgetError({
+    code: 'unknown_litter',
+    status: 404,
+    publicMessage: 'Unknown litter',
+    meta: { litterId },
   })
 }
 

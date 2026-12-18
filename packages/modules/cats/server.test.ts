@@ -17,6 +17,7 @@ import {
   catProfileKey,
   catStoolKey,
   catWeightKey,
+  commentsKey,
   ledgerKey,
   litterSettingsKey,
 } from './domain/keys'
@@ -209,6 +210,33 @@ describe('cats server', () => {
       createdBy: KARINA,
       author: 'Карина',
     })
+  })
+
+  it('comment with a Wednesday weekStart appends to the Monday key', async () => {
+    const { context, append } = makeContext([])
+
+    await run('comment', { litterId: OFELIA_ID, weekStart: '2026-06-17', text: 'привет' }, context)
+
+    expect(append).toHaveBeenCalledWith(commentsKey(OFELIA_ID, '2026-06-15'), expect.anything())
+  })
+
+  it('comment with a Monday weekStart keeps the same key', async () => {
+    const { context, append } = makeContext([])
+
+    await run('comment', { litterId: OFELIA_ID, weekStart: '2026-06-15', text: 'привет' }, context)
+
+    expect(append).toHaveBeenCalledWith('litter/ofelia/comments:2026-06-15', expect.anything())
+    expect(commentsKey(OFELIA_ID, '2026-06-15')).toBe('litter/ofelia/comments:2026-06-15')
+  })
+
+  it('the comment payload schema rejects a weekStart that is not a calendar day', () => {
+    expect(
+      catsActionSchemas.comment.payload.safeParse({
+        litterId: OFELIA_ID,
+        weekStart: '2026-02-30',
+        text: 'привет',
+      }).success,
+    ).toBe(false)
   })
 
   it("appends a day action to the payload litter's own ledger", async () => {

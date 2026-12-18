@@ -9,8 +9,14 @@ import {
   WeighingSchema,
 } from './cat'
 import { EntityIdSchema } from './ids'
-import { CatDetailsSchema, ListCatsResultSchema, ListLittersResultSchema } from './query-schemas'
-import { IsoDateSchema } from './roster'
+import {
+  CatDetailsSchema,
+  ListCatsResultSchema,
+  ListLittersResultSchema,
+  LitterStatusSchema,
+  WeekCommentsSchema,
+} from './query-schemas'
+import { CalendarDateSchema, IsoDateSchema } from './roster'
 import { StoolEntrySchema } from './stool'
 
 const OkSchema = z.object({ ok: z.literal(true) })
@@ -19,6 +25,11 @@ const LitterIdSchema = EntityIdSchema.describe('Litter id, from `cats.listLitter
 const CatIdSchema = EntityIdSchema.describe('Cat id, from `cats.listCats`.')
 const DayDateSchema = IsoDateSchema.describe(
   'ISO YYYY-MM-DD duty day in Europe/Warsaw; today is in `cats.litterStatus`.',
+)
+// Any day of the week addresses that week: the server normalizes it to the Monday. A calendar day
+// (not just the shape), because the server parses it to find that Monday.
+const WeekDateSchema = CalendarDateSchema.describe(
+  "Any ISO YYYY-MM-DD day (Europe/Warsaw) of the week; it is normalized to that week's Monday.",
 )
 const LitterChoiceFieldSchema = LitterChoiceSchema.describe(
   'The litter the cat uses: `{ kind: "existing", litterId }` (litterId from `cats.listLitters`) ' +
@@ -80,6 +91,35 @@ export const catsActionSchemas = {
       'and the alerts the card shows. `catId` from `cats.listCats`. ' +
       UNKNOWN_CAT,
   },
+  litterStatus: {
+    payload: z.object({
+      litterId: LitterIdSchema,
+      weekStart: WeekDateSchema.optional().describe(
+        'Any ISO YYYY-MM-DD day (Europe/Warsaw) of the week to show; normalized to its Monday. ' +
+          'Default: the current week.',
+      ),
+    }),
+    result: LitterStatusSchema,
+    kind: 'query',
+    description:
+      "Shows one litter's duty state as the card does: `today` (ISO YYYY-MM-DD, Europe/Warsaw; " +
+      'copy dates from it), the debt balance per member, the upcoming debt days, the 7 days of ' +
+      'the week (who is on duty, who repays a debt, the recorded outcome), 30-day member stats ' +
+      "and the week's ledger history with author names. Page weeks with `weekStart`; the " +
+      'returned `weekStart` (a Monday) is what `weekComments` and `comment` take. The `date` of ' +
+      '`clean`, `debt`, `forgive` and `undo` is a `days[].date`. `litterId` from ' +
+      '`cats.listLitters`. Fails with `unknown_litter` (404) when the litter is not registered.',
+  },
+  weekComments: {
+    payload: z.object({ litterId: LitterIdSchema, weekStart: WeekDateSchema }),
+    result: WeekCommentsSchema,
+    kind: 'query',
+    description:
+      "Returns a litter's comment thread for one week, oldest first, each with its author's " +
+      'stamped name and whether the signed-in account wrote it. Any day of the week addresses ' +
+      'that week; the returned `weekStart` is its Monday. `litterId` from `cats.listLitters`. ' +
+      'Fails with `unknown_litter` (404) when the litter is not registered.',
+  },
   clean: {
     payload: DayPayloadSchema,
     result: OkSchema,
@@ -123,8 +163,9 @@ export const catsActionSchemas = {
   comment: {
     payload: z.object({
       litterId: LitterIdSchema,
-      weekStart: IsoDateSchema.describe(
-        'ISO YYYY-MM-DD Monday (Europe/Warsaw) of the week whose comment thread to post to.',
+      weekStart: WeekDateSchema.describe(
+        'Any ISO YYYY-MM-DD day (Europe/Warsaw) of the week whose comment thread to post to; ' +
+          "normalized to that week's Monday.",
       ),
       text: z.string().min(1).max(2000),
     }),
@@ -132,6 +173,8 @@ export const catsActionSchemas = {
     kind: 'command',
     description:
       "Appends a comment to a litter's weekly comment thread, authored by the signed-in account. " +
+      "Any date in the week addresses that week's thread: `weekStart` is normalized to its " +
+      'Monday, so a Wednesday posts to the same thread `weekComments` returns for that week. ' +
       'The text is trimmed; whitespace-only text is a silent no-op. Comments cannot be edited or ' +
       'removed. `litterId` from `cats.listLitters`.',
   },

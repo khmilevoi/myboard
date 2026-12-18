@@ -2,8 +2,8 @@ import { z } from 'zod'
 
 import { CatProfileSchema } from './cat'
 import { EntityIdSchema } from './ids'
-import { CreatedBySchema } from './ledger'
-import { IsoDateSchema, LitterSettingsSchema } from './roster'
+import { CreatedBySchema, LedgerTypeSchema } from './ledger'
+import { IsoDateSchema, LitterSettingsSchema, PersonSchema } from './roster'
 import { StoolScoreSchema } from './stool'
 
 /**
@@ -121,3 +121,98 @@ export const CatDetailsSchema = z.object({
   stoolAlerts: z.array(StoolAlertSchema).describe('What the card warns about, most urgent first.'),
 })
 export type CatDetails = z.infer<typeof CatDetailsSchema>
+
+/** Who recorded an entry: an account (name as stamped), a legacy member signature, or the server. */
+export const EntryAuthorSchema = z.discriminatedUnion('kind', [
+  z.object({
+    kind: z.literal('account'),
+    accountId: z.string(),
+    name: z.string(),
+    avatarUrl: z.string().optional(),
+  }),
+  z.object({ kind: z.literal('person'), person: PersonSchema }),
+  z.object({ kind: z.literal('system') }),
+  z.object({ kind: z.literal('unknown') }),
+])
+
+export const DayResolutionSchema = z.object({
+  status: z.enum(['closed', 'pending']).describe('`pending` after an undo (`reset`).'),
+  type: LedgerTypeSchema,
+  actor: PersonSchema.describe('Who cleaned (or, for a reset, who reopened the day).'),
+  onBehalfOf: PersonSchema.optional().describe('Whose turn or debt the outcome concerns.'),
+})
+
+export const HistoryEntryViewSchema = z.object({
+  id: z.string(),
+  type: LedgerTypeSchema,
+  actor: PersonSchema,
+  onBehalfOf: PersonSchema.optional(),
+  dutyDate: IsoDateSchema,
+  recordedAt: z.number().describe('When the entry was written, epoch ms.'),
+  recordedBy: EntryAuthorSchema,
+  isViewerRecord: z.boolean().describe('Written by the signed-in account.'),
+  recordedLate: z.boolean().describe('Written on a later Warsaw day than the duty day.'),
+  debtDelta: z
+    .object({ person: PersonSchema, amount: z.union([z.literal(1), z.literal(-1)]) })
+    .nullable()
+    .describe("How the entry moves that person's debt, or null."),
+})
+
+export const HistoryDayGroupSchema = z.object({
+  dutyDate: IsoDateSchema,
+  current: HistoryEntryViewSchema.describe("The day's live outcome."),
+  superseded: z
+    .array(HistoryEntryViewSchema)
+    .describe('Earlier entries for the day that the live outcome overrides, newest first.'),
+})
+
+export const LitterMemberStatsSchema = z.object({
+  person: PersonSchema,
+  cleanings: z.number().describe('Days this member cleaned in the last 30, today included.'),
+  debt: z.number().describe("The member's current debt in days."),
+})
+
+export const LitterDaySchema = z.object({
+  date: IsoDateSchema,
+  isToday: z.boolean(),
+  duty: PersonSchema.describe('Who the rotation puts on duty that day.'),
+  debtor: PersonSchema.nullable().describe(
+    'Who repays a debt by cleaning that day instead, or null when it is not a debt day.',
+  ),
+  resolution: DayResolutionSchema.nullable().describe(
+    "The day's live ledger outcome, or null when nothing was recorded.",
+  ),
+})
+
+export const LitterStatusSchema = z.object({
+  litterId: EntityIdSchema,
+  title: z.string(),
+  today: IsoDateSchema.describe('Today in Europe/Warsaw.'),
+  weekStart: IsoDateSchema.describe('The Monday of the week `days` and `history` cover.'),
+  debts: z
+    .record(PersonSchema, z.int().nonnegative())
+    .describe('Days each member owes the other, normalized so the smaller balance is 0.'),
+  debtDays: z
+    .array(z.object({ date: IsoDateSchema, person: PersonSchema }))
+    .describe('Upcoming open days, from today, on which a debtor cleans to repay.'),
+  days: z.array(LitterDaySchema).describe('The 7 days of the week, Monday first.'),
+  memberStats: z.array(LitterMemberStatsSchema).describe('One row per member, rotation order.'),
+  history: z
+    .array(HistoryDayGroupSchema)
+    .describe('Ledger entries of the week grouped by duty day, newest day first.'),
+})
+export type LitterStatus = z.infer<typeof LitterStatusSchema>
+
+export const CommentViewSchema = z.object({
+  id: z.string(),
+  text: z.string(),
+  author: EntryAuthorSchema,
+  createdAt: z.number().describe('When the comment was posted, epoch ms.'),
+  isViewerComment: z.boolean().describe('Posted by the signed-in account.'),
+})
+
+export const WeekCommentsSchema = z.object({
+  weekStart: IsoDateSchema.describe('The Monday of the week the thread belongs to.'),
+  comments: z.array(CommentViewSchema).describe('Oldest first.'),
+})
+export type WeekComments = z.infer<typeof WeekCommentsSchema>
