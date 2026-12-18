@@ -1,5 +1,5 @@
 import type { ModuleServerContext } from '@shared/modules/contracts'
-import type { WidgetViewer } from '@shared/widgets/contracts'
+import type { WidgetServerPushApi, WidgetViewer } from '@shared/widgets/contracts'
 import { PublicWidgetError } from '@shared/widgets/public-error'
 
 import type { ValkeyOps } from '../storage/valkey'
@@ -22,6 +22,7 @@ export type DispatchModuleActionOptions = {
   payload: unknown
   viewer: WidgetViewer | null
   now: () => number
+  push: WidgetServerPushApi
 }
 
 export type ModuleDispatchSuccess = { data: unknown }
@@ -64,6 +65,7 @@ export async function dispatchModuleAction(
         viewer,
         now: options.now,
       }),
+      push: options.push,
     },
   } as unknown as ModuleServerContext<'shared' | 'account'>
 

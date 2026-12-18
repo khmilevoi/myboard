@@ -155,6 +155,41 @@ gateway host needs — is in `packages/shared/hardware/bf950-spike.md`.
   stream responses in memory. The deployment runs one server process per stack, so there is no
   cross-process presence; a second process would need a shared presence store first.
 
+### Web Push
+
+`packages/server/src/push/` sends Web Push to the board's installed PWA (Android Chrome, and iOS
+when the board is added to the home screen):
+
+- **Config.** `VAPID_PUBLIC_KEY`, `VAPID_PRIVATE_KEY`, `VAPID_SUBJECT` (`push/config.ts`); none set
+  or a partial/malformed set means push is off and the server still boots. `AppDeps.push` carries
+  the public key and the transport (`web-push`, TTL 1 h, urgency `high`); tests and test mode inject
+  a recording transport (`push/testing/recording-transport.ts`).
+- **Routes** (session; the mutating ones also need the CSRF header): `GET /api/push/config` →
+  `{ publicKey | null }`; `POST /api/push/subscriptions` registers `PushSubscription.toJSON()` for
+  the session's account (204); `DELETE /api/push/subscriptions` `{ endpoint }` forgets the account's
+  own registration (204). Bad bodies answer 422. They sit under nginx's gated `/api/` block. Test
+  mode adds `GET`/`DELETE /api/test/push/sent`.
+- **Keys** (`push/keys.ts`, outside `ALLOWED_STORAGE_NAMESPACES`): `push:sub:<accountId>:<sha256
+  of endpoint>` holds one device; `push:endpoint:<hash>` names the account holding an endpoint, so a
+  device that signs in to another account moves instead of being held twice.
+- **Sending.** `api.push.notify(accountId, notification)` on widget handlers, widget crons, module
+  actions and module crons validates against `PushNotificationSchema`, sends to every device in
+  parallel, forgets those answered 404/410 and returns `{ delivered }`. Crons find the accounts to
+  notify through `api.accounts.list()` and read each one's data through
+  `api.accounts.storage(accountId)` (the widget's `w:a:<typeId>:<accountId>:` or the module's
+  `m:<moduleId>:a:<accountId>:` scope).
+- **Device side.** The host gives every widget `WidgetRuntimeProps.push`
+  (`client/src/widget-host/model/push-access.ts`): `status()` (`unsupported`, `unconfigured`,
+  `denied`, `off`, `on`; a live subscription is re-registered so it follows the signed-in account),
+  `enable()` (asks permission, subscribes with the VAPID key, registers) and `disable()`.
+- **Service worker.** `client/public/push-sw.js`, pulled into the generated `sw.js` by workbox
+  `importScripts` and served `no-store` like `sw.js`. `push` shows the notification with the
+  environment's manifest icon; an action click posts `{ ...onAction.payload, action }` as the
+  device's session to `/api/widgets/<typeId>/<event>` (with `instanceId: 'push'`) or, for
+  `typeId: 'module:<id>'`, to `/api/modules/<id>/actions/<event>`, closing the notification on 2xx
+  and opening `url` otherwise; a body click focuses a board window or opens `url`;
+  `pushsubscriptionchange` re-registers.
+
 ## Files
 
 Bytes (avatars today; any file type a slot's policy accepts) never live in Valkey. A **file slot**

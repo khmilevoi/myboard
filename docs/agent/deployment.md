@@ -78,6 +78,32 @@ serves production. `pnpm run deploy:gateway` ships it from `origin/main`:
 Dev and branch deploys never touch it. A first install, and repointing at another board, are
 manual: `packages/hardware-gateway/README.md`, "Deploying on the Pi".
 
+## Web Push keys
+
+The server sends Web Push (medication reminders and the like) with a VAPID key pair read from
+`VAPID_PUBLIC_KEY`, `VAPID_PRIVATE_KEY` and `VAPID_SUBJECT`. `docker-compose.yml` passes them to the
+`server` service as `${VAR:-}`, so they are optional: a stack without them boots with push off
+(`GET /api/push/config` answers `{ "publicKey": null }`, widgets report `unconfigured`), and a
+partial or malformed set logs `Web Push is disabled: invalid <VAR>` once and runs the same way.
+
+Generate a pair once per stack and keep it — rotating it makes every device enable notifications
+again, because each subscription is bound to the public key it was made with:
+
+```bash
+npx web-push generate-vapid-keys   # prints a public and a private key (base64url)
+```
+
+`VAPID_SUBJECT` is a contact the push services may use: `mailto:<address>` or an `https:` URL.
+
+- **Production**: put the three lines in `.env` and `rpi secrets push` (production has no group of
+  its own, so `.env` is the only bundle that reaches it). Because the `dev` group is pushed from the
+  same file, the pair also reaches dev and the branch stand underneath their own bundles.
+- **Dev / branch stand**: optional lines in `.env.dev` / `.env.branch` override that with a pair of
+  their own (`rpi secrets push --env dev`, `rpi secrets push --group branch --env branch`).
+
+`rpi secrets ls --env <env>` shows which layer wins. Test mode (`ALLOW_TEST_DB_RESET=1`) never
+delivers: it records every send for `GET /api/test/push/sent` instead.
+
 ## The branch stand
 
 `rpi.branch.toml` is one shared stand for trying the checked-out branch on real hardware, not one
