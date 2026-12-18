@@ -1,0 +1,65 @@
+import { z } from 'zod'
+
+/**
+ * Web Push between the server and the board's service worker.
+ *
+ * A widget's server code builds a `PushNotification`; the server sends it, encrypted, to every
+ * device the account subscribed; the service worker (`packages/client/public/push-sw.js`) renders
+ * it. A click on the body opens or focuses `url`. A click on an action button posts
+ * `{ instanceId: 'push', payload: { ...onAction.payload, action: <action id> } }` to the widget
+ * dispatch route `POST /api/widgets/<onAction.typeId>/<onAction.event>` with the device's own
+ * session cookie, so the handler runs as that account; when that request fails the worker opens
+ * `url` instead, so the owner can act in the app.
+ */
+
+export const PUSH_ACTION_ID_PATTERN = /^[a-z][A-Za-z0-9]{0,31}$/
+
+export const PushActionSchema = z.object({
+  id: z.string().regex(PUSH_ACTION_ID_PATTERN),
+  title: z.string().min(1).max(40),
+})
+export type PushAction = z.infer<typeof PushActionSchema>
+
+export const PushNotificationSchema = z.object({
+  title: z.string().min(1).max(120),
+  body: z.string().max(400),
+  /** A notification with the same tag replaces the earlier one on the device. */
+  tag: z.string().min(1).max(128),
+  /** Vibrate and sound again when replacing a notification with the same tag. */
+  renotify: z.boolean(),
+  /** Keep it on screen until the owner acts (where the platform honours it). */
+  requireInteraction: z.boolean(),
+  /** Same-origin path opened or focused on a click on the body. */
+  url: z.string().startsWith('/').max(512),
+  actions: z.array(PushActionSchema).max(2),
+  onAction: z
+    .object({
+      typeId: z.string().regex(/^[a-z0-9][a-z0-9-]{0,63}$/),
+      event: z.string().regex(/^[A-Za-z][A-Za-z0-9]{0,63}$/),
+      payload: z.record(z.string(), z.unknown()),
+    })
+    .nullable(),
+})
+export type PushNotification = z.infer<typeof PushNotificationSchema>
+
+/** `PushSubscription.toJSON()` as the browser produces it; what a device registers. */
+export const PushSubscriptionBodySchema = z.object({
+  endpoint: z.string().url().startsWith('https://').max(2048),
+  expirationTime: z.number().nullable().optional(),
+  keys: z.object({
+    p256dh: z.string().min(1).max(256),
+    auth: z.string().min(1).max(64),
+  }),
+})
+export type PushSubscriptionBody = z.infer<typeof PushSubscriptionBodySchema>
+
+export const PushUnsubscribeBodySchema = z.object({
+  endpoint: z.string().url().max(2048),
+})
+
+/** `GET /api/push/config`: the VAPID public key, or null when the server has no keys. */
+export const PushConfigSchema = z.object({ publicKey: z.string().min(1).nullable() })
+export type PushConfig = z.infer<typeof PushConfigSchema>
+
+/** The instanceId the service worker sends with an action click. */
+export const PUSH_ACTION_INSTANCE_ID = 'push'

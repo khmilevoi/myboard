@@ -1,6 +1,7 @@
 import type { z } from 'zod'
 
 import type { WidgetServerBrowserApi } from './browser-contracts'
+import type { PushNotification } from '../push/contract'
 
 export type WidgetEventSchemas = Record<
   string,
@@ -49,6 +50,25 @@ type Awaitable<T> = T | Promise<T>
 
 export type WidgetViewer = { accountId: string; name: string }
 
+/**
+ * Web Push to an account's subscribed devices (`packages/server/src/push`). Without VAPID keys
+ * configured, or with no subscribed device, `notify` delivers to nobody and resolves to 0.
+ */
+export type WidgetServerPushApi = {
+  /** Sends to every device the account subscribed; a device whose subscription is gone is forgotten. */
+  notify(accountId: string, notification: PushNotification): Promise<Error | { delivered: number }>
+  /** Whether any device of the account is subscribed. */
+  hasSubscribers(accountId: string): Promise<Error | boolean>
+}
+
+/** Per-account access for background jobs: a cron has no viewer, so it walks the accounts itself. */
+export type WidgetCronAccountsApi = {
+  /** Every account on the board. */
+  list(): Promise<Error | string[]>
+  /** This widget type's account scope (`w:a:<typeId>:<accountId>:`) for one account. */
+  storage(accountId: string): WidgetServerStorage
+}
+
 export type WidgetServerContext = {
   typeId: string
   instanceId: string
@@ -67,6 +87,7 @@ export type WidgetServerContext = {
       account: WidgetServerStorage
     }
     browser: WidgetServerBrowserApi
+    push: WidgetServerPushApi
   }
 }
 
@@ -82,6 +103,8 @@ export type WidgetCronContext = {
   api: {
     storage: { shared: WidgetServerStorage }
     browser: WidgetServerBrowserApi
+    accounts: WidgetCronAccountsApi
+    push: WidgetServerPushApi
   }
 }
 
