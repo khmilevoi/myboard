@@ -5,7 +5,7 @@ import { expect, test, type Page } from './support/test.js'
 /**
  * A new release must announce itself instead of replacing the page silently. A second build is not
  * needed to get there: registering the same worker under another script URL is, for the browser,
- * an update of the `/` registration, so it installs and then waits — and the board reaches the
+ * an update of the `/board/` registration, so it installs and then waits — and the board reaches the
  * same `waiting` path in `registerSW` (as an "external" worker) that a real deploy takes.
  */
 async function loadControlledBoard(page: Page) {
@@ -23,7 +23,7 @@ async function loadControlledBoard(page: Page) {
 
 async function publishNewRelease(page: Page) {
   await page.evaluate(async () => {
-    await navigator.serviceWorker.register('/sw.js?e2e-release=2', { scope: '/' })
+    await navigator.serviceWorker.register('/sw.js?e2e-release=2', { scope: '/board/' })
   })
 }
 
@@ -90,4 +90,23 @@ test('the toast waits under an open modal dialog and returns when it closes', as
   await expect(toast).toBeVisible()
   await toast.getByRole('button', { name: 'Позже' }).click()
   await expect(toast).toBeHidden()
+})
+
+test('the board worker lives at /board/ and retires the one older releases registered at /', async ({
+  page,
+}) => {
+  await page.goto('/')
+  // What a device that ran the board before the move to /board/ still has.
+  await page.evaluate(async () => {
+    await navigator.serviceWorker.register('/sw.js?e2e-old-root=1', { scope: '/' })
+  })
+  await page.reload()
+  await expect
+    .poll(() =>
+      page.evaluate(async () => {
+        const registrations = await navigator.serviceWorker.getRegistrations()
+        return registrations.map((registration) => new URL(registration.scope).pathname).sort()
+      }),
+    )
+    .toEqual(['/board/'])
 })

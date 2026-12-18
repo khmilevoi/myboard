@@ -52,7 +52,7 @@ describe('reminder text', () => {
       tag: 'medications:2026-12-18:16:00',
       renotify: true,
       requireInteraction: true,
-      url: '/',
+      url: '/board/',
       actions: [
         { id: 'take', title: 'Принял' },
         { id: 'snooze', title: 'Отложить 30 мин' },

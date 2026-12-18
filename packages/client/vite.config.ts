@@ -177,6 +177,12 @@ export default defineConfig(({ command }) => {
         // replacing the page silently.
         registerType: 'prompt',
         injectRegister: null,
+        // The worker's own scope, not just the manifest's: Android shows a notification as the
+        // installed app's only when the worker that shows it lies inside that app's scope. A worker
+        // at `/` belongs to no app since the board moved, so its notifications came from «Chrome»
+        // and could be switched off for the whole site with Chrome's «Отписаться». The worker the
+        // board registered at `/` before this is retired at startup (app/model/root-worker.ts).
+        scope: '/board/',
         manifest: {
           name: envTitle('myboard', appEnv, ' '),
           // short_name and apple-mobile-web-app-title stay 'myboard': both are

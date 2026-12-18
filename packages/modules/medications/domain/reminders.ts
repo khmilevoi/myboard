@@ -1,3 +1,4 @@
+import { BOARD_PATH } from '@shared/app-paths'
 import type { PushNotification } from '@shared/push/contract'
 
 import { dosesOn, type Dose } from './course'
@@ -83,7 +84,7 @@ export function reminderNotification(date: string, group: DueGroup): PushNotific
     tag: reminderTag(date, group.time),
     renotify: true,
     requireInteraction: true,
-    url: '/',
+    url: BOARD_PATH,
     actions: [
       { id: 'take', title: 'Принял' },
       { id: 'snooze', title: `Отложить ${SNOOZE_MINUTES} мин` },
@@ -100,7 +101,7 @@ export function testNotification(): PushNotification {
     tag: 'medications:test',
     renotify: true,
     requireInteraction: false,
-    url: '/',
+    url: BOARD_PATH,
     actions: [],
     onAction: null,
   }

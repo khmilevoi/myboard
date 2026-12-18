@@ -41,7 +41,11 @@ export const PushNotificationSchema = z.object({
   renotify: z.boolean(),
   /** Keep it on screen until the owner acts (where the platform honours it). */
   requireInteraction: z.boolean(),
-  /** Same-origin path opened or focused on a click on the body. */
+  /**
+   * Same-origin path opened or focused on a click on the body, inside an installed app's scope:
+   * `BOARD_PATH` (`@shared/app-paths`) or a widget app's `/w/…/`. The worker maps a bare `/`
+   * to the board, but a path outside every scope opens in the browser, not in an app.
+   */
   url: z.string().startsWith('/').max(512),
   actions: z.array(PushActionSchema).max(2),
   onAction: z
