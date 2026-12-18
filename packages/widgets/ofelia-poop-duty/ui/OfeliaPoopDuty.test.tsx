@@ -173,10 +173,10 @@ describe('OfeliaPoopDuty tier routing', () => {
   })
 
   it('fullscreen — has no expand/delete controls of its own', async () => {
-    renderWidget(props('fullscreen'))
+    renderWidget(props('fullscreen', { mode: 'large' }))
     await waitForLoaded()
     expect(screen.queryByRole('button', { name: 'Развернуть' })).not.toBeInTheDocument()
-    expect(screen.queryByRole('button', { name: 'Ещё' })).not.toBeInTheDocument()
+    expect(screen.queryByRole('menuitem', { name: 'Удалить с доски' })).not.toBeInTheDocument()
   })
 
   it('large — shows the week navigation and the empty history/comments', async () => {

@@ -34,11 +34,21 @@ describe('LargeTier', () => {
 })
 
 describe('FullscreenTier', () => {
-  it('renders the rich layout with a wired close button', () => {
+  it('renders the rich layout with a wired close button and the ⋯ menu', () => {
     const onClose = vi.fn()
-    withOfelia(<FullscreenTier onClose={onClose} />)
+    withOfelia(<FullscreenTier chrome={{ onClose, onOpenApp: vi.fn() }} />)
 
+    expect(screen.getByRole('button', { name: 'Ещё' })).toBeInTheDocument()
     fireEvent.click(screen.getByRole('button', { name: 'Закрыть' }))
     expect(onClose).toHaveBeenCalledOnce()
+  })
+
+  it('shows «Доска» instead of close inside a widget app', () => {
+    const onOpenBoard = vi.fn()
+    withOfelia(<FullscreenTier chrome={{ onOpenBoard }} />)
+
+    expect(screen.queryByRole('button', { name: 'Закрыть' })).not.toBeInTheDocument()
+    fireEvent.click(screen.getByRole('button', { name: 'Доска' }))
+    expect(onOpenBoard).toHaveBeenCalledOnce()
   })
 })

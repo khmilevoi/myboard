@@ -28,8 +28,8 @@ function renderLoading(tier: WidgetTier, chrome: WidgetChrome) {
       <WidgetControls {...chrome} />
       <div className={styles.card} aria-busy="true" aria-label="Загрузка веса">
         <div className={styles.head}>
+          {/* No date placeholder: the floating controls own the header row's end. */}
           <span className={styles.label}>Вес</span>
-          <span className={`${styles.skeleton} ${styles.skeletonDate}`} />
         </div>
         <span className={`${styles.skeleton} ${styles.skeletonValue}`} />
         <span className={`${styles.skeleton} ${styles.skeletonChart}`} />
