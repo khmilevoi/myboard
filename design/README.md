@@ -22,6 +22,8 @@ the two disagree, the artifact wins.
 | `10 Виджет - Кошки.dc.html` | "Cats" widget flow: cat passport, profile, weight, daily goal, litter, archive (component `CatsLarge.dc.html`); the cat avatar and switcher live in `01`, section 06а |
 | `11 Виджет - Вес.dc.html` | "Weight" widget flow: the owner's latest weight and trend from the `health` module |
 | `12 Оборудование.dc.html` | Hardware: the gateway on the Pi, pairing the scale, scale profiles and consent codes |
+| `13 Виджет - Питание.dc.html` | "Nutrition" widget flow: the owner's week of food, the remaining budget and the balance from the `health` module |
+| `14 Виджет - Лекарства.dc.html` | "Medications" widget flow: today's doses, 7-day statistics, the course, and push reminders with snooze |
 | `compat.json` | The page list, as the design project holds it |
 | `support.js` | The `.dc.html` runtime the pages load |
 
