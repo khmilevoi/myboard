@@ -9,6 +9,7 @@ import { UpdateBanner } from './UpdateBanner'
 beforeEach(() => {
   context.reset()
   setUpdateServiceWorker(undefined)
+  document.body.style.pointerEvents = ''
 })
 
 describe('UpdateBanner', () => {
@@ -32,6 +33,22 @@ describe('UpdateBanner', () => {
       'disabled',
       true,
     )
+  })
+
+  it('waits while a modal dialog is open and comes back when it closes', async () => {
+    markUpdateReady()
+    // What Radix does to <body> while a modal dialog, fullscreen view or sheet is open.
+    document.body.style.pointerEvents = 'none'
+    render(<UpdateBanner />)
+
+    await waitFor(() => expect(screen.queryByTestId('update-toast')).toBeNull())
+
+    document.body.style.pointerEvents = ''
+    expect(await screen.findByTestId('update-toast')).toBeTruthy()
+
+    document.body.style.pointerEvents = 'none'
+    await waitFor(() => expect(screen.queryByTestId('update-toast')).toBeNull())
+    expect(updateReady()).toBe(true)
   })
 
   it('hides on «Позже» without forgetting the release', async () => {
