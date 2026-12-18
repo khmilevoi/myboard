@@ -1,10 +1,12 @@
 import os from 'node:os'
+import { fileURLToPath } from 'node:url'
 
 import { boardAddCommand, boardRmCommand } from './commands/board'
 import { boardsCommand } from './commands/boards'
 import { callCommand } from './commands/call'
 import { describeCommand } from './commands/describe'
 import { loginCommand } from './commands/login'
+import { makeSkillInstallCommand } from './commands/skill'
 import { statusCommand } from './commands/status'
 import {
   storageDelCommand,
@@ -23,6 +25,12 @@ function readStdin() {
     process.stdin.on('error', reject)
   })
 }
+
+/**
+ * The skill shipped beside the CLI: `skill/SKILL.md` of the package. The same relative path holds
+ * from `src/main.ts` (tests, tsx) and from `dist/myboard.mjs` (the installed bundle).
+ */
+const SKILL_PATH = fileURLToPath(new URL('../skill/SKILL.md', import.meta.url))
 
 const io: CliIo = {
   stdout: (text) => process.stdout.write(text),
@@ -53,6 +61,7 @@ export const commandHandlers: CommandHandlers = {
   'storage-del': storageDelCommand,
   'storage-ls': storageLsCommand,
   login: loginCommand,
+  'skill-install': makeSkillInstallCommand(SKILL_PATH),
 }
 
 // exitCode, not exit(): stdout and stderr flush before the process ends.

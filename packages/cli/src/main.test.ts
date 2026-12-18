@@ -30,17 +30,11 @@ const COMMAND_NAMES: Record<CommandName, true> = {
 /** `runCli` answers these itself; they never reach a handler. */
 const ANSWERED_BY_RUNNER: readonly CommandName[] = ['help', 'version']
 
-/** Task 18 adds `skill install`; until then it is the only command allowed to have no handler. */
-const NOT_YET_IMPLEMENTED: readonly CommandName[] = ['skill-install']
-
 describe('main', () => {
   it('registers a handler for every command', async () => {
     const { commandHandlers } = await import('./main')
     const missing = (Object.keys(COMMAND_NAMES) as CommandName[]).filter(
-      (name) =>
-        !ANSWERED_BY_RUNNER.includes(name) &&
-        !NOT_YET_IMPLEMENTED.includes(name) &&
-        commandHandlers[name] === undefined,
+      (name) => !ANSWERED_BY_RUNNER.includes(name) && commandHandlers[name] === undefined,
     )
     expect(missing).toEqual([])
   })
