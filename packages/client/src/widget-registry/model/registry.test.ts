@@ -29,6 +29,7 @@ describe('widget registry', () => {
       'NotebookPen',
       'PawPrint',
       'Clock',
+      'Pill',
       'Utensils',
       'Cat',
       'ChartColumn',
