@@ -184,8 +184,13 @@ export default defineConfig(({ command }) => {
           // distinguishes the installed apps.
           short_name: 'myboard',
           description: 'Personal widget board',
-          start_url: '/',
-          scope: '/',
+          // The board moved from `/` to `/board/` so that its scope no longer contains the widget
+          // apps at `/w/<instanceId>/` (prototype, src/app/model/app-route.ts). `id` pins the
+          // identity Chrome derived from the old start_url, so an installed board updates in
+          // place instead of becoming a second app.
+          id: '/',
+          start_url: '/board/',
+          scope: '/board/',
           display: 'standalone',
           background_color: '#f7f5ef',
           theme_color: '#ffffff',

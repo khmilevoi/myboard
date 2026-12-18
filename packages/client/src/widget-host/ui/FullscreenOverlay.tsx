@@ -3,6 +3,7 @@ import { VisuallyHidden } from 'radix-ui'
 import { reatomMemo } from 'widget-sdk/reatom/reatom-memo'
 import { Dialog, DialogContent, DialogTitle } from 'widget-sdk/ui/dialog'
 
+import { openWidgetApp } from '@/app/model/app-route'
 import { expandedInstanceId, removeInstance } from '@/board/model/board-model'
 import { activeBoard } from '@/board/model/board-storage'
 import { findWidgetType } from '@/widget-registry/model/registry'
@@ -50,6 +51,7 @@ export const FullscreenOverlay = reatomMemo(() => {
             tier="fullscreen"
             onRequestClose={close}
             onDelete={wrap(() => removeInstance(instance.id))}
+            onRequestOpenApp={() => openWidgetApp(instance.id)}
           />
         </div>
       </DialogContent>

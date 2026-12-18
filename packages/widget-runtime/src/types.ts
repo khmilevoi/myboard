@@ -80,6 +80,10 @@ export type WidgetRuntimeProps<Events extends WidgetEventMap = WidgetEventMap> =
   hardware?: WidgetHardwareAccess
   /** Host-only: Web Push on this device; harnesses leave it out. */
   push?: WidgetPushAccess
+  /** Host-only (prototype): opens this widget as an app of its own, outside the board. */
+  requestOpenApp?: () => void
+  /** Host-only (prototype): set inside a widget app; leaves it for the board. */
+  requestOpenBoard?: () => void
 }
 
 declare const widgetEvents: unique symbol

@@ -33,6 +33,11 @@ import type { ModuleServerRegistry } from './modules/registry'
 import { registerPushRoutes } from './push/routes'
 import { makePushService, pushApiOf, type PushSetup } from './push/service'
 import type { RecordingPushTransport } from './push/testing/recording-transport'
+import {
+  makeWidgetManifest,
+  WidgetManifestParamsSchema,
+  WidgetManifestQuerySchema,
+} from './pwa/widget-manifest'
 import { SseRegistry, writeSseEvent, fanout } from './realtime/sse'
 import { makeRecoveryCapabilityStore } from './recovery/capability'
 import { recoveryCookieName } from './recovery/cookie'
@@ -364,6 +369,26 @@ export function createApp(deps: AppDeps): App {
       registry.remove(connId)
     })
   })
+
+  // Prototype: the manifest of one widget installed as an app of its own (pwa/widget-manifest.ts).
+  router.on(
+    'GET',
+    '/api/pwa/widgets/:instanceId/manifest.webmanifest',
+    (_req, res, params, _store, query) => {
+      const parsedParams = WidgetManifestParamsSchema.safeParse(params)
+      const parsedQuery = WidgetManifestQuerySchema.safeParse(query ?? {})
+      if (!parsedParams.success || !parsedQuery.success) {
+        res.writeHead(422, { 'content-type': 'application/json' })
+        res.end(JSON.stringify({ code: 'invalid_manifest_request' }))
+        return
+      }
+      res.writeHead(200, {
+        'content-type': 'application/manifest+json',
+        'cache-control': 'no-store',
+      })
+      res.end(JSON.stringify(makeWidgetManifest({ ...parsedParams.data, ...parsedQuery.data })))
+    },
+  )
 
   router.on('GET', '/api/time', (_req, res) => {
     send(res, handleTime(now))

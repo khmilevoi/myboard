@@ -94,7 +94,7 @@ function readNotification(data) {
     tag: isString(raw.tag, 128) && raw.tag !== '' ? raw.tag : 'myboard',
     renotify: raw.renotify === true,
     requireInteraction: raw.requireInteraction === true,
-    url: url ? raw.url : '/',
+    url: url ? raw.url : '/board/',
     actions: actions,
     onAction: validTarget ? onAction : null,
   }

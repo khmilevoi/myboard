@@ -37,10 +37,22 @@ export type WidgetFrameProps = {
   onRequestFullscreen?: () => void
   onRequestClose?: () => void
   onDelete?: () => void
+  /** Prototype: offered in fullscreen on the board — open the widget as an app of its own. */
+  onRequestOpenApp?: () => void
+  /** Prototype: set inside a widget app — leave it for the board. */
+  onRequestOpenBoard?: () => void
 }
 
 export const WidgetFrame = reatomMemo<WidgetFrameProps>(
-  ({ instanceId, typeId, mode, tier: tierOverride, ...callbacks }) => {
+  ({
+    instanceId,
+    typeId,
+    mode,
+    tier: tierOverride,
+    onRequestOpenApp,
+    onRequestOpenBoard,
+    ...callbacks
+  }) => {
     const type = findWidgetType(typeId)
     const theme = resolvedTheme()
     const reloadKey = getWidgetReloadKey(instanceId)
@@ -102,6 +114,8 @@ export const WidgetFrame = reatomMemo<WidgetFrameProps>(
         board,
         hardware,
         push,
+        requestOpenApp: onRequestOpenApp,
+        requestOpenBoard: onRequestOpenBoard,
       }
     }, [
       instanceId,
@@ -118,6 +132,8 @@ export const WidgetFrame = reatomMemo<WidgetFrameProps>(
       board,
       hardware,
       push,
+      onRequestOpenApp,
+      onRequestOpenBoard,
     ])
 
     if (type instanceof Error) {

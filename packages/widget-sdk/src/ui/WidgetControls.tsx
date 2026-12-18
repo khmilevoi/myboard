@@ -1,4 +1,4 @@
-import { Maximize2, Trash2, X } from 'lucide-react'
+import { AppWindow, LayoutGrid, Maximize2, Trash2, X } from 'lucide-react'
 import { useWidgetContext } from 'widget-runtime'
 
 import { cn } from '../lib/utils'
@@ -10,6 +10,10 @@ export type WidgetChrome = {
   onExpand?: () => void
   onDelete?: () => void
   onClose?: () => void
+  /** Prototype: open the widget as an app of its own. */
+  onOpenApp?: () => void
+  /** Prototype: inside a widget app, go to the board. */
+  onOpenBoard?: () => void
 }
 
 export type WidgetControlsProps = WidgetChrome & {
@@ -29,8 +33,8 @@ export type WidgetControlsProps = WidgetChrome & {
  * Visibility is inverted on purpose: see WidgetControls.module.css.
  */
 export const WidgetControls = reatomMemo<WidgetControlsProps>(
-  ({ onExpand, onDelete, onClose, placement = 'overlay', className }) => {
-    if (!onExpand && !onDelete && !onClose) return null
+  ({ onExpand, onDelete, onClose, onOpenApp, onOpenBoard, placement = 'overlay', className }) => {
+    if (!onExpand && !onDelete && !onClose && !onOpenApp && !onOpenBoard) return null
 
     return (
       <div className={cn(styles.root, className)} data-placement={placement}>
@@ -52,6 +56,28 @@ export const WidgetControls = reatomMemo<WidgetControlsProps>(
             onClick={onDelete}
           >
             <Trash2 aria-hidden />
+          </button>
+        )}
+        {onOpenApp && (
+          <button
+            type="button"
+            className={styles.button}
+            aria-label="Открыть как приложение"
+            title="Открыть как приложение"
+            onClick={onOpenApp}
+          >
+            <AppWindow aria-hidden />
+          </button>
+        )}
+        {onOpenBoard && (
+          <button
+            type="button"
+            className={styles.button}
+            aria-label="На доску"
+            title="На доску"
+            onClick={onOpenBoard}
+          >
+            <LayoutGrid aria-hidden />
           </button>
         )}
         {onClose && (
@@ -89,10 +115,13 @@ export const WidgetControls = reatomMemo<WidgetControlsProps>(
  * neither this hook nor the component re-wraps them.
  */
 export const useWidgetChrome = (): WidgetChrome => {
-  const { mode, requestFullscreen, requestDelete, requestClose } = useWidgetContext()
+  const { mode, requestFullscreen, requestDelete, requestClose, requestOpenApp, requestOpenBoard } =
+    useWidgetContext()
 
   if (mode === 'small') return { onExpand: requestFullscreen, onDelete: requestDelete }
-  return { onClose: requestClose }
+  // Prototype: a widget app has no board to close back to, only a way out to it.
+  if (requestOpenBoard) return { onOpenBoard: requestOpenBoard }
+  return { onClose: requestClose, onOpenApp: requestOpenApp }
 }
 
 /**
@@ -101,5 +130,5 @@ export const useWidgetChrome = (): WidgetChrome => {
  * fullscreen, so a card stuck loading or failing can still be removed or left.
  */
 export function notReadyChrome(chrome: WidgetChrome): WidgetChrome {
-  return { onDelete: chrome.onDelete, onClose: chrome.onClose }
+  return { onDelete: chrome.onDelete, onClose: chrome.onClose, onOpenBoard: chrome.onOpenBoard }
 }
