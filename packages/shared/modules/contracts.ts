@@ -1,6 +1,12 @@
 import type { z } from 'zod'
 
-import type { WidgetEventSchemas, WidgetServerStorage, WidgetViewer } from '../widgets/contracts'
+import type {
+  WidgetCronAccountsApi,
+  WidgetEventSchemas,
+  WidgetServerPushApi,
+  WidgetServerStorage,
+  WidgetViewer,
+} from '../widgets/contracts'
 
 type Awaitable<T> = T | Promise<T>
 
@@ -22,7 +28,7 @@ export type ModuleServerContext<Scopes extends ModuleScope> = {
   moduleId: string
   viewer: WidgetViewer | null
   now: () => number
-  api: { storage: { [S in Scopes]: WidgetServerStorage } }
+  api: { storage: { [S in Scopes]: WidgetServerStorage }; push: WidgetServerPushApi }
 }
 
 export type ModuleCronContext = {
@@ -30,7 +36,12 @@ export type ModuleCronContext = {
   now: () => number
   /** The scheduled moment this run stands for, in epoch ms. */
   scheduledFor: number
-  api: { storage: { shared: WidgetServerStorage } }
+  api: {
+    storage: { shared: WidgetServerStorage }
+    /** `storage(accountId)` is this module's account scope (`m:<moduleId>:a:<accountId>:`). */
+    accounts: WidgetCronAccountsApi
+    push: WidgetServerPushApi
+  }
 }
 
 export type ModuleCronJob = {
