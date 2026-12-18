@@ -84,7 +84,7 @@ The non-obvious rules:
   bundled into the server image.
 - The widget directory basename is the canonical widget ID. Root `client.ts`, `server.ts` and the
   optional `browser.ts` export their definitions **without** an `id` / `typeId` / `widgetId` —
-  codegen injects the basename. Every widget also needs a dependency-free `meta.ts` (title, description, size, icon); server codegen fails without it. A widget package also carries `types.ts`, a federation
+  codegen injects the basename. Every widget also needs a dependency-free `meta.ts` (title, description, size, icon); client and server codegen both fail without it. A widget package also carries `types.ts`, a federation
   `vite.config.ts`, and a standalone `dev/` harness for the entry points it provides.
 
 ## Commands

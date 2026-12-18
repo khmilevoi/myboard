@@ -8,7 +8,9 @@ the server builds from the same contracts the board itself uses.
 
 - **Manifest.** `GET /api/agent/manifest` (`packages/server/src/agent/manifest.ts`) lists every
   module (its actions) and every widget type (title, description, group, default size, modules,
-  server events). `myboard describe` / `widgets` render it; `myboard call` validates against it.
+  server events). `myboard describe` / `widgets` render it; `myboard call` checks only that the
+  action name exists in it. The CLI never validates a payload: the server does, and answers 422
+  naming the invalid field.
   The widget list comes from the generated `serverWidgetCatalog`, built from each widget's
   `meta.ts` (see below).
 - **Routes** (`packages/server/src/agent/routes.ts`, paths in `packages/shared/agent/contract.ts`):
@@ -76,7 +78,11 @@ The skill lives outside, at `~/.claude/skills/myboard/SKILL.md`. Never commit or
 
 ## Output and exit codes
 
-Data is JSON on stdout. An error is one line on stderr, `{"error":{"code","message"}}`. Exit
+Data is JSON on stdout. An error is one line on stderr, `{"error":{"code","message"}}`; for every
+command except `myboard login` that line is all stderr ever carries. `myboard login --code` also
+writes human prompts to stderr while it waits — the «Устройства» approval request and a warning
+for each approval poll that failed and is being retried — and still ends with JSON on stdout (or
+the one error line). Exit
 codes: `0` ok, `1` API or network error (`ApiError`, `network`, `local_io`, `internal`), `2` usage
 error, `3` not signed in.
 
@@ -97,7 +103,9 @@ describe themselves:
 4. **A widget needs a dependency-free `meta.ts`** next to `client.ts`: `export default { title,
    description, defaultSize, icon, group?, tiers? } satisfies WidgetStaticMeta`. Server codegen
    (`pnpm codegen:server`, `scripts/codegen/widget-meta.ts`) imports only `meta.ts` — never
-   `client.ts`, which pulls in React — and codegen fails when it is missing. The module ids a widget
+   `client.ts`, which pulls in React. Both the client and the server codegen fail with
+   `MissingWidgetEntrypointError` when a widget directory has no `meta.ts`, so a widget never
+   drops out of `serverWidgetCatalog` and the manifest unnoticed. The module ids a widget
    uses are read from its `package.json` `module-*` dependencies. `client.ts` imports `meta.ts`.
 5. Run `pnpm test` (the metadata and manifest tests) and `pnpm codegen`.
 
@@ -109,6 +117,8 @@ describe themselves:
 - **Board writes are only ordered against each other.** Server writers take
   `runExclusive('root:boards')`, but browsers `PUT root:boards` unlocked, so a concurrent browser
   edit can still overwrite a CLI placement (or the reverse).
-- **Passport checks from the CLI do not update the card.** The card keeps its result in browser
-  state; the `lastResults` query reports the server-side record only.
+- **Passport checks from the CLI do not update the card.** The card stores its last results in
+  the server's shared widget storage (`w:t:passport-checker:` keys `lastResultV2:*`), and the
+  `lastResults` query reads exactly those keys. `checkV2` called from the CLI returns its result
+  but never writes them, so it shows up neither on the card nor in a later `lastResults`.
 - Author names on records are the stamped `createdBy.name`; the server does no member lookup.

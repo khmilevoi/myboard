@@ -169,6 +169,7 @@ describe('codegen generation', () => {
     const serverListFile = join(root, 'widget-server-list.generated.ts')
     mkdirSync(widgetDir, { recursive: true })
     writeFileSync(join(widgetDir, 'package.json'), '{"name":"widgets-probe"}')
+    writeFileSync(join(widgetDir, 'meta.ts'), validMetaDefinition())
     writeFileSync(join(widgetDir, 'server.ts'), 'export default {}')
     writeFileSync(join(widgetDir, 'client.ts'), "throw new Error('must not import client')")
     const result = await generateServer({
@@ -214,6 +215,16 @@ describe('codegen generation', () => {
     const paths = createTempCodegenPaths('server-catalog-invalid-meta')
     writeFileSync(join(paths.widgetsDir, 'probe', 'meta.ts'), 'export default { title: 42 }')
     expect(await generateServer(paths)).toBeInstanceOf(InvalidWidgetMetaError)
+  })
+
+  it('server codegen fails when a widget has no meta.ts', async () => {
+    const paths = createTempCodegenPaths('server-missing-meta')
+    fs.rmSync(join(paths.widgetsDir, 'probe', 'meta.ts'))
+    writeFileSync(join(paths.widgetsDir, 'probe', 'server.ts'), 'export default {}')
+    const result = await generateServer(paths)
+    expect(result).toBeInstanceOf(MissingWidgetEntrypointError)
+    expect((result as Error).message).toContain('missing its meta entrypoint')
+    expect(fs.existsSync(paths.serverCatalogFile)).toBe(false)
   })
 
   it('client codegen fails when a client widget has no meta.ts', async () => {

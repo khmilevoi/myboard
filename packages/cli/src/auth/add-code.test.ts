@@ -66,6 +66,7 @@ async function setup(input: {
   const clock = makeClock()
   const persist = vi.fn(async () => {})
   const onPending = vi.fn()
+  const warn = vi.fn()
   // Snapshot the store when the first poll goes out: the credential must already be saved.
   const credentialAtFirstPoll: { value: unknown } = { value: undefined }
   const http = {
@@ -87,6 +88,7 @@ async function setup(input: {
       now: clock.now,
       sleep: clock.sleep,
       onPending,
+      warn,
       persist,
       pollIntervalMs: 2_000,
       ...(input.timeoutMs === undefined ? {} : { timeoutMs: input.timeoutMs }),
@@ -98,6 +100,7 @@ async function setup(input: {
     clock,
     persist,
     onPending,
+    warn,
     credentialAtFirstPoll,
     run,
   }
@@ -230,6 +233,25 @@ describe('loginWithAddCode', () => {
 
     const result = await t.run()
     expect(result).not.toBeInstanceOf(Error)
+    expect(t.warn).toHaveBeenCalledTimes(1)
+    expect(t.warn.mock.calls[0]?.[0]).toMatch(/^Checking the approval failed, retrying: /)
+  })
+
+  it('warns through the callback, not the console, when a poll answers 5xx', async () => {
+    const consoleWarn = vi.spyOn(console, 'warn').mockImplementation(() => {})
+    const t = await setup({
+      pending: [
+        { status: 503, body: {} },
+        { status: 200, body: { status: 'approved' } },
+      ],
+      claim: [{ status: 200, body: { status: 'approved', credentialId: 'server-cid' } }],
+    })
+
+    const result = await t.run()
+    expect(result).not.toBeInstanceOf(Error)
+    expect(t.warn).toHaveBeenCalledWith('Checking the approval failed with HTTP 503, retrying')
+    expect(consoleWarn).not.toHaveBeenCalled()
+    consoleWarn.mockRestore()
   })
 
   it('reports a code the board rejects as add_token_invalid', async () => {
@@ -248,6 +270,7 @@ describe('loginWithAddCode', () => {
       now: clock.now,
       sleep: clock.sleep,
       onPending: () => {},
+      warn: () => {},
       persist: async () => {},
     })
     expect(result).toBeInstanceOf(ApiError)
@@ -271,6 +294,7 @@ describe('loginWithAddCode', () => {
         now: clock.now,
         sleep: clock.sleep,
         onPending: () => {},
+        warn: () => {},
         persist: async () => {},
       })
       expect(result).toBeInstanceOf(UsageError)

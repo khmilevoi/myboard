@@ -27,6 +27,7 @@ export const loginCommand: CommandHandler<'login'> = async (command, context) =>
         sleep: io.sleep,
         // stderr: stdout carries only the command's JSON result.
         onPending: (label) => io.stderr(`Open Устройства on your phone and approve “${label}”.\n`),
+        warn: (text) => io.stderr(`${text}\n`),
         persist: context.persist,
       })
       if (result instanceof Error) return result

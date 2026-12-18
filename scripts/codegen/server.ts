@@ -5,6 +5,7 @@ import { generateModules, type ModuleMeta } from './modules'
 import {
   BANNER,
   discoverWidgetDirs,
+  MissingWidgetEntrypointError,
   uniqueBindings,
   writeGeneratedOutputs,
   type GeneratedOutput,
@@ -90,12 +91,17 @@ export async function prepareServer(
   const existedWidgetDirs = widgetDirs.filter((dir) =>
     fs.existsSync(path.resolve(widgetsDir, dir, 'server.ts')),
   )
+  // Every widget needs meta.ts: the server image runs only this codegen, so a widget without it
+  // would silently drop out of serverWidgetCatalog and the agent manifest.
+  for (const dir of widgetDirs) {
+    const metaEntrypoint = path.resolve(widgetsDir, dir, 'meta.ts')
+    if (!fs.existsSync(metaEntrypoint)) {
+      return new MissingWidgetEntrypointError({ widgetId: dir, side: 'meta', path: metaEntrypoint })
+    }
+  }
   // Only the dependency-free meta.ts is imported: never client.ts, whose imports (React,
   // widget-sdk, module packages) are not installed in the server image.
-  const catalogWidgets = await loadWidgetStaticMetas(
-    widgetsDir,
-    widgetDirs.filter((dir) => fs.existsSync(path.resolve(widgetsDir, dir, 'meta.ts'))),
-  )
+  const catalogWidgets = await loadWidgetStaticMetas(widgetsDir, widgetDirs)
   if (catalogWidgets instanceof Error) return catalogWidgets
   return [
     { file: serverListFile, content: emitServerList(existedWidgetDirs) },

@@ -142,6 +142,7 @@ describe('the myboard CLI against the real server app', () => {
         pendingLabels.push(label)
         approvals.push(approve())
       },
+      warn: (text) => io.stderr(`${text}\n`),
       persist: context.persist,
       pollIntervalMs: 0,
     })

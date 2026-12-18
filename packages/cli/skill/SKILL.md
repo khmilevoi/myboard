@@ -25,6 +25,8 @@ You act with the owner's full rights and do not ask for confirmation before runn
   `medications` (the medication course, doses and stock). Widgets with their own events, such as
   `passport-checker`, are called as `<widgetType>.<event>`.
 - Output is JSON on stdout. Errors are one JSON line on stderr: `{"error":{"code","message"}}`.
+  Only `myboard login` writes more to stderr: while it waits for the owner's approval it prints
+  human prompts (open «Устройства» and approve, retry warnings) before its JSON result.
   Exit codes: 0 ok, 1 the board answered an error (a 422 names the invalid field: fix the payload
   and retry), 2 the command line is wrong, 3 not signed in.
 

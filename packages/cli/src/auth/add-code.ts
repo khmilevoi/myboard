@@ -95,6 +95,8 @@ export async function loginWithAddCode(input: {
   now(): number
   sleep(ms: number): Promise<void>
   onPending(label: string): void
+  /** Reports a poll that failed and will be retried; the CLI writes it to stderr. */
+  warn(text: string): void
   /** Writes the cookie jar (pending ticket, then session) to the board's store. */
   persist(): Promise<Error | void>
   pollIntervalMs?: number
@@ -143,7 +145,7 @@ export async function loginWithAddCode(input: {
   const interval = input.pollIntervalMs ?? DEFAULT_POLL_INTERVAL_MS
   const deadline = input.now() + (input.timeoutMs ?? DEFAULT_TIMEOUT_MS)
   for (;;) {
-    const outcome = await pollOnce(input.http)
+    const outcome = await pollOnce(input.http, input.warn)
     if (outcome instanceof Error) return outcome
 
     if (outcome === 'denied') {
@@ -182,14 +184,17 @@ export async function loginWithAddCode(input: {
 }
 
 /** One pending-status poll; a transport blip or a 5xx counts as still pending, like the page. */
-async function pollOnce(http: HttpLike): Promise<ApiError | PendingStatus> {
+async function pollOnce(
+  http: HttpLike,
+  warn: (text: string) => void,
+): Promise<ApiError | PendingStatus> {
   const res = await http.get('/api/auth/devices/pending-status')
   if (res instanceof Error) {
-    console.warn(`Checking the approval failed, retrying: ${res.message}`)
+    warn(`Checking the approval failed, retrying: ${res.message}`)
     return 'pending'
   }
   if (res.status >= 500) {
-    console.warn(`Checking the approval failed with HTTP ${res.status}, retrying`)
+    warn(`Checking the approval failed with HTTP ${res.status}, retrying`)
     return 'pending'
   }
   if (!res.ok) return toApiError(res.status, res.body)
