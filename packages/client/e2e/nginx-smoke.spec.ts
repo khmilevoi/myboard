@@ -63,6 +63,11 @@ test('nginx marks the service worker no-store so no stale copy can pin clients t
   const sw = await request.get('/sw.js')
   expect(sw.status()).toBe(200)
   expect(sw.headers()['cache-control']).toBe('no-store')
+  expect(await sw.text()).toContain('push-sw.js')
+
+  const pushWorker = await request.get('/push-sw.js')
+  expect(pushWorker.status()).toBe(200)
+  expect(pushWorker.headers()['cache-control']).toBe('no-store')
 })
 
 test('the production nginx image mounts Clock through the same-origin remote', async ({ page }) => {

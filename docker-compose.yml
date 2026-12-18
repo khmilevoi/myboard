@@ -95,6 +95,13 @@ services:
       FILES_S3_ENDPOINT: http://garage:3900
       FILES_GARAGE_ADMIN_URL: http://garage:3903
       FILES_GARAGE_ADMIN_TOKEN_FILE: /run/garage-secrets/admin_token
+      # Web Push (packages/server/src/push). Optional: with any of the three
+      # empty the server boots with push off (`/api/push/config` answers
+      # publicKey null). Values come from the rpi secrets bundle; generate a
+      # pair with `npx web-push generate-vapid-keys` (docs/agent/deployment.md).
+      VAPID_PUBLIC_KEY: ${VAPID_PUBLIC_KEY:-}
+      VAPID_PRIVATE_KEY: ${VAPID_PRIVATE_KEY:-}
+      VAPID_SUBJECT: ${VAPID_SUBJECT:-}
     volumes:
       - garage_secrets:/run/garage-secrets:ro
     depends_on:

@@ -1,5 +1,5 @@
 import type { ModuleCronContext } from '@shared/modules/contracts'
-import type { WidgetCronContext } from '@shared/widgets/contracts'
+import type { WidgetCronContext, WidgetServerPushApi } from '@shared/widgets/contracts'
 import { Cron } from 'croner'
 
 import type { BrowserAutomationClient } from '../browser/client'
@@ -21,6 +21,7 @@ export type CronSchedulerOptions = {
   moduleRegistry?: ModuleServerRegistry
   ops: ValkeyOps
   browserClient: BrowserAutomationClient
+  push: WidgetServerPushApi
   now: () => number
   intervalMs?: number
 }
@@ -66,6 +67,7 @@ export function dueOccurrence(cron: Cron, cursorMs: number, nowMs: number): numb
 export function makeCronScheduler(options: CronSchedulerOptions): CronScheduler {
   const intervalMs = options.intervalMs ?? DEFAULT_INTERVAL_MS
   const jobs: ScheduledJob[] = []
+  const { push } = options
   for (const [typeId, definition] of options.registry) {
     for (const [name, job] of Object.entries(definition.crons)) {
       // Schedules were validated in createWidgetServerRegistry, so this cannot throw.
@@ -85,6 +87,7 @@ export function makeCronScheduler(options: CronSchedulerOptions): CronScheduler 
               typeId,
               now: options.now,
               browserClient: options.browserClient,
+              push,
             }),
           }
           return job.run(context)
@@ -105,7 +108,7 @@ export function makeCronScheduler(options: CronSchedulerOptions): CronScheduler 
             moduleId,
             now: options.now,
             scheduledFor,
-            api: makeModuleCronApi({ ops: options.ops, moduleId, now: options.now }),
+            api: makeModuleCronApi({ ops: options.ops, moduleId, now: options.now, push }),
           }
           return job.run(context)
         },

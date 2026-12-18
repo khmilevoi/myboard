@@ -25,7 +25,8 @@ out of nginx and server access logs.
 
 `context.api.storage.account` is a third scope beside `instance` and `shared`, bound to the session's
 account (`w:a:<typeId>:<accountId>:`). Without a live session every call on it resolves to a public
-`account_required` error (401). Crons have no `account`, for the same reason they have no `viewer`.
+`account_required` error (401). Crons have no `account`, for the same reason they have no `viewer`;
+they reach accounts through `api.accounts` instead (below).
 
 ## Crons
 
@@ -37,6 +38,31 @@ exactly once — **so handlers must be idempotent**.
 A cron context has no `viewer` and no instance scope: a background run has no caller, so a job that
 writes an authored record supplies the author itself. In test mode the interval is off and
 `POST /api/test/cron/tick` drives one pass.
+
+A cron that works per account walks them itself: `context.api.accounts.list()` names every account
+on the board (`Error | string[]`), and `context.api.accounts.storage(accountId)` is this widget
+type's account scope for one of them (`w:a:<typeId>:<accountId>:`), the same scope a handler sees as
+`api.storage.account` for that viewer. Its writes publish to SSE like any other, so open boards
+update live.
+
+## Web Push
+
+`context.api.push` exists on handlers and crons alike (and on module actions and module crons):
+
+- `notify(accountId, notification)` sends a `PushNotification` (`packages/shared/push/contract.ts`)
+  to every device the account subscribed and resolves `{ delivered }`. It is validated first (an
+  invalid one is an `Error` value, nothing is sent); without VAPID keys, or with no subscribed
+  device, it delivers to nobody and resolves `{ delivered: 0 }`. A device the push service reports
+  gone (404/410) is forgotten; other delivery failures are logged and only lower the count.
+- `hasSubscribers(accountId)` says whether any device of the account would receive one.
+
+A `tag` replaces an earlier notification with the same tag on the device, so a reminder that repeats
+until confirmed reuses one tag with `renotify: true`. Action buttons post back as the device's own
+session: `onAction: { typeId, event, payload }` reaches `POST /api/widgets/<typeId>/<event>` with
+`instanceId: 'push'`, and `typeId: 'module:<moduleId>'` reaches
+`POST /api/modules/<moduleId>/actions/<event>`; in both the payload is `onAction.payload` plus
+`action: <button id>`, so the handler's payload schema must accept that field. In test mode nothing
+is delivered: `GET /api/test/push/sent` lists what was sent, `DELETE` clears it.
 
 ## Bundling constraint
 
@@ -65,8 +91,10 @@ refuses it **before** the handler runs, so a handler never executes half-authent
 
 Crons run without a viewer and so need the `shared` scope (the registry rejects a module that
 declares crons without it). Module crons now run on the shared scheduler, with the cursor key `cron:module:<moduleId>:<job>`
-(which cannot collide with the widget `cron:<typeId>:<jobName>` keys). They get shared storage only, no
-viewer.
+(which cannot collide with the widget `cron:<typeId>:<jobName>` keys). They get shared storage, no
+viewer, and the same `api.accounts` and `api.push` as widget crons — for a module,
+`accounts.storage(accountId)` is the module's account scope `m:<moduleId>:a:<accountId>:`. Module
+action handlers get `api.push` too.
 
 The `cats` module is the first such module: its litter-duty domain, actions (`clean`, `debt`, `forgive`, ...) and the
 `autoApproveDay` cron live in `packages/modules/cats`, not in a widget. The `ofelia-poop-duty` and

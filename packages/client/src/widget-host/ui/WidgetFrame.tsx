@@ -21,6 +21,7 @@ import { findWidgetType } from '@/widget-registry/model/registry'
 
 import { makeBoardAccess } from '../model/board-access'
 import { makeHardwareAccess } from '../model/hardware-access'
+import { makeBrowserPushEnvironment, makePushAccess } from '../model/push-access'
 import { getWidgetReloadKey, retryWidget } from '../model/widget-frame-model'
 import { WidgetErrorBoundary } from './WidgetErrorBoundary'
 import { WidgetLoadingCard } from './WidgetLoadingCard'
@@ -81,6 +82,7 @@ export const WidgetFrame = reatomMemo<WidgetFrameProps>(
       () => makeHardwareAccess({ client: makeHardwareBoardClient(http) }),
       [],
     )
+    const push = useMemo(() => makePushAccess({ http, env: makeBrowserPushEnvironment() }), [])
 
     const context = useMemo<WidgetRuntimeProps>(() => {
       return {
@@ -99,6 +101,7 @@ export const WidgetFrame = reatomMemo<WidgetFrameProps>(
         modules: widgetModules,
         board,
         hardware,
+        push,
       }
     }, [
       instanceId,
@@ -114,6 +117,7 @@ export const WidgetFrame = reatomMemo<WidgetFrameProps>(
       widgetModules,
       board,
       hardware,
+      push,
     ])
 
     if (type instanceof Error) {

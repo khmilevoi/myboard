@@ -3,6 +3,7 @@ import { toRuntimeModuleServerDefinition } from '@shared/modules/contracts'
 import { describe, expect, it } from 'vitest'
 
 import { makeFakeBrowserAutomationClient } from '../browser/testing/fake-client'
+import { PUSH_NOWHERE } from '../push/service'
 import type { ValkeyOps } from '../storage/valkey'
 import { createMemoryOps, createMemoryPubSub } from '../test/memory-ops'
 import { makeCronScheduler } from '../widgets/cron-scheduler'
@@ -30,6 +31,7 @@ function makeSetup(wrapOps: (ops: ReturnType<typeof createMemoryOps>) => ValkeyO
     ops: wrapOps(ops),
     browserClient: makeFakeBrowserAutomationClient().client,
     now: () => nowMs,
+    push: PUSH_NOWHERE,
   })
   return {
     ops,

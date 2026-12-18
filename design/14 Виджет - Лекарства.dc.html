@@ -1,0 +1,630 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>14 Виджет — Лекарства</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin="">
+<link href="https://fonts.googleapis.com/css2?family=Hanken+Grotesk:wght@400;500;600;700&amp;family=JetBrains+Mono:wght@400;500;600;700&amp;display=swap" rel="stylesheet">
+<style>
+  * { box-sizing: border-box; }
+  html, body { margin: 0; padding: 0; }
+  body { background: #e6e7ea; -webkit-font-smoothing: antialiased; text-rendering: optimizeLegibility; }
+  a { color: oklch(0.55 0.17 281); text-decoration: none; }
+  a:hover { color: oklch(0.49 0.17 281); }
+  p, h2, h3 { margin: 0; }
+
+  .ds-scope[data-theme="light"] {
+    --bg: oklch(0.975 0.003 255); --surface: oklch(1 0 0); --surface-2: oklch(0.972 0.004 255);
+    --border: oklch(0.91 0.005 255); --border-strong: oklch(0.84 0.006 255);
+    --text: oklch(0.27 0.02 262); --text-2: oklch(0.5 0.018 262); --text-3: oklch(0.6 0.012 262);
+    --accent: oklch(0.55 0.17 281); --accent-soft: oklch(0.955 0.032 285); --on-accent: #ffffff; --ring: oklch(0.55 0.17 281 / .35);
+    --warn: oklch(0.52 0.13 55); --warn-soft: oklch(0.96 0.035 75);
+    --shadow-btn: 0 1px 2px rgba(20,22,40,.06);
+    --shadow: 0 1px 2px rgba(20,22,40,.05), 0 2px 8px rgba(20,22,40,.05);
+    --shadow-pop: 0 16px 44px rgba(20,22,40,.2);
+    --skel: oklch(0.94 0.004 255);
+  }
+  .ds-scope[data-theme="dark"] {
+    --bg: oklch(0.185 0.012 268); --surface: oklch(0.23 0.013 270); --surface-2: oklch(0.265 0.014 270);
+    --border: oklch(0.315 0.014 270); --border-strong: oklch(0.36 0.014 262);
+    --text: oklch(0.95 0.006 260); --text-2: oklch(0.71 0.013 262); --text-3: oklch(0.62 0.012 262);
+    --accent: oklch(0.675 0.155 285); --accent-soft: oklch(0.315 0.06 285); --on-accent: oklch(0.18 0.03 285); --ring: oklch(0.67 0.16 285 / .45);
+    --warn: oklch(0.78 0.12 70); --warn-soft: oklch(0.32 0.05 70);
+    --shadow-btn: 0 1px 2px rgba(0,0,0,.35);
+    --shadow: 0 1px 2px rgba(0,0,0,.35), 0 2px 10px rgba(0,0,0,.35);
+    --shadow-pop: 0 20px 50px rgba(0,0,0,.5);
+    --skel: oklch(0.3 0.014 270);
+  }
+  .ds-scope { color: var(--text); font: 400 14px/1.45 'Hanken Grotesk', system-ui, sans-serif; font-variant-numeric: tabular-nums; }
+
+  .card { background: var(--surface); border: 1px solid var(--border); border-radius: 14px; box-shadow: var(--shadow); }
+  .hov { position: absolute; top: 0; right: 0; display: flex; gap: 1px; background: var(--surface); border: 1px solid var(--border); border-radius: 8px; padding: 3px; box-shadow: 0 2px 10px rgba(20,22,40,.12); }
+  .hov button { display: flex; align-items: center; justify-content: center; width: 26px; height: 26px; border: none; border-radius: 6px; background: transparent; color: var(--text-2); cursor: pointer; }
+  .tn { font: 700 10.5px 'JetBrains Mono', monospace; letter-spacing: .1em; text-transform: uppercase; color: #645fd1; }
+  .td { font: 500 11.5px 'JetBrains Mono', monospace; color: #6f7280; margin-top: 2px; }
+  .lbl { font: 500 11px 'JetBrains Mono', monospace; letter-spacing: .08em; text-transform: uppercase; color: var(--text-3); }
+  .sm { font-size: 12.5px; color: var(--text-3); }
+  .num { font-family: 'JetBrains Mono', monospace; font-weight: 500; letter-spacing: -.03em; line-height: 1; }
+  .bs { display: inline-flex; align-items: center; justify-content: center; gap: 6px; height: 38px; padding: 0 14px; border: 1px solid var(--border); border-radius: 10px; background: var(--surface); color: var(--text); font: 600 13px 'Hanken Grotesk', sans-serif; cursor: pointer; white-space: nowrap; }
+  .bp { display: inline-flex; align-items: center; justify-content: center; gap: 6px; height: 38px; padding: 0 16px; border: 0; border-radius: 10px; background: var(--accent); color: var(--on-accent); font: 600 13px 'Hanken Grotesk', sans-serif; cursor: pointer; white-space: nowrap; }
+  .lnk { border: 0; background: none; padding: 0; color: var(--accent); font: 600 12.5px 'Hanken Grotesk', sans-serif; cursor: pointer; white-space: nowrap; }
+  .seg { display: flex; gap: 2px; padding: 3px; border-radius: 999px; background: var(--surface-2); border: 1px solid var(--border); }
+  .seg button { flex: 1; height: 30px; padding: 0 12px; border: 0; border-radius: 999px; background: transparent; font: 500 13px 'Hanken Grotesk', sans-serif; color: var(--text-2); cursor: pointer; white-space: nowrap; }
+  .seg button[aria-pressed="true"] { background: var(--surface); color: var(--text); font-weight: 600; box-shadow: var(--shadow-btn); }
+  .x { width: 34px; height: 34px; border: 1px solid var(--border); border-radius: 9px; background: var(--bg); color: var(--text-2); display: inline-flex; align-items: center; justify-content: center; padding: 0; cursor: pointer; flex: none; }
+  .sk { display: block; border-radius: 6px; background: var(--skel); }
+  .ico { display: flex; align-items: center; justify-content: center; border-radius: 13px; background: var(--accent-soft); color: var(--accent); }
+  .bar { height: 5px; border-radius: 999px; background: var(--surface-2); border: 1px solid var(--border); overflow: hidden; }
+  .bar i { display: block; height: 100%; background: var(--accent); border-radius: 999px; }
+
+  /* medication rows */
+  .mi { flex: none; width: 32px; height: 32px; border-radius: 10px; background: var(--surface-2); border: 1px solid var(--border); color: var(--text-2); display: flex; align-items: center; justify-content: center; }
+  .grp { display: flex; align-items: center; gap: 8px; margin: 14px 0 6px; }
+  .grp .t { font: 600 13px 'JetBrains Mono', monospace; color: var(--text); }
+  .grp .late { font: 600 11px 'Hanken Grotesk', sans-serif; color: var(--warn); background: var(--warn-soft); border-radius: 6px; padding: 2px 7px; }
+  .grp .lnk { margin-left: auto; }
+  .mrow { display: flex; align-items: center; gap: 10px; padding: 7px 0; }
+  .mrow .n { flex: 1; min-width: 0; display: flex; flex-direction: column; }
+  .mrow .n b { font: 600 14px 'Hanken Grotesk', sans-serif; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .mrow .n span { font-size: 12.5px; color: var(--text-2); }
+  .mrow .n span.mv { color: var(--warn); }
+
+  /* status button: pending ring / taken / skipped / moved */
+  .st { flex: none; width: 30px; height: 30px; border-radius: 999px; display: inline-flex; align-items: center; justify-content: center; padding: 0; cursor: pointer; border: 2px solid var(--border-strong); background: transparent; color: var(--text-3); }
+  .st.ok { border-color: var(--accent); background: var(--accent); color: var(--on-accent); }
+  .st.no { border-color: var(--border); background: var(--surface-2); color: var(--text-2); }
+  .st.mv { border-style: dashed; border-color: var(--warn); color: var(--warn); }
+  .st.big { width: 36px; height: 36px; }
+
+  /* statistics grid */
+  .sgrid { display: grid; grid-template-columns: repeat(7, minmax(0, 1fr)); gap: 6px 4px; justify-items: center; }
+  .sgrid .dh { font: 500 11px 'JetBrains Mono', monospace; color: var(--text-3); text-transform: lowercase; padding: 2px 6px; border-radius: 6px; }
+  .sgrid .dh.now { background: var(--accent-soft); color: var(--accent); font-weight: 700; }
+  .c { width: 24px; height: 24px; border-radius: 999px; display: flex; align-items: center; justify-content: center; }
+  .c.ok { background: var(--accent); color: var(--on-accent); }
+  .c.no { background: var(--surface-2); border: 1px solid var(--border); color: var(--text-2); }
+  .c.q { border: 1.5px dashed var(--warn); color: var(--warn); font: 700 12px 'Hanken Grotesk', sans-serif; }
+  .c.pd { border: 2px solid var(--border-strong); }
+  .c.none::after { content: ''; width: 6px; height: 6px; border-radius: 999px; background: var(--border-strong); }
+  .scard { border: 1px solid var(--border); border-radius: 12px; padding: 12px 12px 14px; background: var(--surface); }
+  .scard h4 { margin: 0; display: flex; align-items: center; gap: 8px; font: 600 14px 'Hanken Grotesk', sans-serif; }
+  .scard h4 span { margin-left: auto; font: 500 12px 'JetBrains Mono', monospace; color: var(--text-3); }
+
+  /* day strip */
+  .days { display: grid; grid-template-columns: repeat(7, minmax(0, 1fr)); gap: 2px; }
+  .days button { display: flex; flex-direction: column; align-items: center; gap: 4px; padding: 6px 0; border: 0; border-radius: 10px; background: transparent; color: var(--text-2); cursor: pointer; font: 500 11px 'JetBrains Mono', monospace; }
+  .days button b { width: 30px; height: 30px; border-radius: 999px; display: flex; align-items: center; justify-content: center; font: 600 13px 'Hanken Grotesk', sans-serif; color: var(--text); border: 1.5px solid var(--border); }
+  .days button[aria-pressed="true"] b { background: var(--accent); border-color: var(--accent); color: var(--on-accent); }
+  .days button.done b { border-color: var(--accent); }
+  .days button.fut { color: var(--text-3); }
+  .days button.fut b { color: var(--text-3); border-style: dashed; }
+
+  /* treatment list */
+  .med { display: flex; gap: 12px; align-items: flex-start; padding: 12px; border: 1px solid var(--border); border-radius: 12px; background: var(--surface); }
+  .med .n { flex: 1; min-width: 0; }
+  .med .n b { display: block; font: 600 14.5px 'Hanken Grotesk', sans-serif; }
+  .med .n p { font-size: 12.5px; color: var(--text-2); margin-top: 2px; }
+  .tag { display: inline-flex; align-items: center; gap: 4px; margin-top: 7px; margin-right: 4px; font: 600 11px 'Hanken Grotesk', sans-serif; border-radius: 6px; padding: 2px 7px; background: var(--surface-2); color: var(--text-2); border: 1px solid var(--border); }
+  .tag.w { background: var(--warn-soft); color: var(--warn); border-color: transparent; }
+
+  /* sheets */
+  .sheet { display: flex; flex-direction: column; background: var(--surface); border: 1px solid rgba(20,22,40,.08); border-radius: 18px; overflow: hidden; box-shadow: 0 1px 2px rgba(30,32,50,.05),0 24px 50px -18px rgba(30,32,55,.22); }
+  .shd { display: flex; align-items: center; gap: 10px; padding: 14px 16px; border-bottom: 1px solid var(--border); }
+  .shd h3 { flex: 1; font: 600 16px 'Hanken Grotesk', sans-serif; }
+  .sbody { flex: 1; min-height: 0; overflow: hidden; padding: 4px 16px 12px; }
+  .sft { padding: 12px 16px 16px; border-top: 1px solid var(--border); display: flex; flex-direction: column; gap: 8px; }
+  .chk { flex: none; width: 22px; height: 22px; border-radius: 6px; border: 2px solid var(--border-strong); display: inline-flex; align-items: center; justify-content: center; background: transparent; padding: 0; color: var(--on-accent); }
+  .chk.on { background: var(--accent); border-color: var(--accent); }
+  .pill { display: inline-flex; align-items: center; gap: 5px; height: 30px; padding: 0 10px; border-radius: 8px; border: 1px solid var(--border-strong); background: var(--surface); color: var(--text); font: 500 12.5px 'Hanken Grotesk', sans-serif; cursor: pointer; white-space: nowrap; }
+  .pill.dash { border-style: dashed; color: var(--text-2); }
+  .pill.on { background: var(--accent-soft); border-color: var(--accent); color: var(--accent); font-weight: 600; }
+  .fld { display: flex; flex-direction: column; gap: 6px; margin-top: 14px; }
+  .fld > span { font: 600 12.5px 'Hanken Grotesk', sans-serif; color: var(--text-2); }
+  .inp { height: 40px; border: 1px solid var(--border-strong); border-radius: 10px; background: var(--surface); padding: 0 12px; display: flex; align-items: center; font: 400 14px 'Hanken Grotesk', sans-serif; color: var(--text); }
+  .inp.ph { color: var(--text-3); }
+
+  .ncard { background: #fff; border: 1px solid #e3e4e8; border-radius: 12px; padding: 14px 16px; }
+  .ncard h3 { font: 600 13px 'Hanken Grotesk', sans-serif; color: #22232a; margin-bottom: 5px; }
+  .ncard p { font: 400 12.5px/1.5 'Hanken Grotesk', sans-serif; color: #5b5e69; text-wrap: pretty; }
+  .sec { margin: 0 0 26px 2px; display: flex; align-items: baseline; gap: 14px; }
+  .sec h2 { font: 600 18px 'Hanken Grotesk', sans-serif; letter-spacing: -.01em; color: #2a2b33; }
+  .sec span { font: 400 13px 'Hanken Grotesk', sans-serif; color: #6f7280; }
+  .flab { display: flex; align-items: center; gap: 9px; margin: 0 0 12px 2px; }
+  .flab b { font: 700 10.5px 'JetBrains Mono', monospace; letter-spacing: .1em; text-transform: uppercase; color: #645fd1; }
+  .flab span { font: 500 12px 'Hanken Grotesk', sans-serif; color: #6f7280; }
+  .cap { margin-top: 10px; display: flex; gap: 8px; align-items: baseline; }
+  .cap b { font: 600 13px 'Hanken Grotesk', sans-serif; color: #2a2b33; }
+  .phone { width: 360px; height: 728px; }
+</style>
+</helmet>
+
+<svg width="0" height="0" style="position:absolute" aria-hidden="true">
+  <defs>
+    <symbol id="i-pill" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="m10.5 20.5 10-10a4.95 4.95 0 1 0-7-7l-10 10a4.95 4.95 0 1 0 7 7Z"/><path d="m8.5 8.5 7 7"/></symbol>
+    <symbol id="i-spray" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 3h.01M7 5h.01M11 7h.01M3 7h.01M7 9h.01M3 11h.01"/><rect width="4" height="4" x="15" y="5"/><path d="m19 9 2 2v10c0 .6-.4 1-1 1h-6c-.6 0-1-.4-1-1V11l2-2"/><path d="m13 14 8-2M13 19 21 17"/></symbol>
+    <symbol id="i-caps" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="2" y="8" width="20" height="8" rx="4"/><path d="M12 8v8"/></symbol>
+    <symbol id="i-check" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"><path d="M20 6 9 17l-5-5"/></symbol>
+    <symbol id="i-x" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round"><path d="M18 6 6 18M6 6l12 12"/></symbol>
+    <symbol id="i-clock" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="10"/><path d="M12 6v6l4 2"/></symbol>
+    <symbol id="i-flame" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M8.5 14.5A2.5 2.5 0 0 0 11 12c0-1.38-.5-2-1-3-1.07-2.14-.22-4.05 2-6 .5 2.5 2 4.9 4 6.5 2 1.6 3 3.5 3 5.5a7 7 0 1 1-14 0c0-1.15.43-2.29 1-3a2.5 2.5 0 0 0 2.5 2.5z"/></symbol>
+    <symbol id="i-plus" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M5 12h14M12 5v14"/></symbol>
+    <symbol id="i-pen" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21.17 6.81a1 1 0 0 0-3.99-3.99L3.84 16.17a2 2 0 0 0-.5.83l-1.32 4.35a.5.5 0 0 0 .62.62l4.35-1.32a2 2 0 0 0 .83-.5z"/></symbol>
+    <symbol id="i-down" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="m6 9 6 6 6-6"/></symbol>
+    <symbol id="i-expand" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M15 3h6v6M9 21H3v-6M21 3l-7 7M3 21l7-7"/></symbol>
+    <symbol id="i-trash" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M10 11v6M14 11v6M19 6v14a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V6M3 6h18M8 6V4a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2"/></symbol>
+  </defs>
+</svg>
+
+<div style="width:max-content;min-width:100%;min-height:100vh;box-sizing:border-box;padding:56px;background:#e6e7ea;font-family:'Hanken Grotesk',system-ui,sans-serif;">
+
+  <a href="00 Навигация.dc.html" style="display:inline-flex;align-items:center;gap:8px;margin:0 0 24px 2px;font:600 11.5px 'JetBrains Mono',monospace;letter-spacing:.1em;text-transform:uppercase;color:#6f7280;">← myboard · навигация</a>
+
+  <div style="margin:0 0 52px 2px;max-width:760px;">
+    <div style="font:600 12px/1 'JetBrains Mono',monospace;letter-spacing:.16em;color:#6f7280;text-transform:uppercase;">myboard · widget flow · данные аккаунта</div>
+    <h1 style="margin:14px 0 12px;font:700 32px/1.05 'Hanken Grotesk',sans-serif;letter-spacing:-.02em;color:#22232a;">Лекарства — флоу виджета</h1>
+    <p style="margin:0;font:400 16px/1.55 'Hanken Grotesk',sans-serif;color:#5b5e69;max-width:640px;text-wrap:pretty;">Курс лечения владельца аккаунта: какие лекарства, по сколько и во сколько. Карточка показывает приёмы на сегодня, их можно принять, пропустить или перенести. В полноэкранном режиме — три вкладки: «Сегодня» с выбором дня, «Статистика» за 7 дней и «Лечение» со списком лекарств. Каждый видит только свой курс.</p>
+  </div>
+
+  <!-- ============ TIERS (LIGHT) ============ -->
+  <div class="sec"><h2>Прогрессивные тиры</h2><span>сейчас 12:06, пятница · утренние приёмы приняты</span></div>
+  <div class="ds-scope" data-theme="light" style="display:flex;gap:20px;align-items:flex-start;margin-bottom:64px;">
+
+    <div style="flex:none;position:relative;padding-top:18px;">
+      <div class="hov"><button type="button" aria-label="Развернуть"><svg width="14" height="14" aria-hidden="true"><use href="#i-expand"/></svg></button><button type="button" aria-label="Удалить"><svg width="14" height="14" aria-hidden="true"><use href="#i-trash"/></svg></button></div>
+      <div class="card" style="width:152px;height:200px;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:8px;padding:16px;text-align:center;">
+        <span class="lbl">Лекарства</span>
+        <span class="num" style="font-size:30px;">16:00</span>
+        <span class="sm">2 лекарства</span>
+      </div>
+      <div style="margin-top:10px;"><div class="tn">tiny</div><div class="td">≤ 180px · следующий приём</div></div>
+    </div>
+
+    <div style="flex:none;position:relative;padding-top:18px;">
+      <div class="hov"><button type="button" aria-label="Развернуть"><svg width="14" height="14" aria-hidden="true"><use href="#i-expand"/></svg></button><button type="button" aria-label="Удалить"><svg width="14" height="14" aria-hidden="true"><use href="#i-trash"/></svg></button></div>
+      <div class="card" style="width:268px;height:236px;padding:16px 18px;display:flex;flex-direction:column;">
+        <div style="display:flex;align-items:center;"><span class="lbl">Лекарства</span><span class="sm" style="margin-left:auto;">4 из 9</span></div>
+        <div class="bar" style="margin-top:8px;"><i style="width:44%;"></i></div>
+        <div style="margin-top:14px;display:flex;align-items:baseline;gap:8px;"><span class="sm">Следующий</span><span class="num" style="font-size:22px;">16:00</span></div>
+        <p style="margin-top:6px;font:600 14px/1.35 'Hanken Grotesk',sans-serif;">Gardimax · Sinupret</p>
+        <button class="bp" type="button" style="margin-top:auto;width:100%;"><svg width="15" height="15" aria-hidden="true"><use href="#i-check"/></svg>Принять все (2)</button>
+      </div>
+      <div style="margin-top:10px;"><div class="tn">compact</div><div class="td">181–279px · + прогресс дня и «принять все»</div></div>
+    </div>
+
+    <div style="flex:none;position:relative;padding-top:18px;">
+      <div class="hov"><button type="button" aria-label="Развернуть"><svg width="14" height="14" aria-hidden="true"><use href="#i-expand"/></svg></button><button type="button" aria-label="Удалить"><svg width="14" height="14" aria-hidden="true"><use href="#i-trash"/></svg></button></div>
+      <div class="card" style="width:330px;height:440px;padding:16px 18px;display:flex;flex-direction:column;">
+        <div style="display:flex;align-items:center;"><span class="lbl">Лекарства · сегодня</span><span class="sm" style="margin-left:auto;">4 из 9</span></div>
+        <div class="bar" style="margin-top:8px;"><i style="width:44%;"></i></div>
+        <div style="flex:1;min-height:0;overflow:hidden;">
+          <div class="grp"><span class="t">16:00</span><button class="lnk" type="button">Принять все</button></div>
+          <div class="mrow"><span class="mi"><svg width="16" height="16" aria-hidden="true"><use href="#i-spray"/></svg></span><span class="n"><b>Gardimax</b><span>1 пшик</span></span><button class="st" type="button" aria-label="Принять Gardimax"></button></div>
+          <div class="mrow"><span class="mi"><svg width="16" height="16" aria-hidden="true"><use href="#i-pill"/></svg></span><span class="n"><b>Sinupret</b><span>2 таблетки</span></span><button class="st" type="button" aria-label="Принять Sinupret"></button></div>
+          <div class="grp"><span class="t">22:00</span><button class="lnk" type="button">Принять все</button></div>
+          <div class="mrow"><span class="mi"><svg width="16" height="16" aria-hidden="true"><use href="#i-spray"/></svg></span><span class="n"><b>Gardimax</b><span>1 пшик</span></span><button class="st" type="button" aria-label="Принять Gardimax"></button></div>
+          <div class="mrow"><span class="mi"><svg width="16" height="16" aria-hidden="true"><use href="#i-spray"/></svg></span><span class="n"><b>Nasonex</b><span>2 пшика</span></span><button class="st" type="button" aria-label="Принять Nasonex"></button></div>
+          <div class="mrow"><span class="mi"><svg width="16" height="16" aria-hidden="true"><use href="#i-pill"/></svg></span><span class="n"><b>Sinupret</b><span>2 таблетки</span></span><button class="st" type="button" aria-label="Принять Sinupret"></button></div>
+        </div>
+        <button type="button" style="display:flex;align-items:center;gap:6px;border:0;border-top:1px solid var(--border);background:none;padding:10px 0 0;color:var(--text-2);font:600 12.5px 'Hanken Grotesk',sans-serif;cursor:pointer;">Выполнено · 4<svg width="14" height="14" aria-hidden="true" style="margin-left:auto;"><use href="#i-down"/></svg></button>
+      </div>
+      <div style="margin-top:10px;"><div class="tn">standard</div><div class="td">280–560px · приёмы на сегодня по времени</div></div>
+    </div>
+
+    <div style="flex:none;padding-top:18px;">
+      <div style="width:300px;height:300px;background:#fff;border:1px dashed #c7c9d0;border-radius:14px;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:14px;text-align:center;padding:28px;">
+        <div style="width:48px;height:48px;border-radius:13px;background:oklch(0.955 0.032 285);color:oklch(0.55 0.17 281);display:flex;align-items:center;justify-content:center;"><svg width="22" height="22" aria-hidden="true"><use href="#i-expand"/></svg></div>
+        <div style="font:600 15px 'Hanken Grotesk',sans-serif;color:#22232a;">large = полный экран</div>
+        <div style="font:400 12.5px/1.5 'Hanken Grotesk',sans-serif;color:#6f7280;text-wrap:pretty;">При &gt; 560px — вкладки «Сегодня», «Статистика», «Лечение».</div>
+      </div>
+      <div style="margin-top:10px;"><div class="tn">large</div><div class="td">&gt; 560px · = fullscreen</div></div>
+    </div>
+  </div>
+
+  <!-- ============ TIERS (DARK) ============ -->
+  <div class="sec"><h2>Тёмная тема</h2></div>
+  <div class="ds-scope" data-theme="dark" style="display:inline-flex;gap:20px;align-items:flex-start;margin-bottom:64px;padding:28px 28px 22px;border-radius:18px;background:oklch(0.165 0.01 268);">
+    <div style="flex:none;">
+      <div class="card" style="width:152px;height:200px;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:8px;padding:16px;text-align:center;">
+        <span class="lbl">Лекарства</span>
+        <span class="num" style="font-size:30px;">16:00</span>
+        <span class="sm">2 лекарства</span>
+      </div>
+      <div style="margin-top:10px;"><div class="tn" style="color:oklch(0.75 0.12 285);">tiny</div></div>
+    </div>
+    <div style="flex:none;">
+      <div class="card" style="width:268px;height:236px;padding:16px 18px;display:flex;flex-direction:column;">
+        <div style="display:flex;align-items:center;"><span class="lbl">Лекарства</span><span class="sm" style="margin-left:auto;">4 из 9</span></div>
+        <div class="bar" style="margin-top:8px;"><i style="width:44%;"></i></div>
+        <div style="margin-top:14px;display:flex;align-items:baseline;gap:8px;"><span class="sm">Следующий</span><span class="num" style="font-size:22px;">16:00</span></div>
+        <p style="margin-top:6px;font:600 14px/1.35 'Hanken Grotesk',sans-serif;">Gardimax · Sinupret</p>
+        <button class="bp" type="button" style="margin-top:auto;width:100%;"><svg width="15" height="15" aria-hidden="true"><use href="#i-check"/></svg>Принять все (2)</button>
+      </div>
+      <div style="margin-top:10px;"><div class="tn" style="color:oklch(0.75 0.12 285);">compact</div></div>
+    </div>
+    <div style="flex:none;">
+      <div class="card" style="width:330px;height:440px;padding:16px 18px;display:flex;flex-direction:column;">
+        <div style="display:flex;align-items:center;"><span class="lbl">Лекарства · сегодня</span><span class="sm" style="margin-left:auto;">5 из 9</span></div>
+        <div class="bar" style="margin-top:8px;"><i style="width:55%;"></i></div>
+        <div style="flex:1;min-height:0;overflow:hidden;">
+          <div class="grp"><span class="t">16:00</span><button class="lnk" type="button">Принять все</button></div>
+          <div class="mrow"><span class="mi"><svg width="16" height="16" aria-hidden="true"><use href="#i-spray"/></svg></span><span class="n"><b>Gardimax</b><span>1 пшик</span></span><button class="st ok" type="button" aria-label="Gardimax принят, отменить"><svg width="15" height="15" aria-hidden="true"><use href="#i-check"/></svg></button></div>
+          <div class="mrow"><span class="mi"><svg width="16" height="16" aria-hidden="true"><use href="#i-pill"/></svg></span><span class="n"><b>Sinupret</b><span>2 таблетки</span></span><button class="st" type="button" aria-label="Принять Sinupret"></button></div>
+          <div class="grp"><span class="t">22:00</span><button class="lnk" type="button">Принять все</button></div>
+          <div class="mrow"><span class="mi"><svg width="16" height="16" aria-hidden="true"><use href="#i-spray"/></svg></span><span class="n"><b>Gardimax</b><span>1 пшик</span></span><button class="st" type="button" aria-label="Принять Gardimax"></button></div>
+          <div class="mrow"><span class="mi"><svg width="16" height="16" aria-hidden="true"><use href="#i-spray"/></svg></span><span class="n"><b>Nasonex</b><span>2 пшика</span></span><button class="st" type="button" aria-label="Принять Nasonex"></button></div>
+        </div>
+        <button type="button" style="display:flex;align-items:center;gap:6px;border:0;border-top:1px solid var(--border);background:none;padding:10px 0 0;color:var(--text-2);font:600 12.5px 'Hanken Grotesk',sans-serif;cursor:pointer;">Выполнено · 4<svg width="14" height="14" aria-hidden="true" style="margin-left:auto;"><use href="#i-down"/></svg></button>
+      </div>
+      <div style="margin-top:10px;"><div class="tn" style="color:oklch(0.75 0.12 285);">standard</div></div>
+    </div>
+  </div>
+
+  <!-- ============ STATES ============ -->
+  <div class="sec"><h2>Состояния standard-карточки</h2><span>телефон владельца: карточка 312px шириной</span></div>
+  <div class="ds-scope" data-theme="light" style="display:flex;gap:20px;align-items:flex-start;margin-bottom:64px;">
+
+    <div style="flex:none;">
+      <div class="card" aria-busy="true" style="width:312px;height:400px;padding:16px 18px;display:flex;flex-direction:column;gap:12px;">
+        <div style="display:flex;align-items:center;"><span class="lbl">Лекарства · сегодня</span><span class="sk" style="margin-left:auto;width:40px;height:12px;"></span></div>
+        <span class="sk" style="height:5px;"></span>
+        <span class="sk" style="width:50px;height:14px;margin-top:6px;"></span>
+        <span class="sk" style="height:40px;border-radius:10px;"></span>
+        <span class="sk" style="height:40px;border-radius:10px;"></span>
+        <span class="sk" style="width:50px;height:14px;margin-top:6px;"></span>
+        <span class="sk" style="height:40px;border-radius:10px;"></span>
+      </div>
+      <div class="cap"><span class="tn">A</span><b>Загрузка</b></div>
+    </div>
+
+    <div style="flex:none;">
+      <div class="card" style="width:312px;height:400px;padding:24px;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:12px;text-align:center;">
+        <div class="ico" style="width:52px;height:52px;"><svg width="24" height="24" aria-hidden="true"><use href="#i-pill"/></svg></div>
+        <p style="font:600 16px 'Hanken Grotesk',sans-serif;">Курс лечения пуст</p>
+        <p style="font-size:13px;line-height:1.5;color:var(--text-2);max-width:240px;text-wrap:pretty;">Добавьте лекарство и время приёма — приёмы появятся здесь.</p>
+        <button class="bp" type="button"><svg width="15" height="15" aria-hidden="true"><use href="#i-plus"/></svg>Добавить лекарство</button>
+      </div>
+      <div class="cap"><span class="tn">B</span><b>Нет лекарств</b></div>
+    </div>
+
+    <div style="flex:none;">
+      <div class="card" style="width:312px;height:400px;padding:16px 18px;display:flex;flex-direction:column;">
+        <div style="display:flex;align-items:center;"><span class="lbl">Лекарства · сегодня</span><span class="sm" style="margin-left:auto;">3 из 9</span></div>
+        <div class="bar" style="margin-top:8px;"><i style="width:33%;"></i></div>
+        <div style="flex:1;min-height:0;overflow:hidden;">
+          <div class="grp"><span class="t">10:00</span><span class="late">просрочено</span><button class="lnk" type="button">Принять все</button></div>
+          <div class="mrow"><span class="mi"><svg width="16" height="16" aria-hidden="true"><use href="#i-caps"/></svg></span><span class="n"><b>Multilac</b><span>1 капсула</span></span><button class="st" type="button" aria-label="Принять Multilac"></button></div>
+          <div class="grp"><span class="t">14:30</span><button class="lnk" type="button">Принять все</button></div>
+          <div class="mrow"><span class="mi"><svg width="16" height="16" aria-hidden="true"><use href="#i-pill"/></svg></span><span class="n"><b>Sinupret</b><span class="mv">2 таблетки · перенесено с 10:00</span></span><button class="st mv" type="button" aria-label="Sinupret перенесён, принять"><svg width="14" height="14" aria-hidden="true"><use href="#i-clock"/></svg></button></div>
+          <div class="grp"><span class="t">16:00</span><button class="lnk" type="button">Принять все</button></div>
+          <div class="mrow"><span class="mi"><svg width="16" height="16" aria-hidden="true"><use href="#i-spray"/></svg></span><span class="n"><b>Gardimax</b><span>1 пшик</span></span><button class="st" type="button" aria-label="Принять Gardimax"></button></div>
+        </div>
+      </div>
+      <div class="cap"><span class="tn">C</span><b>Просрочено и перенесено</b></div>
+    </div>
+
+    <div style="flex:none;">
+      <div class="card" style="width:312px;height:400px;padding:16px 18px;display:flex;flex-direction:column;">
+        <div style="display:flex;align-items:center;"><span class="lbl">Лекарства · сегодня</span><span class="sm" style="margin-left:auto;">9 из 9</span></div>
+        <div class="bar" style="margin-top:8px;"><i style="width:100%;"></i></div>
+        <div style="flex:1;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:10px;text-align:center;">
+          <span class="st ok big" aria-hidden="true"><svg width="18" height="18"><use href="#i-check"/></svg></span>
+          <p style="font:600 15px 'Hanken Grotesk',sans-serif;">Все приёмы на сегодня отмечены</p>
+          <p class="sm" style="display:flex;align-items:center;gap:5px;color:var(--warn);"><svg width="14" height="14" aria-hidden="true"><use href="#i-flame"/></svg>3 дня подряд без пропусков</p>
+        </div>
+        <button type="button" style="display:flex;align-items:center;gap:6px;border:0;border-top:1px solid var(--border);background:none;padding:10px 0 0;color:var(--text-2);font:600 12.5px 'Hanken Grotesk',sans-serif;cursor:pointer;">Выполнено · 9<svg width="14" height="14" aria-hidden="true" style="margin-left:auto;"><use href="#i-down"/></svg></button>
+      </div>
+      <div class="cap"><span class="tn">D</span><b>Всё принято</b></div>
+    </div>
+
+    <div style="flex:none;">
+      <div class="card" style="width:312px;height:400px;padding:24px;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:12px;text-align:center;">
+        <p style="font:600 15px 'Hanken Grotesk',sans-serif;">Не удалось загрузить лекарства</p>
+        <button class="bs" type="button">Повторить</button>
+      </div>
+      <div class="cap"><span class="tn">E</span><b>Ошибка загрузки</b></div>
+    </div>
+  </div>
+
+  <!-- ============ FULLSCREEN DESKTOP ============ -->
+  <div class="sec"><h2>Полноэкранный режим (large)</h2><span>три вкладки · выбранный день общий для «Сегодня»</span></div>
+  <div style="margin-bottom:64px;">
+    <div class="flab"><b>desktop · сегодня</b><span>слева приёмы выбранного дня, справа выполненные и запасы</span></div>
+    <div class="ds-scope sheet" data-theme="light" style="width:1040px;height:600px;">
+      <div class="shd" style="padding:14px 20px;">
+        <span style="display:flex;color:var(--text-2);"><svg width="18" height="18" aria-hidden="true"><use href="#i-pill"/></svg></span>
+        <h3 style="flex:none;">Лекарства</h3>
+        <div class="seg" role="group" aria-label="Раздел" style="margin-left:18px;width:360px;"><button type="button" aria-pressed="true">Сегодня</button><button type="button" aria-pressed="false">Статистика</button><button type="button" aria-pressed="false">Лечение</button></div>
+        <span style="margin-left:auto;display:inline-flex;align-items:center;gap:5px;height:30px;padding:0 10px;border-radius:999px;border:1px solid var(--border);font:600 13px 'Hanken Grotesk',sans-serif;color:var(--warn);"><svg width="15" height="15" aria-hidden="true"><use href="#i-flame"/></svg>2 дня</span>
+        <button class="x" type="button" aria-label="Закрыть"><svg width="15" height="15" aria-hidden="true"><use href="#i-x"/></svg></button>
+      </div>
+      <div style="flex:1;min-height:0;display:grid;grid-template-columns:minmax(0,1fr) 340px;">
+        <div style="padding:16px 24px;overflow:hidden;">
+          <div class="days" role="group" aria-label="День">
+            <button type="button" class="done" aria-pressed="false">пт<b>12</b></button>
+            <button type="button" class="done" aria-pressed="false">сб<b>13</b></button>
+            <button type="button" class="done" aria-pressed="false">вс<b>14</b></button>
+            <button type="button" aria-pressed="false">пн<b>15</b></button>
+            <button type="button" class="done" aria-pressed="false">вт<b>16</b></button>
+            <button type="button" class="done" aria-pressed="false">чт<b>17</b></button>
+            <button type="button" aria-pressed="true">пт<b>18</b></button>
+          </div>
+          <div style="display:flex;align-items:center;margin-top:14px;"><span style="font:600 15px 'Hanken Grotesk',sans-serif;">Пятница, 18 декабря</span><span class="sm" style="margin-left:auto;">4 из 9</span></div>
+          <div class="bar" style="margin-top:8px;"><i style="width:44%;"></i></div>
+          <div class="grp" style="margin-top:16px;"><span class="t">16:00</span><button class="lnk" type="button">Принять все</button></div>
+          <div class="mrow"><span class="mi"><svg width="16" height="16" aria-hidden="true"><use href="#i-spray"/></svg></span><span class="n"><b>Gardimax</b><span>1 пшик</span></span><button class="st big" type="button" aria-label="Принять Gardimax"></button></div>
+          <div class="mrow"><span class="mi"><svg width="16" height="16" aria-hidden="true"><use href="#i-pill"/></svg></span><span class="n"><b>Sinupret</b><span>2 таблетки</span></span><button class="st big" type="button" aria-label="Принять Sinupret"></button></div>
+          <div class="grp" style="margin-top:16px;"><span class="t">22:00</span><button class="lnk" type="button">Принять все</button></div>
+          <div class="mrow"><span class="mi"><svg width="16" height="16" aria-hidden="true"><use href="#i-spray"/></svg></span><span class="n"><b>Gardimax</b><span>1 пшик</span></span><button class="st big" type="button" aria-label="Принять Gardimax"></button></div>
+          <div class="mrow"><span class="mi"><svg width="16" height="16" aria-hidden="true"><use href="#i-spray"/></svg></span><span class="n"><b>Nasonex</b><span>2 пшика</span></span><button class="st big" type="button" aria-label="Принять Nasonex"></button></div>
+          <div class="mrow"><span class="mi"><svg width="16" height="16" aria-hidden="true"><use href="#i-pill"/></svg></span><span class="n"><b>Sinupret</b><span>2 таблетки</span></span><button class="st big" type="button" aria-label="Принять Sinupret"></button></div>
+        </div>
+        <div style="border-left:1px solid var(--border);padding:18px 22px;display:flex;flex-direction:column;gap:4px;overflow:hidden;">
+          <span class="lbl">Выполнено · 4</span>
+          <div class="grp" style="margin-top:8px;"><span class="t">10:00</span></div>
+          <div class="mrow"><span class="mi"><svg width="16" height="16" aria-hidden="true"><use href="#i-spray"/></svg></span><span class="n"><b>Gardimax</b><span>1 пшик · в 10:05</span></span><button class="st ok" type="button" aria-label="Gardimax принят, изменить"><svg width="15" height="15" aria-hidden="true"><use href="#i-check"/></svg></button></div>
+          <div class="mrow"><span class="mi"><svg width="16" height="16" aria-hidden="true"><use href="#i-spray"/></svg></span><span class="n"><b>Nasonex</b><span>2 пшика · в 10:05</span></span><button class="st ok" type="button" aria-label="Nasonex принят, изменить"><svg width="15" height="15" aria-hidden="true"><use href="#i-check"/></svg></button></div>
+          <div class="mrow"><span class="mi"><svg width="16" height="16" aria-hidden="true"><use href="#i-pill"/></svg></span><span class="n"><b>Sinupret</b><span>2 таблетки · в 10:05</span></span><button class="st ok" type="button" aria-label="Sinupret принят, изменить"><svg width="15" height="15" aria-hidden="true"><use href="#i-check"/></svg></button></div>
+          <div class="mrow"><span class="mi"><svg width="16" height="16" aria-hidden="true"><use href="#i-caps"/></svg></span><span class="n"><b>Multilac</b><span>пропущено</span></span><button class="st no" type="button" aria-label="Multilac пропущен, изменить"><svg width="13" height="13" aria-hidden="true"><use href="#i-x"/></svg></button></div>
+          <span class="lbl" style="margin-top:18px;">Запасы</span>
+          <div style="display:flex;align-items:center;gap:8px;margin-top:8px;font-size:13px;"><span class="tag w" style="margin:0;">мало</span><b style="font-weight:600;">Sinupret</b><span class="sm" style="margin-left:auto;">8 таблеток · на 1 день</span></div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- ============ FULLSCREEN PHONE ============ -->
+  <div class="sec"><h2>Полноэкранный режим на телефоне</h2><span>360 × 728 · вкладки сегментом под заголовком</span></div>
+  <div style="display:flex;gap:28px;align-items:flex-start;margin-bottom:64px;">
+
+    <div style="flex:none;">
+      <div class="flab"><b>сегодня</b><span>нажатие на строку открывает приём</span></div>
+      <div class="ds-scope sheet phone" data-theme="light">
+        <div style="display:flex;align-items:center;gap:10px;padding:14px 16px 10px;">
+          <span style="flex:1;font:600 16px 'Hanken Grotesk',sans-serif;">Лекарства</span>
+          <span style="display:inline-flex;align-items:center;gap:4px;font:600 13px 'Hanken Grotesk',sans-serif;color:var(--warn);"><svg width="15" height="15" aria-hidden="true"><use href="#i-flame"/></svg>2</span>
+          <button class="x" type="button" aria-label="Закрыть"><svg width="15" height="15" aria-hidden="true"><use href="#i-x"/></svg></button>
+        </div>
+        <div style="padding:0 16px 10px;"><div class="seg" role="group" aria-label="Раздел"><button type="button" aria-pressed="true">Сегодня</button><button type="button" aria-pressed="false">Статистика</button><button type="button" aria-pressed="false">Лечение</button></div></div>
+        <div style="padding:0 10px;">
+          <div class="days" role="group" aria-label="День">
+            <button type="button" class="done" aria-pressed="false">пт<b>12</b></button>
+            <button type="button" class="done" aria-pressed="false">сб<b>13</b></button>
+            <button type="button" class="done" aria-pressed="false">вс<b>14</b></button>
+            <button type="button" aria-pressed="false">пн<b>15</b></button>
+            <button type="button" class="done" aria-pressed="false">вт<b>16</b></button>
+            <button type="button" class="done" aria-pressed="false">чт<b>17</b></button>
+            <button type="button" aria-pressed="true">пт<b>18</b></button>
+          </div>
+        </div>
+        <div style="flex:1;min-height:0;overflow:hidden;padding:0 16px;border-top:1px solid var(--border);margin-top:8px;">
+          <div class="grp"><span class="t">16:00</span><button class="lnk" type="button">Принять все</button></div>
+          <div class="mrow"><span class="mi"><svg width="16" height="16" aria-hidden="true"><use href="#i-spray"/></svg></span><span class="n"><b>Gardimax</b><span>1 пшик</span></span><button class="st big" type="button" aria-label="Принять Gardimax"></button></div>
+          <div class="mrow"><span class="mi"><svg width="16" height="16" aria-hidden="true"><use href="#i-pill"/></svg></span><span class="n"><b>Sinupret</b><span>2 таблетки</span></span><button class="st big" type="button" aria-label="Принять Sinupret"></button></div>
+          <div class="grp"><span class="t">22:00</span><button class="lnk" type="button">Принять все</button></div>
+          <div class="mrow"><span class="mi"><svg width="16" height="16" aria-hidden="true"><use href="#i-spray"/></svg></span><span class="n"><b>Gardimax</b><span>1 пшик</span></span><button class="st big" type="button" aria-label="Принять Gardimax"></button></div>
+          <div class="mrow"><span class="mi"><svg width="16" height="16" aria-hidden="true"><use href="#i-spray"/></svg></span><span class="n"><b>Nasonex</b><span>2 пшика</span></span><button class="st big" type="button" aria-label="Принять Nasonex"></button></div>
+          <div class="mrow"><span class="mi"><svg width="16" height="16" aria-hidden="true"><use href="#i-pill"/></svg></span><span class="n"><b>Sinupret</b><span>2 таблетки</span></span><button class="st big" type="button" aria-label="Принять Sinupret"></button></div>
+          <button type="button" style="display:flex;width:100%;align-items:center;gap:6px;border:0;border-top:1px solid var(--border);background:none;margin-top:10px;padding:12px 0;color:var(--text-2);font:600 13px 'Hanken Grotesk',sans-serif;cursor:pointer;">Выполнено · 4<svg width="14" height="14" aria-hidden="true" style="margin-left:auto;"><use href="#i-down"/></svg></button>
+        </div>
+      </div>
+    </div>
+
+    <div style="flex:none;">
+      <div class="flab"><b>статистика</b><span>последние 7 дней, строка = приём дня</span></div>
+      <div class="ds-scope sheet phone" data-theme="light">
+        <div style="display:flex;align-items:center;gap:10px;padding:14px 16px 10px;">
+          <span style="flex:1;font:600 16px 'Hanken Grotesk',sans-serif;">Лекарства</span>
+          <span style="display:inline-flex;align-items:center;gap:4px;font:600 13px 'Hanken Grotesk',sans-serif;color:var(--warn);"><svg width="15" height="15" aria-hidden="true"><use href="#i-flame"/></svg>2</span>
+          <button class="x" type="button" aria-label="Закрыть"><svg width="15" height="15" aria-hidden="true"><use href="#i-x"/></svg></button>
+        </div>
+        <div style="padding:0 16px 10px;"><div class="seg" role="group" aria-label="Раздел"><button type="button" aria-pressed="false">Сегодня</button><button type="button" aria-pressed="true">Статистика</button><button type="button" aria-pressed="false">Лечение</button></div></div>
+        <div style="flex:1;min-height:0;overflow:hidden;padding:4px 16px;display:flex;flex-direction:column;gap:10px;">
+          <div class="scard">
+            <h4><svg width="16" height="16" aria-hidden="true" style="color:var(--text-2);"><use href="#i-spray"/></svg>Gardimax<span>16 из 18</span></h4>
+            <div class="sgrid" style="margin-top:10px;">
+              <span class="dh">сб</span><span class="dh">вс</span><span class="dh">пн</span><span class="dh">вт</span><span class="dh">ср</span><span class="dh">чт</span><span class="dh now">пт</span>
+              <span class="c ok"><svg width="13" height="13" aria-hidden="true"><use href="#i-check"/></svg></span><span class="c ok"><svg width="13" height="13" aria-hidden="true"><use href="#i-check"/></svg></span><span class="c ok"><svg width="13" height="13" aria-hidden="true"><use href="#i-check"/></svg></span><span class="c ok"><svg width="13" height="13" aria-hidden="true"><use href="#i-check"/></svg></span><span class="c ok"><svg width="13" height="13" aria-hidden="true"><use href="#i-check"/></svg></span><span class="c ok"><svg width="13" height="13" aria-hidden="true"><use href="#i-check"/></svg></span><span class="c ok"><svg width="13" height="13" aria-hidden="true"><use href="#i-check"/></svg></span>
+              <span class="c ok"><svg width="13" height="13" aria-hidden="true"><use href="#i-check"/></svg></span><span class="c ok"><svg width="13" height="13" aria-hidden="true"><use href="#i-check"/></svg></span><span class="c ok"><svg width="13" height="13" aria-hidden="true"><use href="#i-check"/></svg></span><span class="c ok"><svg width="13" height="13" aria-hidden="true"><use href="#i-check"/></svg></span><span class="c ok"><svg width="13" height="13" aria-hidden="true"><use href="#i-check"/></svg></span><span class="c ok"><svg width="13" height="13" aria-hidden="true"><use href="#i-check"/></svg></span><span class="c pd"></span>
+              <span class="c ok"><svg width="13" height="13" aria-hidden="true"><use href="#i-check"/></svg></span><span class="c ok"><svg width="13" height="13" aria-hidden="true"><use href="#i-check"/></svg></span><span class="c no"><svg width="11" height="11" aria-hidden="true"><use href="#i-x"/></svg></span><span class="c q">?</span><span class="c ok"><svg width="13" height="13" aria-hidden="true"><use href="#i-check"/></svg></span><span class="c ok"><svg width="13" height="13" aria-hidden="true"><use href="#i-check"/></svg></span><span class="c pd"></span>
+            </div>
+          </div>
+          <div class="scard">
+            <h4><svg width="16" height="16" aria-hidden="true" style="color:var(--text-2);"><use href="#i-spray"/></svg>Nasonex<span>11 из 12</span></h4>
+            <div class="sgrid" style="margin-top:10px;">
+              <span class="dh">сб</span><span class="dh">вс</span><span class="dh">пн</span><span class="dh">вт</span><span class="dh">ср</span><span class="dh">чт</span><span class="dh now">пт</span>
+              <span class="c ok"><svg width="13" height="13" aria-hidden="true"><use href="#i-check"/></svg></span><span class="c ok"><svg width="13" height="13" aria-hidden="true"><use href="#i-check"/></svg></span><span class="c ok"><svg width="13" height="13" aria-hidden="true"><use href="#i-check"/></svg></span><span class="c ok"><svg width="13" height="13" aria-hidden="true"><use href="#i-check"/></svg></span><span class="c ok"><svg width="13" height="13" aria-hidden="true"><use href="#i-check"/></svg></span><span class="c ok"><svg width="13" height="13" aria-hidden="true"><use href="#i-check"/></svg></span><span class="c ok"><svg width="13" height="13" aria-hidden="true"><use href="#i-check"/></svg></span>
+              <span class="c ok"><svg width="13" height="13" aria-hidden="true"><use href="#i-check"/></svg></span><span class="c ok"><svg width="13" height="13" aria-hidden="true"><use href="#i-check"/></svg></span><span class="c q">?</span><span class="c ok"><svg width="13" height="13" aria-hidden="true"><use href="#i-check"/></svg></span><span class="c ok"><svg width="13" height="13" aria-hidden="true"><use href="#i-check"/></svg></span><span class="c ok"><svg width="13" height="13" aria-hidden="true"><use href="#i-check"/></svg></span><span class="c pd"></span>
+            </div>
+          </div>
+          <div class="scard">
+            <h4><svg width="16" height="16" aria-hidden="true" style="color:var(--text-2);"><use href="#i-caps"/></svg>Multilac<span>с воскресенья</span></h4>
+            <div class="sgrid" style="margin-top:10px;">
+              <span class="dh">сб</span><span class="dh">вс</span><span class="dh">пн</span><span class="dh">вт</span><span class="dh">ср</span><span class="dh">чт</span><span class="dh now">пт</span>
+              <span class="c none"></span><span class="c ok"><svg width="13" height="13" aria-hidden="true"><use href="#i-check"/></svg></span><span class="c ok"><svg width="13" height="13" aria-hidden="true"><use href="#i-check"/></svg></span><span class="c ok"><svg width="13" height="13" aria-hidden="true"><use href="#i-check"/></svg></span><span class="c ok"><svg width="13" height="13" aria-hidden="true"><use href="#i-check"/></svg></span><span class="c ok"><svg width="13" height="13" aria-hidden="true"><use href="#i-check"/></svg></span><span class="c no"><svg width="11" height="11" aria-hidden="true"><use href="#i-x"/></svg></span>
+            </div>
+          </div>
+          <p class="sm" style="display:flex;flex-wrap:wrap;gap:4px 12px;"><span>● принято</span><span>✕ пропущено</span><span style="color:var(--warn);">? не отмечено</span><span>○ впереди</span><span>· не по курсу</span></p>
+        </div>
+      </div>
+    </div>
+
+    <div style="flex:none;">
+      <div class="flab"><b>лечение</b><span>нажатие на карточку — форма лекарства</span></div>
+      <div class="ds-scope sheet phone" data-theme="light">
+        <div style="display:flex;align-items:center;gap:10px;padding:14px 16px 10px;">
+          <span style="flex:1;font:600 16px 'Hanken Grotesk',sans-serif;">Лекарства</span>
+          <span style="display:inline-flex;align-items:center;gap:4px;font:600 13px 'Hanken Grotesk',sans-serif;color:var(--warn);"><svg width="15" height="15" aria-hidden="true"><use href="#i-flame"/></svg>2</span>
+          <button class="x" type="button" aria-label="Закрыть"><svg width="15" height="15" aria-hidden="true"><use href="#i-x"/></svg></button>
+        </div>
+        <div style="padding:0 16px 10px;"><div class="seg" role="group" aria-label="Раздел"><button type="button" aria-pressed="false">Сегодня</button><button type="button" aria-pressed="false">Статистика</button><button type="button" aria-pressed="true">Лечение</button></div></div>
+        <div style="flex:1;min-height:0;overflow:hidden;padding:4px 16px;display:flex;flex-direction:column;gap:8px;">
+          <button type="button" class="med" style="text-align:left;font:inherit;color:inherit;cursor:pointer;"><span class="mi"><svg width="16" height="16" aria-hidden="true"><use href="#i-spray"/></svg></span><span class="n"><b>Gardimax</b><p>3 раза в день · 10:00, 16:00, 22:00</p><span class="tag">1 пшик</span><span class="tag">запас не задан</span></span></button>
+          <button type="button" class="med" style="text-align:left;font:inherit;color:inherit;cursor:pointer;"><span class="mi"><svg width="16" height="16" aria-hidden="true"><use href="#i-spray"/></svg></span><span class="n"><b>Nasonex</b><p>2 раза в день · 10:00, 22:00</p><span class="tag">2 пшика</span><span class="tag">запас 104 пшика</span></span></button>
+          <button type="button" class="med" style="text-align:left;font:inherit;color:inherit;cursor:pointer;"><span class="mi"><svg width="16" height="16" aria-hidden="true"><use href="#i-pill"/></svg></span><span class="n"><b>Sinupret</b><p>3 раза в день · 10:00, 16:00, 22:00 · до 31 дек.</p><span class="tag">2 таблетки</span><span class="tag w">осталось 8 · на 1 день</span></span></button>
+          <button type="button" class="med" style="text-align:left;font:inherit;color:inherit;cursor:pointer;opacity:.7;"><span class="mi"><svg width="16" height="16" aria-hidden="true"><use href="#i-caps"/></svg></span><span class="n"><b>Imurpet</b><p>3 раза в день · 09:00, 15:00, 21:00</p><span class="tag">приостановлено</span></span></button>
+        </div>
+        <div style="padding:12px 16px 16px;border-top:1px solid var(--border);"><button class="bp" type="button" style="width:100%;height:44px;"><svg width="15" height="15" aria-hidden="true"><use href="#i-plus"/></svg>Добавить лекарство</button></div>
+      </div>
+    </div>
+  </div>
+
+  <!-- ============ SHEETS ============ -->
+  <div class="sec"><h2>Приём и форма лекарства</h2><span>диалог на десктопе, полный экран на телефоне</span></div>
+  <div style="display:flex;gap:28px;align-items:flex-start;margin-bottom:64px;">
+
+    <div style="flex:none;">
+      <div class="flab"><b>приём</b><span>все лекарства одного времени · отмеченные галочкой</span></div>
+      <div class="ds-scope sheet phone" data-theme="light">
+        <div class="shd"><h3>22:00 · пятница</h3><button class="x" type="button" aria-label="Закрыть"><svg width="15" height="15" aria-hidden="true"><use href="#i-x"/></svg></button></div>
+        <div class="sbody">
+          <div style="padding:12px 0;border-bottom:1px solid var(--border);">
+            <label style="display:flex;align-items:center;gap:10px;"><span class="mi"><svg width="16" height="16" aria-hidden="true"><use href="#i-spray"/></svg></span><b style="flex:1;font:600 15px 'Hanken Grotesk',sans-serif;">Gardimax</b><span class="chk on"><svg width="13" height="13" aria-hidden="true"><use href="#i-check"/></svg></span></label>
+            <div style="display:flex;gap:8px;margin:10px 0 0 42px;"><button class="pill" type="button"><svg width="13" height="13" aria-hidden="true"><use href="#i-pen"/></svg>1 пшик</button><button class="pill dash" type="button"><svg width="13" height="13" aria-hidden="true"><use href="#i-plus"/></svg>Заметка</button></div>
+          </div>
+          <div style="padding:12px 0;border-bottom:1px solid var(--border);">
+            <label style="display:flex;align-items:center;gap:10px;"><span class="mi"><svg width="16" height="16" aria-hidden="true"><use href="#i-spray"/></svg></span><b style="flex:1;font:600 15px 'Hanken Grotesk',sans-serif;">Nasonex</b><span class="chk on"><svg width="13" height="13" aria-hidden="true"><use href="#i-check"/></svg></span></label>
+            <div style="display:flex;gap:8px;margin:10px 0 0 42px;"><button class="pill" type="button"><svg width="13" height="13" aria-hidden="true"><use href="#i-pen"/></svg>2 пшика</button><button class="pill dash" type="button"><svg width="13" height="13" aria-hidden="true"><use href="#i-plus"/></svg>Заметка</button></div>
+          </div>
+          <div style="padding:12px 0;border-bottom:1px solid var(--border);">
+            <label style="display:flex;align-items:center;gap:10px;"><span class="mi"><svg width="16" height="16" aria-hidden="true"><use href="#i-pill"/></svg></span><b style="flex:1;font:600 15px 'Hanken Grotesk',sans-serif;">Sinupret</b><span class="chk"></span></label>
+            <div style="display:flex;gap:8px;margin:10px 0 0 42px;"><button class="pill" type="button"><svg width="13" height="13" aria-hidden="true"><use href="#i-pen"/></svg>2 таблетки</button><button class="pill dash" type="button"><svg width="13" height="13" aria-hidden="true"><use href="#i-plus"/></svg>Заметка</button></div>
+          </div>
+          <div style="display:flex;align-items:center;margin-top:16px;"><span style="font:500 14px 'Hanken Grotesk',sans-serif;">Время приёма</span><span class="inp" style="margin-left:auto;width:96px;justify-content:center;font-family:'JetBrains Mono',monospace;">22:00</span></div>
+        </div>
+        <div class="sft">
+          <div style="display:grid;grid-template-columns:1fr 1fr;gap:8px;"><button class="bs" type="button"><svg width="14" height="14" aria-hidden="true"><use href="#i-x"/></svg>Пропустить (2)</button><button class="bs" type="button"><svg width="14" height="14" aria-hidden="true"><use href="#i-clock"/></svg>Перенести (2)</button></div>
+          <button class="bp" type="button" style="height:44px;"><svg width="15" height="15" aria-hidden="true"><use href="#i-check"/></svg>Подтвердить (2)</button>
+        </div>
+      </div>
+    </div>
+
+    <div style="flex:none;">
+      <div class="flab"><b>перенести</b><span>то же окно, шаг выбора времени</span></div>
+      <div class="ds-scope sheet" data-theme="light" style="width:360px;">
+        <div class="shd"><h3>Перенести на…</h3><button class="x" type="button" aria-label="Закрыть"><svg width="15" height="15" aria-hidden="true"><use href="#i-x"/></svg></button></div>
+        <div class="sbody" style="padding:14px 16px;">
+          <p class="sm" style="color:var(--text-2);">Gardimax, Nasonex — сегодня</p>
+          <div style="display:flex;flex-wrap:wrap;gap:8px;margin-top:12px;"><button class="pill" type="button">+15 мин</button><button class="pill on" type="button">+30 мин</button><button class="pill" type="button">+1 час</button><button class="pill" type="button">+2 часа</button></div>
+          <div style="display:flex;align-items:center;margin-top:14px;"><span style="font:500 14px 'Hanken Grotesk',sans-serif;">Новое время</span><span class="inp" style="margin-left:auto;width:96px;justify-content:center;font-family:'JetBrains Mono',monospace;">22:30</span></div>
+        </div>
+        <div class="sft" style="flex-direction:row;"><button class="bs" type="button" style="flex:1;">Назад</button><button class="bp" type="button" style="flex:1;">Перенести</button></div>
+      </div>
+
+      <div class="flab" style="margin-top:28px;"><b>удаление</b><span>подтверждение поверх формы</span></div>
+      <div class="ds-scope sheet" data-theme="light" style="width:360px;padding:18px;gap:10px;">
+        <h3 style="font:600 16px 'Hanken Grotesk',sans-serif;">Удалить Sinupret?</h3>
+        <p style="font-size:13.5px;line-height:1.5;color:var(--text-2);">Лекарство пропадёт из курса и статистики. Отметки о приёмах останутся в истории, но видны не будут.</p>
+        <div style="display:flex;gap:8px;justify-content:flex-end;margin-top:6px;"><button class="bs" type="button">Отмена</button><button class="bp" type="button" style="background:oklch(0.55 0.19 25);color:#fff;">Удалить</button></div>
+      </div>
+    </div>
+
+    <div style="flex:none;">
+      <div class="flab"><b>форма лекарства</b><span>добавление и правка</span></div>
+      <div class="ds-scope sheet phone" data-theme="light">
+        <div class="shd"><h3>Sinupret</h3><button class="x" type="button" aria-label="Закрыть"><svg width="15" height="15" aria-hidden="true"><use href="#i-x"/></svg></button></div>
+        <div class="sbody">
+          <label class="fld" style="margin-top:8px;"><span>Название</span><span class="inp">Sinupret</span></label>
+          <div class="fld"><span>Форма</span><div style="display:flex;flex-wrap:wrap;gap:6px;"><button class="pill on" type="button">Таблетка</button><button class="pill" type="button">Капсула</button><button class="pill" type="button">Спрей</button><button class="pill" type="button">Капли</button><button class="pill" type="button">Укол</button><button class="pill" type="button">мл</button><button class="pill" type="button">Другое</button></div></div>
+          <div class="fld"><span>Доза за приём</span><div style="display:flex;align-items:center;gap:8px;"><button class="x" type="button" aria-label="Меньше">−</button><span class="inp" style="width:64px;justify-content:center;font-family:'JetBrains Mono',monospace;">2</span><button class="x" type="button" aria-label="Больше">+</button><span class="sm" style="color:var(--text-2);">таблетки</span></div></div>
+          <div class="fld"><span>Время приёма · 3 раза в день</span><div style="display:flex;flex-wrap:wrap;gap:6px;"><button class="pill" type="button">10:00<svg width="12" height="12" aria-label="Убрать"><use href="#i-x"/></svg></button><button class="pill" type="button">16:00<svg width="12" height="12" aria-label="Убрать"><use href="#i-x"/></svg></button><button class="pill" type="button">22:00<svg width="12" height="12" aria-label="Убрать"><use href="#i-x"/></svg></button><button class="pill dash" type="button"><svg width="12" height="12" aria-hidden="true"><use href="#i-plus"/></svg>Время</button></div></div>
+          <div style="display:grid;grid-template-columns:1fr 1fr;gap:10px;"><label class="fld"><span>Начало</span><span class="inp">18.12.2026</span></label><label class="fld"><span>Окончание</span><span class="inp">31.12.2026</span></label></div>
+          <label class="fld"><span>Запас, таблеток</span><span class="inp">8</span></label>
+        </div>
+        <div class="sft">
+          <div style="display:grid;grid-template-columns:1fr 1fr;gap:8px;"><button class="bs" type="button">Приостановить</button><button class="bs" type="button" style="color:oklch(0.55 0.19 25);">Удалить</button></div>
+          <button class="bp" type="button" style="height:44px;">Сохранить</button>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- ============ REMINDERS ============ -->
+  <div class="sec"><h2>Напоминания</h2><span>push на телефон · повторяется, пока приём не отмечен</span></div>
+  <div style="display:flex;gap:28px;align-items:flex-start;margin-bottom:64px;">
+
+    <div style="flex:none;">
+      <div class="flab"><b>уведомление</b><span>одно на время приёма · заменяет прошлое</span></div>
+      <div style="width:360px;padding:18px 12px;border-radius:18px;background:#1d1f27;">
+        <div style="background:#f2f2f6;border-radius:16px;padding:12px 14px 6px;font-family:'Hanken Grotesk',sans-serif;">
+          <div style="display:flex;align-items:center;gap:7px;font:500 11.5px 'Hanken Grotesk',sans-serif;color:#5b5e69;"><span style="width:16px;height:16px;border-radius:5px;background:oklch(0.55 0.17 281);"></span>myboard · сейчас</div>
+          <p style="margin-top:6px;font:600 14px 'Hanken Grotesk',sans-serif;color:#22232a;">Пора принять лекарства · 16:00</p>
+          <p style="margin-top:2px;font:400 13px/1.4 'Hanken Grotesk',sans-serif;color:#3a3b44;">Gardimax — 1 пшик, Sinupret — 2 таблетки</p>
+          <div style="display:flex;gap:18px;margin-top:8px;border-top:1px solid #dcdde3;padding-top:4px;">
+            <button type="button" style="border:0;background:none;padding:8px 0;font:600 13px 'Hanken Grotesk',sans-serif;color:oklch(0.5 0.17 281);">Принял</button>
+            <button type="button" style="border:0;background:none;padding:8px 0;font:600 13px 'Hanken Grotesk',sans-serif;color:oklch(0.5 0.17 281);">Отложить 30 мин</button>
+          </div>
+        </div>
+      </div>
+      <div style="width:360px;margin-top:12px;display:flex;flex-direction:column;gap:6px;font:400 12.5px/1.5 'Hanken Grotesk',sans-serif;color:#5b5e69;">
+        <p><b style="color:#2a2b33;">Принял</b> — все лекарства этого времени отмечаются принятыми, уведомление закрывается.</p>
+        <p><b style="color:#2a2b33;">Отложить 30 мин</b> — приём переносится на 30 минут, напоминание придёт снова.</p>
+        <p><b style="color:#2a2b33;">Без ответа</b> — то же уведомление приходит снова с вибрацией каждые 10 минут до конца дня.</p>
+        <p>Нажатие на текст открывает борду.</p>
+      </div>
+    </div>
+
+    <div style="flex:none;">
+      <div class="flab"><b>настройки · включены</b><span>вкладка «Лечение», над списком</span></div>
+      <div class="ds-scope" data-theme="light" style="width:360px;">
+        <div class="card" style="padding:14px 16px;">
+          <div style="display:flex;align-items:center;gap:10px;"><span class="ico" style="width:34px;height:34px;border-radius:10px;"><svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M10.27 21a2 2 0 0 0 3.46 0M3.26 15.33A1 1 0 0 0 4 17h16a1 1 0 0 0 .74-1.67C19.41 13.96 18 12.5 18 8A6 6 0 0 0 6 8c0 4.5-1.41 5.96-2.74 7.33"/></svg></span><span style="flex:1;"><b style="display:block;font:600 14px 'Hanken Grotesk',sans-serif;">Напоминания включены</b><span class="sm">на этом телефоне</span></span><button class="lnk" type="button">Выключить</button></div>
+          <div style="margin-top:14px;font:600 12.5px 'Hanken Grotesk',sans-serif;color:var(--text-2);">Повторять, пока не отмечу</div>
+          <div class="seg" role="group" aria-label="Повтор" style="margin-top:6px;"><button type="button" aria-pressed="false">5 мин</button><button type="button" aria-pressed="true">10 мин</button><button type="button" aria-pressed="false">15 мин</button><button type="button" aria-pressed="false">30 мин</button></div>
+          <button class="bs" type="button" style="margin-top:12px;width:100%;">Прислать проверочное</button>
+        </div>
+      </div>
+      <div class="flab" style="margin-top:24px;"><b>настройки · выключены</b><span>разрешение спрашивается по нажатию</span></div>
+      <div class="ds-scope" data-theme="light" style="width:360px;">
+        <div class="card" style="padding:14px 16px;display:flex;align-items:center;gap:10px;">
+          <span class="ico" style="width:34px;height:34px;border-radius:10px;"><svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M10.27 21a2 2 0 0 0 3.46 0M3.26 15.33A1 1 0 0 0 4 17h16a1 1 0 0 0 .74-1.67C19.41 13.96 18 12.5 18 8A6 6 0 0 0 6 8c0 4.5-1.41 5.96-2.74 7.33"/></svg></span>
+          <span style="flex:1;"><b style="display:block;font:600 14px 'Hanken Grotesk',sans-serif;">Напоминания</b><span class="sm">пуш на этот телефон</span></span>
+          <button class="bp" type="button">Включить</button>
+        </div>
+      </div>
+    </div>
+
+    <div style="flex:none;">
+      <div class="flab"><b>нельзя включить</b><span>вместо кнопки — причина</span></div>
+      <div class="ds-scope" data-theme="light" style="width:360px;display:flex;flex-direction:column;gap:10px;">
+        <div class="card" style="padding:14px 16px;"><b style="display:block;font:600 14px 'Hanken Grotesk',sans-serif;">Уведомления запрещены</b><p class="sm" style="margin-top:3px;color:var(--text-2);">Разрешите уведомления для борды в настройках браузера, затем вернитесь сюда.</p></div>
+        <div class="card" style="padding:14px 16px;"><b style="display:block;font:600 14px 'Hanken Grotesk',sans-serif;">Нужна установленная борда</b><p class="sm" style="margin-top:3px;color:var(--text-2);">На iPhone пуш работает только у борды, добавленной на экран «Домой».</p></div>
+        <div class="card" style="padding:14px 16px;"><b style="display:block;font:600 14px 'Hanken Grotesk',sans-serif;">Пуш не настроен на сервере</b><p class="sm" style="margin-top:3px;color:var(--text-2);">Напоминания появятся, когда администратор добавит ключи.</p></div>
+      </div>
+      <div class="flab" style="margin-top:24px;"><b>в карточке</b><span>значок в заголовке, если пуш выключен</span></div>
+      <div class="ds-scope" data-theme="light" style="width:360px;">
+        <div class="card" style="padding:10px 14px;display:flex;align-items:center;gap:8px;"><span class="lbl">Лекарства · сегодня</span><span class="tag w" style="margin:0 0 0 auto;">без напоминаний</span></div>
+      </div>
+    </div>
+  </div>
+
+  <!-- ============ FLOW NOTES ============ -->
+  <div class="sec"><h2>Заметки по флоу</h2></div>
+  <div style="display:flex;gap:14px;max-width:1500px;margin-bottom:24px;">
+    <div class="ncard" style="flex:1;"><h3>Свой курс у каждого</h3><p>Лекарства и отметки хранятся отдельно для каждого аккаунта борды. Два человека с одной карточкой на борде видят каждый свой курс.</p></div>
+    <div class="ncard" style="flex:1;"><h3>Кружок — быстрая отметка</h3><p>Нажатие на пустой кружок отмечает «принято» с плановой дозой и временем. Нажатие на отмеченный — отменяет. Нажатие на строку открывает приём: доза, заметка, время, пропуск или перенос.</p></div>
+    <div class="ncard" style="flex:1;"><h3>Просрочено и «?»</h3><p>Приём, время которого прошло, а отметки нет, помечается «просрочено». В статистике прошедший день без отметки — «?»: его можно отметить задним числом, выбрав день во вкладке «Сегодня».</p></div>
+    <div class="ncard" style="flex:1;"><h3>Перенос</h3><p>Перенесённый приём переезжает в группу нового времени и остаётся непринятым до отметки; рядом видно, откуда он перенесён. Переносить можно только в пределах дня.</p></div>
+  </div>
+  <div style="display:flex;gap:14px;max-width:1500px;margin-bottom:64px;">
+    <div class="ncard" style="flex:1;"><h3>Запас</h3><p>Необязателен. Если задан, каждое «принято» списывает дозу, отмена возвращает. «Мало», когда запаса меньше чем на 3 дня.</p></div>
+    <div class="ncard" style="flex:1;"><h3>Серия</h3><p>Огонёк — дни подряд, в которые все приёмы отмечены «принято». Сегодняшний день засчитывается, когда отмечен последний приём.</p></div>
+    <div class="ncard" style="flex:1;"><h3>Пауза и окончание</h3><p>Приостановленное лекарство не попадает в приёмы с дня паузы. После даты окончания курса — тоже. В статистике такие дни — точка.</p></div>
+    <div class="ncard" style="flex:1;"><h3>Напоминания</h3><p>Пуш включается на каждом телефоне отдельно и приходит только владельцу курса. Повторяется с выбранным интервалом, пока приём не отмечен, перенесён или пропущен, и не дольше конца дня.</p></div>
+  </div>
+
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script>
+class Component extends DCLogic {
+  renderVals() { return {}; }
+}
+</script>
+</body>
+</html>

@@ -99,6 +99,12 @@
       "title": "13 Виджет — Питание",
       "name": "13 Виджет — Питание",
       "kind": "page"
+    },
+    {
+      "path": "14 Виджет - Лекарства.dc.html",
+      "title": "14 Виджет — Лекарства",
+      "name": "14 Виджет — Лекарства",
+      "kind": "page"
     }
   ],
   "migratorVersion": "artifact-migrator (claude-design-backend 1a1b12dd776d)",
