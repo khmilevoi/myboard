@@ -1,0 +1,599 @@
+/* The «Лекарства» card (design page 14). The design's `--accent` is the code's `--primary`,
+   `--on-accent` is `--primary-foreground`, `--surface-2` is `--secondary`, `--text-2` is
+   `--text-dim` and `--bg` is `--background`. The design system has no warning colour yet, so the
+   design's `--warn` / `--warn-soft` are scoped to this widget (`.tokens`, also on its sheets). */
+
+.tokens {
+  --warn: oklch(0.52 0.13 55);
+  --warn-soft: oklch(0.96 0.035 75);
+}
+
+:global(:root[data-theme='dark']) .tokens {
+  --warn: oklch(0.78 0.12 70);
+  --warn-soft: oklch(0.32 0.05 70);
+}
+
+.widget {
+  position: relative;
+  block-size: 100%;
+  font-family: var(--font-ui);
+  color: var(--text);
+  font-variant-numeric: tabular-nums;
+}
+
+.widget button {
+  font-family: var(--font-ui);
+}
+
+/* ---- not-ready states ---- */
+
+.center {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 12px;
+  block-size: 100%;
+  padding: 24px;
+  overflow: hidden;
+  text-align: center;
+}
+
+.note {
+  margin: 0;
+  font-size: 13px;
+  line-height: 1.5;
+  color: var(--text-dim);
+  max-inline-size: 240px;
+  text-wrap: pretty;
+}
+
+.emptyTitle {
+  margin: 0;
+  font-size: 15px;
+  font-weight: 600;
+}
+
+.emptyIcon {
+  display: grid;
+  place-items: center;
+  inline-size: 52px;
+  block-size: 52px;
+  border-radius: 13px;
+  background: var(--accent-soft);
+  color: var(--primary);
+}
+
+.skeleton {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  block-size: 100%;
+  padding: 16px 18px;
+  overflow: hidden;
+}
+
+.sk {
+  display: block;
+  border-radius: 6px;
+  background: var(--secondary);
+}
+
+/* ---- buttons ---- */
+
+.primary,
+.secondary {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  min-block-size: 38px;
+  padding: 0 16px;
+  border-radius: 10px;
+  font-family: var(--font-ui);
+  font-size: 13px;
+  font-weight: 600;
+  white-space: nowrap;
+  cursor: pointer;
+}
+
+.primary {
+  border: 0;
+  background: var(--primary);
+  color: var(--primary-foreground);
+}
+
+.secondary {
+  border: 1px solid var(--border);
+  background: var(--surface);
+  color: var(--text);
+}
+
+.primary svg,
+.secondary svg {
+  inline-size: 15px;
+  block-size: 15px;
+  flex: none;
+}
+
+.primary:disabled,
+.secondary:disabled {
+  opacity: 0.5;
+  cursor: default;
+}
+
+.primary:focus-visible,
+.secondary:focus-visible,
+.link:focus-visible,
+.status:focus-visible,
+.rowMain:focus-visible,
+.doneToggle:focus-visible {
+  outline: 2px solid var(--ring);
+  outline-offset: 2px;
+}
+
+.link {
+  flex: none;
+  padding: 0;
+  border: 0;
+  background: none;
+  color: var(--primary);
+  font-size: 12.5px;
+  font-weight: 600;
+  white-space: nowrap;
+  cursor: pointer;
+}
+
+/* ---- card header and progress ---- */
+
+.header {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  min-block-size: 30px;
+}
+
+.label {
+  flex: 1;
+  min-inline-size: 0;
+  margin: 0;
+  overflow: hidden;
+  font-family: var(--font-mono);
+  font-size: 11px;
+  font-weight: 500;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+  color: var(--text-3);
+}
+
+.count {
+  flex: none;
+  font-size: 12.5px;
+  color: var(--text-3);
+  white-space: nowrap;
+}
+
+.tag,
+.tagWarn {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  flex: none;
+  padding: 2px 6px;
+  border: 1px solid var(--border);
+  border-radius: 6px;
+  background: var(--secondary);
+  color: var(--text-dim);
+  font-size: 11px;
+  font-weight: 600;
+  line-height: 1.35;
+  white-space: nowrap;
+}
+
+.tagWarn {
+  border-color: transparent;
+  background: var(--warn-soft);
+  color: var(--warn);
+}
+
+.controls {
+  flex: none;
+}
+
+/* «без напоминаний»: the words where the header has room for them, the crossed bell where it has
+   not (a compact card: its header is under 270px; a phone's standard card has 278px). */
+.header {
+  container-type: inline-size;
+}
+
+.offTag svg {
+  display: none;
+  inline-size: 12px;
+  block-size: 12px;
+}
+
+@container (max-width: 270px) {
+  .offTag svg {
+    display: block;
+  }
+
+  /* Still read out: hidden visually only. */
+  .offText {
+    position: absolute;
+    inline-size: 1px;
+    block-size: 1px;
+    overflow: hidden;
+    clip-path: inset(50%);
+    white-space: nowrap;
+  }
+}
+
+.progress {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  margin-block-start: 8px;
+}
+
+.bar {
+  flex: 1;
+  block-size: 5px;
+  overflow: hidden;
+  border: 1px solid var(--border);
+  border-radius: 999px;
+  background: var(--secondary);
+}
+
+.bar > i {
+  display: block;
+  block-size: 100%;
+  border-radius: 999px;
+  background: var(--primary);
+  transition: inline-size 0.2s var(--ease);
+}
+
+/* ---- dose rows ---- */
+
+.groups {
+  display: flex;
+  flex-direction: column;
+}
+
+.group {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin: 14px 0 6px;
+}
+
+.groupTime {
+  font-family: var(--font-mono);
+  font-size: 13px;
+  font-weight: 600;
+}
+
+.late {
+  padding: 2px 7px;
+  border-radius: 6px;
+  background: var(--warn-soft);
+  color: var(--warn);
+  font-size: 11px;
+  font-weight: 600;
+}
+
+.group .link {
+  margin-inline-start: auto;
+}
+
+.rows {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.row {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 3px 0;
+}
+
+.rowMain {
+  display: flex;
+  flex: 1;
+  align-items: center;
+  gap: 10px;
+  min-inline-size: 0;
+  min-block-size: 44px;
+  padding: 0;
+  border: 0;
+  border-radius: 10px;
+  background: none;
+  color: inherit;
+  text-align: start;
+  cursor: pointer;
+}
+
+.rowMain:disabled {
+  cursor: default;
+}
+
+.tile {
+  display: grid;
+  place-items: center;
+  flex: none;
+  inline-size: 32px;
+  block-size: 32px;
+  border: 1px solid var(--border);
+  border-radius: 10px;
+  background: var(--secondary);
+  color: var(--text-dim);
+}
+
+.tile svg {
+  inline-size: 16px;
+  block-size: 16px;
+}
+
+.rowText {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  min-inline-size: 0;
+}
+
+.rowText > b {
+  overflow: hidden;
+  font-size: 14px;
+  font-weight: 600;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+
+.rowText > span {
+  overflow: hidden;
+  font-size: 12.5px;
+  color: var(--text-dim);
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+
+.rowText > span[data-moved] {
+  color: var(--warn);
+}
+
+/* The circle: an empty ring, a filled check, a muted cross, a dashed clock. 44px of touch target
+   around the drawn 30px ring. */
+.status {
+  position: relative;
+  display: inline-grid;
+  place-items: center;
+  flex: none;
+  inline-size: 30px;
+  block-size: 30px;
+  padding: 0;
+  border: 2px solid var(--border-strong);
+  border-radius: 999px;
+  background: transparent;
+  color: var(--text-3);
+  cursor: pointer;
+}
+
+.status::before {
+  position: absolute;
+  inset: -7px;
+  content: '';
+}
+
+.status svg {
+  inline-size: 15px;
+  block-size: 15px;
+}
+
+.status[data-big] {
+  inline-size: 36px;
+  block-size: 36px;
+}
+
+.status[data-big] svg {
+  inline-size: 18px;
+  block-size: 18px;
+}
+
+.status[data-state='ok'] {
+  border-color: var(--primary);
+  background: var(--primary);
+  color: var(--primary-foreground);
+}
+
+.status[data-state='no'] {
+  border-color: var(--border);
+  background: var(--secondary);
+  color: var(--text-dim);
+}
+
+.status[data-state='moved'] {
+  border-style: dashed;
+  border-color: var(--warn);
+  color: var(--warn);
+}
+
+.doneToggle {
+  display: flex;
+  flex: none;
+  align-items: center;
+  gap: 6px;
+  inline-size: 100%;
+  min-block-size: 40px;
+  padding: 4px 0 0;
+  border: 0;
+  border-block-start: 1px solid var(--border);
+  background: none;
+  color: var(--text-dim);
+  font-size: 12.5px;
+  font-weight: 600;
+  cursor: pointer;
+}
+
+.doneToggle svg {
+  inline-size: 15px;
+  block-size: 15px;
+  transition: rotate 0.15s var(--ease);
+}
+
+.doneToggle svg[data-open] {
+  rotate: 180deg;
+}
+
+.allDone {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 10px;
+  padding: 12px 0;
+  text-align: center;
+}
+
+.allDoneTitle {
+  margin: 0;
+  font-size: 15px;
+  font-weight: 600;
+}
+
+.streakLine {
+  display: flex;
+  align-items: center;
+  gap: 5px;
+  margin: 0;
+  font-size: 12.5px;
+  color: var(--warn);
+}
+
+.streakLine svg {
+  inline-size: 14px;
+  block-size: 14px;
+}
+
+.failure {
+  margin: 6px 0 0;
+  font-size: 12.5px;
+  font-weight: 600;
+  color: var(--destructive);
+}
+
+.empty {
+  margin: auto 0;
+  padding: 12px 0;
+  font-size: 13px;
+  color: var(--text-dim);
+  text-align: center;
+}
+
+/* ---- tiers ---- */
+
+.tiny {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  block-size: 100%;
+  padding: 16px;
+  overflow: hidden;
+  text-align: center;
+}
+
+.tinyLabel {
+  font-family: var(--font-mono);
+  font-size: 11px;
+  font-weight: 500;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  color: var(--text-3);
+}
+
+.big {
+  font-family: var(--font-mono);
+  font-size: 30px;
+  font-weight: 500;
+  letter-spacing: -0.03em;
+  line-height: 1;
+}
+
+.small {
+  font-size: 12.5px;
+  color: var(--text-3);
+}
+
+.tinyDone {
+  color: var(--primary);
+}
+
+.tinyDone svg {
+  inline-size: 30px;
+  block-size: 30px;
+}
+
+.compact,
+.standard {
+  display: flex;
+  flex-direction: column;
+  block-size: 100%;
+  padding: 14px 16px 16px;
+  overflow: hidden;
+}
+
+.next {
+  display: flex;
+  align-items: baseline;
+  gap: 8px;
+  margin-block-start: 14px;
+}
+
+.nextTime {
+  font-family: var(--font-mono);
+  font-size: 22px;
+  font-weight: 500;
+  letter-spacing: -0.03em;
+  line-height: 1;
+}
+
+.nextTime[data-late] {
+  color: var(--warn);
+}
+
+.nextNames {
+  margin: 6px 0 0;
+  overflow: hidden;
+  display: -webkit-box;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+  font-size: 14px;
+  font-weight: 600;
+  line-height: 1.35;
+}
+
+.compact .primary {
+  inline-size: 100%;
+  margin-block-start: auto;
+}
+
+.compact .allDone {
+  gap: 6px;
+}
+
+.list {
+  flex: 1;
+  min-block-size: 0;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  scrollbar-width: thin;
+}
+
+.standard .doneToggle {
+  margin-block-start: 6px;
+}
