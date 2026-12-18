@@ -1,3 +1,4 @@
+import { BOARD_PATH } from '@shared/app-paths'
 import type { HttpLike } from '@shared/http/client'
 import { PushConfigSchema, type PushSubscriptionBody } from '@shared/push/contract'
 import * as errore from 'errore'
@@ -42,10 +43,11 @@ export type PushEnvironment = {
   supported(): boolean
   permission(): NotificationPermission
   requestPermission(): Promise<NotificationPermission>
-  /** The board's service worker push manager, or `null` when no worker controls the board. */
+  /** The board's service worker push manager, or `null` when the board has no active worker. */
   pushManager(): Promise<PushManagerLike | null>
 }
 
+/** How long a still-installing board worker is waited for before push reports `unsupported`. */
 const SERVICE_WORKER_WAIT_MS = 3_000
 
 function isIos(nav: Navigator): boolean {
@@ -61,7 +63,9 @@ function isStandalone(): boolean {
   return legacy || window.matchMedia('(display-mode: standalone)').matches
 }
 
-export function makeBrowserPushEnvironment(): PushEnvironment {
+export function makeBrowserPushEnvironment({
+  workerWaitMs = SERVICE_WORKER_WAIT_MS,
+}: { workerWaitMs?: number } = {}): PushEnvironment {
   return {
     supported() {
       if (typeof window === 'undefined' || typeof navigator === 'undefined') return false
@@ -73,18 +77,36 @@ export function makeBrowserPushEnvironment(): PushEnvironment {
     permission: () => Notification.permission,
     requestPermission: () => Notification.requestPermission(),
     async pushManager() {
-      const container = navigator.serviceWorker
-      const registered = await container.getRegistration().catch(() => undefined)
-      // `ready` never settles without a worker (vite dev), so it only gets a short wait.
-      const registration =
-        registered ??
-        (await Promise.race([
-          container.ready.catch(() => undefined),
-          new Promise<undefined>((resolve) => setTimeout(resolve, SERVICE_WORKER_WAIT_MS)),
-        ]))
+      const registration = await activeBoardRegistration(navigator.serviceWorker, workerWaitMs)
       return registration?.pushManager ?? null
     },
   }
+}
+
+/**
+ * The board's own registration, from any page of the origin. A widget app at `/w/…/` lies outside
+ * the board's scope, so `getRegistration()` and `ready` would answer with nothing there (or with the
+ * retired worker at `/`, which `getRegistration` matches as a prefix). `subscribe` needs an active
+ * worker, so one still installing — the first visit after a release — gets up to `waitMs`.
+ */
+export async function activeBoardRegistration(
+  container: ServiceWorkerContainer,
+  waitMs: number,
+): Promise<ServiceWorkerRegistration | undefined> {
+  const found = await container.getRegistration(BOARD_PATH).catch(() => undefined)
+  if (!found || new URL(found.scope).pathname !== BOARD_PATH) return undefined
+  if (found.active) return found
+  const worker = found.installing ?? found.waiting
+  if (!worker) return undefined
+  await new Promise<void>((resolve) => {
+    const timer = setTimeout(resolve, waitMs)
+    worker.addEventListener('statechange', () => {
+      if (worker.state !== 'activated' && worker.state !== 'redundant') return
+      clearTimeout(timer)
+      resolve()
+    })
+  })
+  return found.active ? found : undefined
 }
 
 /** A VAPID public key (base64url) as the bytes `pushManager.subscribe` takes. */

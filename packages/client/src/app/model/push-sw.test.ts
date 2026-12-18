@@ -75,7 +75,7 @@ const reminder = {
   tag: 'medications:09:00',
   renotify: true,
   requireInteraction: true,
-  url: '/?widget=medications',
+  url: '/board/?widget=medications',
   actions: [
     { id: 'taken', title: 'Принял' },
     { id: 'snooze', title: 'Отложить 30 мин' },
@@ -173,20 +173,69 @@ describe('push-sw.js', () => {
       notification: { data: options.data, close },
     })
     expect(close).not.toHaveBeenCalled()
-    expect(worker.opened).toEqual([`${ORIGIN}/?widget=medications`])
+    expect(worker.opened).toEqual([`${ORIGIN}/board/?widget=medications`])
   })
 
   it('focuses an open board window on a body click', async () => {
-    const worker = loadWorker({ windows: [{ url: `${ORIGIN}/` }] })
+    const worker = loadWorker({ windows: [{ url: `${ORIGIN}/board/` }] })
     const { options, close } = await shownNotification(worker)
     await worker.dispatch('notificationclick', {
       action: '',
       notification: { data: options.data, close },
     })
     expect(close).toHaveBeenCalled()
-    expect(worker.focused).toEqual([`${ORIGIN}/`])
-    expect(worker.windows[0]!.navigate).toHaveBeenCalledWith(`${ORIGIN}/?widget=medications`)
+    expect(worker.focused).toEqual([`${ORIGIN}/board/`])
+    expect(worker.windows[0]!.navigate).toHaveBeenCalledWith(`${ORIGIN}/board/?widget=medications`)
     expect(worker.requests.some((request) => request.init?.method === 'POST')).toBe(false)
+  })
+
+  it('never takes over a widget app window for a board notification', async () => {
+    const worker = loadWorker({
+      windows: [{ url: `${ORIGIN}/w/passport-checker/abc/` }, { url: `${ORIGIN}/board/` }],
+    })
+    const { options, close } = await shownNotification(worker)
+    await worker.dispatch('notificationclick', {
+      action: '',
+      notification: { data: options.data, close },
+    })
+    expect(worker.focused).toEqual([`${ORIGIN}/board/`])
+    expect(worker.windows[0]!.navigate).not.toHaveBeenCalled()
+  })
+
+  it('opens a new board window when only a widget app is open', async () => {
+    const worker = loadWorker({ windows: [{ url: `${ORIGIN}/w/passport-checker/abc/` }] })
+    const { options, close } = await shownNotification(worker)
+    await worker.dispatch('notificationclick', {
+      action: '',
+      notification: { data: options.data, close },
+    })
+    expect(worker.focused).toEqual([])
+    expect(worker.opened).toEqual([`${ORIGIN}/board/?widget=medications`])
+  })
+
+  it('opens a widget app notification in that widget app', async () => {
+    const worker = loadWorker({
+      windows: [{ url: `${ORIGIN}/board/` }, { url: `${ORIGIN}/w/passport-checker/abc/` }],
+    })
+    const { options, close } = await shownNotification(worker, {
+      ...reminder,
+      url: '/w/passport-checker/abc/?launch=app',
+    })
+    await worker.dispatch('notificationclick', {
+      action: '',
+      notification: { data: options.data, close },
+    })
+    expect(worker.focused).toEqual([`${ORIGIN}/w/passport-checker/abc/`])
+  })
+
+  it('sends a notification naming the old root `/` to the board', async () => {
+    const worker = loadWorker()
+    const { options, close } = await shownNotification(worker, { ...reminder, url: '/' })
+    await worker.dispatch('notificationclick', {
+      action: '',
+      notification: { data: options.data, close },
+    })
+    expect(worker.opened).toEqual([`${ORIGIN}/board/`])
   })
 
   it('re-registers a rotated subscription', async () => {

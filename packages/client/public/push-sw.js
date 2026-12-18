@@ -4,7 +4,8 @@
  *
  * The payload is a `PushNotification` (packages/shared/push/contract.ts, whose header comment is
  * the authority on the click behaviour implemented here):
- * - a click on the body focuses an open board window, or opens `url`;
+ * - a click on the body focuses a window of the app `url` belongs to (the board, or a widget app),
+ *   or opens `url`;
  * - a click on an action button posts the action to the widget or module that sent it, as the
  *   device's own session, and closes the notification; when that request fails, `url` is opened
  *   so the owner can act in the app instead.
@@ -16,6 +17,9 @@ var PUSH_MODULE_TARGET_PREFIX = 'module:'
 var CSRF_HEADER = 'x-requested-with'
 var CSRF_HEADER_VALUE = 'MyBoard'
 var FALLBACK_ICON = '/pwa-icon-192.png'
+// Mirrors BOARD_PATH (packages/shared/app-paths.ts): this file has no build step to import it.
+var BOARD_PATH = '/board/'
+var WIDGET_APP_SCOPE = /^\/w\/[^/]+\/[^/]+\//
 
 var iconPromise = null
 
@@ -56,6 +60,23 @@ function isString(value, max) {
   return typeof value === 'string' && value.length <= max
 }
 
+/**
+ * `/` belongs to no installed app (the board moved to `/board/`), so Android would open it in the
+ * browser. Notifications sent before the move, and any sender still naming `/`, go to the board.
+ */
+function inAppScope(url) {
+  if (url === '/' || url.charAt(1) === '?' || url.charAt(1) === '#') {
+    return BOARD_PATH + url.slice(1)
+  }
+  return url
+}
+
+/** The scope of the installed app a same-origin path belongs to: a widget app's, or the board's. */
+function appScopeOf(pathname) {
+  var widget = WIDGET_APP_SCOPE.exec(pathname)
+  return widget ? widget[0] : BOARD_PATH
+}
+
 /** Minimal shape check: the server validated the payload; this only keeps a bad one harmless. */
 function readNotification(data) {
   var raw = null
@@ -94,7 +115,7 @@ function readNotification(data) {
     tag: isString(raw.tag, 128) && raw.tag !== '' ? raw.tag : 'myboard',
     renotify: raw.renotify === true,
     requireInteraction: raw.requireInteraction === true,
-    url: url ? raw.url : '/board/',
+    url: url ? inAppScope(raw.url) : BOARD_PATH,
     actions: actions,
     onAction: validTarget ? onAction : null,
   }
@@ -118,25 +139,33 @@ self.addEventListener('push', function (event) {
   )
 })
 
-/** Focuses a board window (navigating it to `url`), or opens a new one. */
-function openBoard(url) {
-  var target = new URL(url, self.location.origin).href
+/**
+ * Focuses a window of the app `url` belongs to (navigating it to `url`), or opens a new one. Only
+ * a window inside that app's scope will do: a widget app's window navigated to the board would
+ * show the board out of scope, under the browser toolbar, in the wrong app.
+ */
+function openInApp(url) {
+  var target = new URL(url, self.location.origin)
+  var scope = appScopeOf(target.pathname)
+  var href = target.href
   return self.clients
     .matchAll({ type: 'window', includeUncontrolled: true })
     .then(function (windows) {
       for (var i = 0; i < windows.length; i += 1) {
         var client = windows[i]
-        if (new URL(client.url).origin !== self.location.origin || !('focus' in client)) continue
+        var at = new URL(client.url)
+        if (at.origin !== self.location.origin || !('focus' in client)) continue
+        if (at.pathname.indexOf(scope) !== 0) continue
         return client.focus().then(function (focused) {
-          if (focused && focused.url !== target && 'navigate' in focused) {
-            return focused.navigate(target).catch(function () {
+          if (focused && focused.url !== href && 'navigate' in focused) {
+            return focused.navigate(href).catch(function () {
               return focused
             })
           }
           return focused
         })
       }
-      return self.clients.openWindow(target)
+      return self.clients.openWindow(href)
     })
 }
 
@@ -179,7 +208,7 @@ function runAction(notification, actionId) {
 self.addEventListener('notificationclick', function (event) {
   var shown = event.notification
   var notification = shown.data || {}
-  var url = typeof notification.url === 'string' ? notification.url : '/'
+  var url = typeof notification.url === 'string' ? notification.url : BOARD_PATH
   var actionId = event.action
   var known =
     actionId &&
@@ -190,7 +219,7 @@ self.addEventListener('notificationclick', function (event) {
 
   if (!known) {
     shown.close()
-    event.waitUntil(openBoard(url))
+    event.waitUntil(openInApp(url))
     return
   }
 
@@ -200,7 +229,7 @@ self.addEventListener('notificationclick', function (event) {
         shown.close()
         return undefined
       }
-      return openBoard(url)
+      return openInApp(url)
     }),
   )
 })
