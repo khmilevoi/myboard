@@ -47,6 +47,21 @@ export class LocalIoError extends errore.createTaggedError({ name: 'LocalIoError
   readonly code = 'local_io'
 }
 
+/**
+ * The software authenticator refused the board's WebAuthn options: `unsupported_algorithm` (no
+ * ES256 offered), `rp_mismatch` (rpId is not the board's host or a parent domain of it),
+ * `credential_not_allowed` (the board asked for credentials that are not ours), `invalid_origin`,
+ * `invalid_key` (the stored private key cannot sign). Exit 1.
+ */
+export class AuthenticatorError extends errore.createTaggedError({ name: 'AuthenticatorError' }) {
+  readonly code: string
+
+  constructor(args: { code: string; message: string; cause?: unknown }) {
+    super({ message: args.message, cause: args.cause })
+    this.code = args.code
+  }
+}
+
 /** A handler threw instead of returning an error value: a bug, reported rather than crashing. */
 export class UnexpectedError extends errore.createTaggedError({ name: 'UnexpectedError' }) {
   readonly code = 'internal'

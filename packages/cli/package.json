@@ -17,6 +17,7 @@
     "typecheck": "tsc --noEmit -p tsconfig.json"
   },
   "devDependencies": {
+    "@simplewebauthn/server": "^13.3.2",
     "@types/node": "catalog:",
     "errore": "catalog:",
     "esbuild": "^0.28.1",

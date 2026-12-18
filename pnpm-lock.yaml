@@ -164,6 +164,9 @@ importers:
 
   packages/cli:
     devDependencies:
+      '@simplewebauthn/server':
+        specifier: ^13.3.2
+        version: 13.3.2
       '@types/node':
         specifier: 'catalog:'
         version: 26.1.1
