@@ -1,11 +1,16 @@
+import type { HttpLike } from '@shared/http/client'
 import * as errore from 'errore'
 
+import { ApiClient } from './api/api-client'
 import { parseCliArgs, type Command, type CommandName, type PayloadSource } from './args'
+import { signInWithCredential } from './auth/sign-in'
 import { readTextFile, type JsonValue } from './config/files'
-import { myboardHome } from './config/paths'
+import { boardDir, myboardHome } from './config/paths'
 import { readCliConfig, resolveBoardTarget, type BoardTarget } from './config/profiles'
 import { exitCodeFor, LocalIoError, UnexpectedError, UsageError } from './errors'
+import { makeCliHttp, userAgentFor } from './http/cli-http'
 import { writeError, writeText, type OutputSink } from './output'
+import { BoardStore } from './session/store'
 import { CLI_VERSION } from './version'
 
 /** Everything the CLI touches outside its own code, so tests can run it in-process. */
@@ -22,9 +27,15 @@ export type CliIo = OutputSink & {
 /** What a command handler gets besides its parsed command. */
 export type CommandContext = {
   io: CliIo
-  /** `~/.myboard` or `MYBOARD_HOME`. */
-  home: string
   target: BoardTarget
+  /** The board's passkey and cookies under `~/.myboard/boards/<name>/`. */
+  store: BoardStore
+  /** The raw transport, for the login flows that run the auth ceremonies themselves. */
+  http: HttpLike
+  /** The session-aware API: normalized errors, automatic re-login on 401. */
+  api: ApiClient
+  /** Writes the cookie jar back when a response changed it; `runCli` calls it after every command. */
+  persist(): Promise<Error | void>
 }
 
 export type CommandHandler<N extends CommandName> = (
@@ -91,6 +102,43 @@ export async function readPayload(
   return parseJson(text, source.path)
 }
 
+/** Builds the per-board context: stored jar and passkey, the HTTP transport and the API client. */
+export async function makeCommandContext(
+  target: BoardTarget,
+  io: CliIo,
+): Promise<Error | CommandContext> {
+  const store = new BoardStore(boardDir(myboardHome(io.env, io.homeDir), target.name))
+
+  const jar = await store.readJar()
+  if (jar instanceof Error) return jar
+  const credential = await store.readCredential()
+  if (credential instanceof Error) return credential
+
+  const http = makeCliHttp({
+    baseUrl: target.url,
+    jar,
+    fetch: io.fetch,
+    userAgent: userAgentFor(io.hostname),
+  })
+  const relogin =
+    credential === null
+      ? null
+      : () => signInWithCredential({ http, credential, origin: target.origin })
+  const api = new ApiClient({ http, relogin })
+
+  return {
+    io,
+    target,
+    store,
+    http,
+    api,
+    persist: async () => {
+      if (!jar.changed) return
+      return store.writeJar(jar)
+    },
+  }
+}
+
 function fail(io: CliIo, error: Error) {
   writeError(io, error)
   return exitCodeFor(error)
@@ -126,16 +174,23 @@ export async function runCli(
     )
   }
 
-  const home = myboardHome(io.env, io.homeDir)
-  const config = await readCliConfig(home)
+  const config = await readCliConfig(myboardHome(io.env, io.homeDir))
   if (config instanceof Error) return fail(io, config)
 
   const target = resolveBoardTarget({ flag: parsed.board, env: io.env.MYBOARD_BOARD, config })
   if (target instanceof Error) return fail(io, target)
 
-  const result = await handler(command, { io, home, target }).catch(
+  const context = await makeCommandContext(target, io)
+  if (context instanceof Error) return fail(io, context)
+
+  const result = await handler(command, context).catch(
     (e) => new UnexpectedError({ message: e instanceof Error ? e.message : String(e), cause: e }),
   )
+  // A failed command may still have been given a fresh session cookie (a re-login before a 4xx).
+  const persisted = await context.persist()
+  // The command's own error wins: stderr carries exactly one error line, and a jar that could not
+  // be saved only costs one extra re-login next time.
   if (result instanceof Error) return fail(io, result)
+  if (persisted instanceof Error) return fail(io, persisted)
   return 0
 }

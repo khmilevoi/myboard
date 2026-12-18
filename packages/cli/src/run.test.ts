@@ -5,9 +5,13 @@ import path from 'node:path'
 
 import { afterEach, describe, expect, it } from 'vitest'
 
+import { ApiClient } from './api/api-client'
+import { boardDir } from './config/paths'
 import { ApiError, LocalIoError, NotSignedInError, TransportError, UsageError } from './errors'
 import { readPayload, runCli, type CliIo, type CommandHandlers } from './run'
+import { BoardStore } from './session/store'
 import { CLI_VERSION } from './version'
+import { makeLoginOptions, makeVerifiedCredential } from './webauthn/test-credential'
 
 type FakeIo = CliIo & { out: string[]; err: string[] }
 
@@ -113,12 +117,14 @@ describe('runCli', () => {
     expect(parseErrorLine(io).error).toEqual({ code: 'internal', message: 'boom' })
   })
 
-  it('hands the handler its command and the resolved board target', async () => {
+  it('hands the handler its command, the resolved board target and its board context', async () => {
     const io = makeFakeIo({ env: { MYBOARD_HOME: '/nowhere-myboard', MYBOARD_BOARD: 'dev' } })
     const seen: unknown[] = []
     const handlers: CommandHandlers = {
       'board-add': async (command, context) => {
-        seen.push(command, context.target, context.home)
+        seen.push(command, context.target)
+        expect(context.store).toBeInstanceOf(BoardStore)
+        expect(context.api).toBeInstanceOf(ApiClient)
         context.io.stdout('done\n')
       },
     }
@@ -130,7 +136,6 @@ describe('runCli', () => {
         url: 'https://board-dev.iiskelo.com',
         origin: 'https://board-dev.iiskelo.com',
       },
-      '/nowhere-myboard',
     ])
     expect(io.out).toEqual(['done\n'])
   })
@@ -189,5 +194,143 @@ describe('readPayload', () => {
     expect(result).toBeInstanceOf(UsageError)
     if (!(result instanceof UsageError)) return
     expect(result.code).toBe('invalid_json')
+  })
+})
+
+describe('runCli board context', () => {
+  const dirs: string[] = []
+
+  afterEach(async () => {
+    await Promise.all(dirs.splice(0).map((dir) => fsp.rm(dir, { recursive: true, force: true })))
+  })
+
+  async function makeHome() {
+    const home = await fsp.mkdtemp(path.join(os.tmpdir(), 'myboard-cli-context-'))
+    dirs.push(home)
+    return home
+  }
+
+  /** A fake board on http://localhost: answers by pathname, records what it was asked. */
+  function makeFakeBoard(routes: Record<string, (req: Request) => Response | Promise<Response>>) {
+    const seen: Request[] = []
+    const fakeFetch = (async (input: URL, init: RequestInit) => {
+      const req = new Request(input, init)
+      seen.push(req)
+      const route = routes[new URL(req.url).pathname]
+      if (!route) return new Response(null, { status: 404 })
+      return route(req)
+    }) as unknown as typeof fetch
+    return { fetch: fakeFetch, seen }
+  }
+
+  function json(status: number, body: unknown, headers: Record<string, string> = {}) {
+    return new Response(JSON.stringify(body), {
+      status,
+      headers: { 'content-type': 'application/json', ...headers },
+    })
+  }
+
+  it('persists the jar after a command that got a new cookie', async () => {
+    const home = await makeHome()
+    const board = makeFakeBoard({
+      '/api/agent/manifest': () => json(200, {}, { 'set-cookie': 'mb_session=s1; Path=/' }),
+    })
+    const io = makeFakeIo({ env: { MYBOARD_HOME: home }, fetch: board.fetch })
+    const handlers: CommandHandlers = {
+      status: async (_command, context) => {
+        const res = await context.api.request('GET', '/api/agent/manifest')
+        if (res instanceof Error) return res
+      },
+    }
+
+    expect(await runCli(['--board', 'http://localhost', 'status'], io, handlers)).toBe(0)
+    const jar = await new BoardStore(boardDir(home, 'url-localhost')).readJar()
+    if (jar instanceof Error) throw jar
+    expect(jar.header()).toBe('mb_session=s1')
+  })
+
+  it('persists the jar even when the command fails', async () => {
+    const home = await makeHome()
+    const board = makeFakeBoard({
+      '/api/agent/manifest': () =>
+        json(404, { error: { code: 'nope', message: 'Nope' } }, { 'set-cookie': 'mb_session=s2' }),
+    })
+    const io = makeFakeIo({ env: { MYBOARD_HOME: home }, fetch: board.fetch })
+    const handlers: CommandHandlers = {
+      status: async (_command, context) => {
+        const res = await context.api.request('GET', '/api/agent/manifest')
+        if (res instanceof Error) return res
+      },
+    }
+
+    expect(await runCli(['--board', 'http://localhost', 'status'], io, handlers)).toBe(1)
+    expect(parseErrorLine(io).error).toEqual({ code: 'nope', message: 'Nope' })
+    const jar = await new BoardStore(boardDir(home, 'url-localhost')).readJar()
+    if (jar instanceof Error) throw jar
+    expect(jar.header()).toBe('mb_session=s2')
+  })
+
+  it('writes no session file when the jar did not change', async () => {
+    const home = await makeHome()
+    const io = makeFakeIo({ env: { MYBOARD_HOME: home } })
+    const handlers: CommandHandlers = { status: async () => undefined }
+
+    expect(await runCli(['--board', 'http://localhost', 'status'], io, handlers)).toBe(0)
+    expect(fs.existsSync(path.join(boardDir(home, 'url-localhost'), 'session.json'))).toBe(false)
+  })
+
+  it('signs in again with the stored credential when the session expired', async () => {
+    const home = await makeHome()
+    const { credential } = await makeVerifiedCredential()
+    const options = await makeLoginOptions(credential.credentialId)
+    const written = await new BoardStore(boardDir(home, 'url-localhost')).writeCredential(
+      credential,
+    )
+    if (written instanceof Error) throw written
+
+    let manifestCalls = 0
+    const board = makeFakeBoard({
+      '/api/agent/manifest': (req) => {
+        manifestCalls += 1
+        if (req.headers.get('cookie') !== 'mb_session=fresh') return json(401, {})
+        return json(200, { ok: true })
+      },
+      '/api/auth/login/options': () => json(200, { options }),
+      '/api/auth/login/verify': () =>
+        json(200, { accountId: 'a1' }, { 'set-cookie': 'mb_session=fresh; Path=/; HttpOnly' }),
+    })
+    const io = makeFakeIo({ env: { MYBOARD_HOME: home }, fetch: board.fetch })
+    const handlers: CommandHandlers = {
+      status: async (_command, context) => {
+        const res = await context.api.request('GET', '/api/agent/manifest')
+        if (res instanceof Error) return res
+        context.io.stdout(JSON.stringify(res.body))
+      },
+    }
+
+    expect(await runCli(['--board', 'http://localhost', 'status'], io, handlers)).toBe(0)
+    expect(io.out).toEqual(['{"ok":true}'])
+    expect(manifestCalls).toBe(2)
+    const loginOptions = board.seen.find((req) => req.url.endsWith('/api/auth/login/options'))
+    expect(await loginOptions?.json()).toEqual({ credentialIdHint: credential.credentialId })
+    const jar = await new BoardStore(boardDir(home, 'url-localhost')).readJar()
+    if (jar instanceof Error) throw jar
+    expect(jar.header()).toBe('mb_session=fresh')
+  })
+
+  it('answers 401 without a stored credential with exit 3 and no login request', async () => {
+    const home = await makeHome()
+    const board = makeFakeBoard({ '/api/agent/manifest': () => json(401, {}) })
+    const io = makeFakeIo({ env: { MYBOARD_HOME: home }, fetch: board.fetch })
+    const handlers: CommandHandlers = {
+      status: async (_command, context) => {
+        const res = await context.api.request('GET', '/api/agent/manifest')
+        if (res instanceof Error) return res
+      },
+    }
+
+    expect(await runCli(['--board', 'http://localhost', 'status'], io, handlers)).toBe(3)
+    expect(parseErrorLine(io).error.code).toBe('not_signed_in')
+    expect(board.seen.map((req) => new URL(req.url).pathname)).toEqual(['/api/agent/manifest'])
   })
 })
