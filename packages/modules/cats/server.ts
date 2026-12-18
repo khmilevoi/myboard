@@ -54,15 +54,26 @@ import {
   litterStatus,
   normalizeWeekStart,
   weekComments,
+  type QueryContext,
 } from './queries'
 import { readCatRegistry, readEvents, readLitterIds, readRegistryWith } from './storage-read'
 
 const OK = { ok: true } as const
 
+type CatsServerContext = ModuleServerContext<'shared'>
+
 type DayPayload = { litterId: string; date: string }
 
+function queryContext(context: CatsServerContext): QueryContext {
+  return {
+    storage: context.api.storage.shared,
+    now: context.now(),
+    viewerAccountId: context.viewer?.accountId ?? null,
+  }
+}
+
 async function readDraftInput(
-  context: ModuleServerContext<'shared'>,
+  context: CatsServerContext,
   { litterId, date }: DayPayload,
 ): Promise<Error | DraftInput> {
   const entries = await context.api.storage.shared.get(ledgerKey(litterId), LedgerEntriesSchema)
@@ -89,7 +100,7 @@ async function readDraftInput(
  * returns these actions had while they lived on the client.
  */
 async function appendLedger(
-  context: ModuleServerContext<'shared'>,
+  context: CatsServerContext,
   litterId: string,
   draft: LedgerEntryDraft | null,
 ): Promise<Error | typeof OK> {
@@ -97,6 +108,18 @@ async function appendLedger(
   const written = await context.api.storage.shared.append(ledgerKey(litterId), draft)
   if (written instanceof Error) return written
   return OK
+}
+
+/**
+ * A day command: reads the litter's ledger and settings for the payload's day, lets `makeDraft`
+ * decide the entry (null: not applicable), and appends it stamped with the caller.
+ */
+function dayCommand(makeDraft: (input: DraftInput) => LedgerEntryDraft | null) {
+  return async (payload: DayPayload, context: CatsServerContext): Promise<Error | typeof OK> => {
+    const input = await readDraftInput(context, payload)
+    if (input instanceof Error) return input
+    return appendLedger(context, payload.litterId, makeDraft(input))
+  }
 }
 
 /**
@@ -195,47 +218,20 @@ async function resolveLitter(
 // never offered by a switcher nor closed by the cron.
 const catsServer = defineModuleServer(catsContract, {
   handlers: {
-    listCats: (_payload, context) => listCats(context.api.storage.shared, context.now()),
+    listCats: (_payload, context) => listCats(queryContext(context)),
 
-    listLitters: (_payload, context) => listLitters(context.api.storage.shared),
+    listLitters: (_payload, context) => listLitters(queryContext(context)),
 
-    catDetails: (payload, context) =>
-      catDetails(context.api.storage.shared, payload, context.now()),
+    catDetails: (payload, context) => catDetails(queryContext(context), payload),
 
-    litterStatus: (payload, context) =>
-      litterStatus(
-        context.api.storage.shared,
-        payload,
-        context.now(),
-        context.viewer?.accountId ?? null,
-      ),
+    litterStatus: (payload, context) => litterStatus(queryContext(context), payload),
 
-    weekComments: (payload, context) =>
-      weekComments(context.api.storage.shared, payload, context.viewer?.accountId ?? null),
+    weekComments: (payload, context) => weekComments(queryContext(context), payload),
 
-    clean: async (payload, context) => {
-      const input = await readDraftInput(context, payload)
-      if (input instanceof Error) return input
-      return appendLedger(context, payload.litterId, makeCleanDraft(input))
-    },
-
-    debt: async (payload, context) => {
-      const input = await readDraftInput(context, payload)
-      if (input instanceof Error) return input
-      return appendLedger(context, payload.litterId, makeDebtDraft(input))
-    },
-
-    forgive: async (payload, context) => {
-      const input = await readDraftInput(context, payload)
-      if (input instanceof Error) return input
-      return appendLedger(context, payload.litterId, makeForgiveDraft(input))
-    },
-
-    undo: async (payload, context) => {
-      const input = await readDraftInput(context, payload)
-      if (input instanceof Error) return input
-      return appendLedger(context, payload.litterId, makeUndoDraft(input))
-    },
+    clean: dayCommand(makeCleanDraft),
+    debt: dayCommand(makeDebtDraft),
+    forgive: dayCommand(makeForgiveDraft),
+    undo: dayCommand(makeUndoDraft),
 
     // Any day of a week addresses that week's thread: a Wednesday must not write to a key the
     // card never reads. A Monday normalizes to itself, so the client's key is unchanged.

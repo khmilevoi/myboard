@@ -61,6 +61,13 @@ import {
 
 const WEIGHT_TREND_DAYS = 30
 
+/** What every query reads with: the shared scope, the server clock and the caller, if any. */
+export type QueryContext = {
+  storage: WidgetServerStorage
+  now: number
+  viewerAccountId: string | null
+}
+
 type CatStatus = { status: 'active' | 'archived'; archivedAt: number | null }
 
 /** Every known cat id with its status: active cats in registry order, then archived ones. */
@@ -117,10 +124,7 @@ function toStoolView(entry: StoolEntry): StoolView {
 }
 
 /** Active cats in registry order, then archived ones; a cat without a parseable profile is skipped. */
-export async function listCats(
-  storage: WidgetServerStorage,
-  now: number,
-): Promise<Error | ListCatsResult> {
+export async function listCats({ storage, now }: QueryContext): Promise<Error | ListCatsResult> {
   const registry = await readCatRegistry(storage)
   if (registry instanceof Error) return registry
   const today = plainDateIn(DUTY_TIME_ZONE, now)
@@ -168,9 +172,7 @@ async function readLitterUsers(storage: WidgetServerStorage): Promise<Error | Li
 }
 
 /** Litters an active cat uses, in litter-registry order, titled and grouped as `CatsModel.litters`. */
-export async function listLitters(
-  storage: WidgetServerStorage,
-): Promise<Error | ListLittersResult> {
+export async function listLitters({ storage }: QueryContext): Promise<Error | ListLittersResult> {
   const users = await readLitterUsers(storage)
   if (users instanceof Error) return users
   const litterIds = await readLitterIds(storage)
@@ -194,9 +196,8 @@ export async function listLitters(
 
 /** One cat, active or archived: profile, goal history, recent weighings and stools. */
 export async function catDetails(
-  storage: WidgetServerStorage,
+  { storage, now }: QueryContext,
   { catId, days }: { catId: string; days: number },
-  now: number,
 ): Promise<Error | CatDetails> {
   const registry = await readRegistryWith(storage, catId)
   if (registry instanceof Error) return registry
@@ -276,10 +277,8 @@ async function readKnownLitterTitle(
  * ones: the server has no members directory.
  */
 export async function litterStatus(
-  storage: WidgetServerStorage,
+  { storage, now, viewerAccountId }: QueryContext,
   { litterId, weekStart }: { litterId: string; weekStart?: string },
-  now: number,
-  viewerAccountId: string | null,
 ): Promise<Error | LitterStatus> {
   const title = await readKnownLitterTitle(storage, litterId)
   if (title instanceof Error) return title
@@ -318,9 +317,8 @@ export async function litterStatus(
 
 /** One week's comment thread of a litter, oldest first, as the card's comment panel shows it. */
 export async function weekComments(
-  storage: WidgetServerStorage,
+  { storage, viewerAccountId }: QueryContext,
   { litterId, weekStart }: { litterId: string; weekStart: string },
-  viewerAccountId: string | null,
 ): Promise<Error | WeekComments> {
   const litterIds = await readLitterIds(storage)
   if (litterIds instanceof Error) return litterIds
