@@ -9,7 +9,8 @@ import { expect, test, type Page } from './support/test.js'
  * same `waiting` path in `registerSW` (as an "external" worker) that a real deploy takes.
  */
 async function loadControlledBoard(page: Page) {
-  await page.goto('/')
+  // The worker's scope is /board/: `ready` on a page opened at / never settles.
+  await page.goto('/board/')
   await page.evaluate(async () => {
     await navigator.serviceWorker.ready
   })
@@ -95,18 +96,36 @@ test('the toast waits under an open modal dialog and returns when it closes', as
 test('the board worker lives at /board/ and retires the one older releases registered at /', async ({
   page,
 }) => {
-  await page.goto('/')
-  // What a device that ran the board before the move to /board/ still has.
+  /** Scope paths of this origin's registrations; null while a navigation replaces the page. */
+  const scopes = () =>
+    page
+      .evaluate(async () => {
+        const registrations = await navigator.serviceWorker.getRegistrations()
+        return registrations
+          .map((registration) => ({
+            scope: new URL(registration.scope).pathname,
+            active: registration.active !== null,
+          }))
+          .sort((a, b) => a.scope.localeCompare(b.scope))
+      })
+      .catch(() => null)
+
+  await page.goto('/board/')
+  // What a device that ran the board before the move to /board/ still has: an active worker at /.
+  // Its activation is an external worker taking over, and registerSW reloads the board for it,
+  // so the wait below polls across that reload instead of awaiting inside the page.
   await page.evaluate(async () => {
     await navigator.serviceWorker.register('/sw.js?e2e-old-root=1', { scope: '/' })
   })
+  // Two full precaches (the old worker's and the board's) on a loaded machine.
+  await expect
+    .poll(async () => (await scopes())?.find((entry) => entry.scope === '/')?.active ?? false, {
+      timeout: 30_000,
+    })
+    .toBe(true)
+
   await page.reload()
   await expect
-    .poll(() =>
-      page.evaluate(async () => {
-        const registrations = await navigator.serviceWorker.getRegistrations()
-        return registrations.map((registration) => new URL(registration.scope).pathname).sort()
-      }),
-    )
+    .poll(async () => (await scopes())?.map((entry) => entry.scope) ?? null, { timeout: 20_000 })
     .toEqual(['/board/'])
 })
