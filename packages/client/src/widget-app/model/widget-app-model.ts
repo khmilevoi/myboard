@@ -214,10 +214,11 @@ export const dismissInstallBanner = action(() => {
 }, 'widgetApp.dismissInstallBanner')
 
 /**
- * Inside another installed app's window (the board's) Chrome offers no install and gives a page
- * no way to hand itself to the browser: an `intent://` URL to Chrome's package did not open
- * Chrome on the owner's phone, and that window has no ⋮ menu either. What works is pasting the
- * link into Chrome — so the banner says that and copies the link.
+ * Opened from the board app, the widget page sits in a Chrome Custom Tab: the board's scope is
+ * `/board/`, so `/w/…` is out of scope. Chrome offers no install there and a page cannot hand
+ * itself to the browser (an `intent://` URL did not open Chrome on the owner's phone), but the
+ * tab's own ⋮ menu has «Открыть в Chrome». The banner points there and keeps a copy-link button
+ * for a board installed before the scope moved, whose window has no toolbar at all.
  */
 export const linkCopied = atom(false, 'widgetApp.linkCopied')
 
