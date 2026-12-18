@@ -404,8 +404,11 @@ async function litterView(seed: Seed) {
     identity: makeStaticWidgetIdentity({ members: [KARINA, LESHA], viewerAccountId: 'a1' }),
   })
   return reatomContext.start(async () => {
-    const history = model.historyFor(atom(Temporal.PlainDate.from('2026-06-15'), 'test.week'))
+    const weekStart = atom(Temporal.PlainDate.from('2026-06-15'), 'test.week')
+    const history = model.historyFor(weekStart)
+    const week = model.weekFor(weekStart)
     const offs = [
+      week.subscribe(() => {}),
       model.numberOfDebts.subscribe(() => {}),
       model.debtDays.subscribe(() => {}),
       model.memberStats.subscribe(() => {}),
@@ -418,6 +421,7 @@ async function litterView(seed: Seed) {
       memberStats: model.memberStats(),
       dayResolution: model.dayResolution(),
       history: history(),
+      week: week(),
     }))
     await vi.waitFor(() => {
       const view = read()
@@ -425,6 +429,7 @@ async function litterView(seed: Seed) {
       expect(view.debtDays).not.toBeNull()
       expect(view.memberStats).not.toBeNull()
       expect(view.history.length).toBeGreaterThan(0)
+      expect(view.week).not.toBeNull()
     })
     const view = read()
     for (const off of offs) off()
@@ -465,6 +470,11 @@ describe('cats queries: litterStatus', () => {
     expect(parsed.history[1]?.superseded.map((entry) => entry.id)).toEqual(['e3'])
     expect(parsed.history[1]?.current.isViewerRecord).toBe(true)
 
+    // The card's week and the query's come from the same `litterWeek`.
+    expect(parsed.days).toEqual(
+      view.week?.days.map((day) => ({ ...day, date: day.date.toString() })),
+    )
+    expect(parsed.debts).toEqual(view.week?.debts)
     expect(parsed.days.map((day) => day.date)).toEqual([
       '2026-06-15',
       '2026-06-16',

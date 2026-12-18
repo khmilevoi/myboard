@@ -22,6 +22,7 @@ import {
   type LitterSettings,
 } from '../domain/roster'
 import { STATS_WINDOW_DAYS, memberStats, type LitterMemberStats } from '../domain/stats'
+import { litterWeek, type LitterWeek } from '../domain/week'
 import { makeWeekComments, type LitterWeekComments } from './week-comments'
 
 /** `rawSettings` before the settings key has answered: distinct from an absent key (null). */
@@ -51,6 +52,8 @@ export type LitterModel = {
   dayResolution: Computed<Map<string, DayResolution>>
   debtDays: Computed<Map<string, DebtDay> | null>
   memberStats: Computed<LitterMemberStats[] | null>
+  /** The duty week `weekStart` falls in, as `cats.litterStatus` answers it; null while loading. */
+  weekFor(weekStart: AtomLike<Temporal.PlainDate | null>): Computed<LitterWeek | null>
   historyFor(weekStart: AtomLike<Temporal.PlainDate | null>): Computed<HistoryDayGroup[]>
   weekComments(weekStart: AtomLike<Temporal.PlainDate | null>): LitterWeekComments
   runDayAction(action: LitterDayAction, date: Temporal.PlainDate): Promise<ModuleApiError | void>
@@ -182,6 +185,21 @@ export function makeLitterModel(context: CatsModuleContext, litterId: string): L
   }, name('memberStats'))
 
   // One computed per view: each caller owns the week atom it navigates.
+  const weekFor = (weekStart: AtomLike<Temporal.PlainDate | null>) =>
+    computed<LitterWeek | null>(() => {
+      const week = weekStart()
+      const currentToday = today()
+      const entries = ledger()
+      const currentSettings = settings()
+      if (!week || !currentToday || entries === null || currentSettings === null) return null
+      return litterWeek({
+        settings: currentSettings,
+        entries,
+        today: currentToday,
+        weekStart: week,
+      })
+    }, name('week'))
+
   const historyFor = (weekStart: AtomLike<Temporal.PlainDate | null>) =>
     computed<HistoryDayGroup[]>(() => {
       const week = weekStart()
@@ -238,6 +256,7 @@ export function makeLitterModel(context: CatsModuleContext, litterId: string): L
     dayResolution,
     debtDays,
     memberStats: stats,
+    weekFor,
     historyFor,
     weekComments,
     runDayAction,

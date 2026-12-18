@@ -15,10 +15,9 @@ import {
 } from './domain/cat'
 import { toCommentThread } from './domain/comment-thread'
 import { CommentsSchema } from './domain/comments'
-import { foldDebt, getDebtDays } from './domain/debt'
 import { toHistoryGroups } from './domain/history'
 import { catGoalKey, catStoolKey, catWeightKey, commentsKey, ledgerKey } from './domain/keys'
-import { LedgerEntriesSchema, resolveDays } from './domain/ledger'
+import { LedgerEntriesSchema } from './domain/ledger'
 import type {
   CatDetails,
   CatListItem,
@@ -29,15 +28,7 @@ import type {
   WeekComments,
 } from './domain/query-schemas'
 import type { CatRegistry } from './domain/registry'
-import {
-  DUTY_TIME_ZONE,
-  MEMBERS,
-  dutyByDate,
-  getStartOfWeek,
-  plainDateIn,
-  weekStartISO,
-  type Person,
-} from './domain/roster'
+import { DUTY_TIME_ZONE, plainDateIn, weekStartISO } from './domain/roster'
 import { STATS_WINDOW_DAYS, memberStats } from './domain/stats'
 import {
   STOOL_WEEK_DAYS,
@@ -50,6 +41,7 @@ import {
   todayLatestStool,
   type StoolEntry,
 } from './domain/stool'
+import { litterWeek } from './domain/week'
 import { InvalidDateError, UnknownCatError, UnknownLitterError } from './errors'
 import { readLitterSettings } from './litter-settings'
 import {
@@ -279,8 +271,9 @@ async function readKnownLitterTitle(
 }
 
 /**
- * One litter's duty state for one week, derived exactly as `LitterModel` and the duty card's
- * `currentWeek` derive it. Author names are the stamped ones: the server has no members directory.
+ * One litter's duty state for one week. The week comes from `litterWeek`, as the duty card's does;
+ * stats and history from the same domain functions as `LitterModel`. Author names are the stamped
+ * ones: the server has no members directory.
  */
 export async function litterStatus(
   storage: WidgetServerStorage,
@@ -302,39 +295,16 @@ export async function litterStatus(
   if (entries instanceof Error) return entries
   if (settings instanceof Error) return settings
 
-  const debts = foldDebt(settings, entries)
-  // `foldDebt` normalizes, so every member is present; spelled out for the exhaustive record type.
-  const balance = Object.fromEntries(
-    MEMBERS.map((person) => [person, debts[person] ?? 0]),
-  ) as Record<Person, number>
-  const resolution = resolveDays(entries)
-  const debtDays = getDebtDays(settings, debts, today, resolution).map(({ date, person }) => ({
-    date: date.toString(),
-    person,
-  }))
-  const debtors = new Map(debtDays.map(({ date, person }) => [date, person]))
-
-  const monday = getStartOfWeek(Temporal.PlainDate.from(week))
-  const days = Array.from({ length: 7 }, (_, offset) => {
-    const date = monday.add({ days: offset })
-    const iso = date.toString()
-    return {
-      date: iso,
-      isToday: date.equals(today),
-      duty: dutyByDate(settings, date),
-      debtor: debtors.get(iso) ?? null,
-      resolution: resolution.get(iso) ?? null,
-    }
-  })
+  const view = litterWeek({ settings, entries, today, weekStart: Temporal.PlainDate.from(week) })
 
   return {
     litterId,
     title,
     today: today.toString(),
     weekStart: week,
-    debts: balance,
-    debtDays,
-    days,
+    debts: view.debts,
+    debtDays: view.debtDays.map(({ date, person }) => ({ date: date.toString(), person })),
+    days: view.days.map((day) => ({ ...day, date: day.date.toString() })),
     memberStats: memberStats({ settings, entries, today, windowDays: STATS_WINDOW_DAYS }),
     history: toHistoryGroups({
       settings,

@@ -1,6 +1,6 @@
 import { action, atom, computed, withAsyncData, wrap } from '@reatom/core'
 import type { LitterModel } from 'module-cats'
-import { dutyByDate, getStartOfWeek } from 'module-cats/domain/roster'
+import { getStartOfWeek } from 'module-cats/domain/roster'
 import { ModuleApiError } from 'widget-runtime'
 
 export type { HistoryDayGroup, HistoryEntryView } from 'module-cats'
@@ -85,34 +85,21 @@ export const ofeliaDutyModel = ({ ofelia }: OfeliaDutyModelProps) => {
     return dayResolution().get(day.toString())?.status === 'closed'
   }, 'ofeliaDuty.undoAvailable')
 
-  const currentWeek = computed(() => {
-    const currentToday = today()
-    const weekStart = viewWeekStart()
-    const days = debtDays()
-    const currentSettings = settings()
-    const resolution = dayResolution()
+  // The module's week, the one `cats.litterStatus` answers, so the card and an agent cannot drift.
+  const week = ofelia.weekFor(viewWeekStart)
 
-    if (!currentToday || !weekStart || days === null || currentSettings === null) {
-      return null
-    }
-
-    return Array.from({ length: 7 }, (_, dayOffset) => {
-      const date = weekStart.add({ days: dayOffset })
-      const iso = date.toString()
-      const duty = dutyByDate(currentSettings, date)
-      const debt = days?.get(iso) ?? null
-      const resolved = resolution.get(iso)
-
-      return {
+  const currentWeek = computed(
+    () =>
+      week()?.days.map(({ date, isToday, duty, debtor, resolution }) => ({
         date,
-        isToday: date.equals(currentToday),
+        isToday,
         day: date.day,
         duty,
-        debt: debt?.person ?? null,
-        resolvedActor: resolved?.status === 'closed' ? resolved.actor : null,
-      }
-    })
-  }, 'ofeliaDuty.currentWeek')
+        debt: debtor,
+        resolvedActor: resolution?.status === 'closed' ? resolution.actor : null,
+      })) ?? null,
+    'ofeliaDuty.currentWeek',
+  )
 
   // The single write path for the "last day-action failure" banner (MEDIUM
   // finding): every call clears it up front, before any await, and the one
