@@ -107,7 +107,12 @@ The gateway lives in `~/myboard-hardware-gateway` of `piuser` on `pihost.local`,
 a checkout with `git archive`; the Pi needs no GitHub access. The configuration is
 `src/deploy/hardware-gateway/.env` (not in git); re-shipping `src/` leaves it in place.
 
-Install or update, from a checkout on the release ref (`origin/main` for production):
+Updates ship with the production release: `pnpm run deploy` runs `pnpm run deploy:gateway`
+(`scripts/deploy-hardware-gateway.ts`) after rpi. That script archives the paths below at
+`origin/main`, builds them on the Pi next to the running source, swaps them in, and keeps `.env` and
+the token. It skips the ship when nothing the gateway uses has changed (`--force` overrides).
+
+A first install by hand, from a checkout on the release ref (`origin/main` for production):
 
 ```bash
 git fetch origin

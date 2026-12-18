@@ -15,13 +15,17 @@ overlay that configuration.
 Three targets, each with its own hostname, Valkey volume and device invite:
 
 ```bash
-pnpm run deploy          # production, board.iiskelo.com          (rpi.toml)
+pnpm run deploy          # production, board.iiskelo.com          (rpi.toml), then the gateway
 pnpm run deploy:dev      # dev integration, board-dev.iiskelo.com (rpi.dev.toml)
 pnpm run deploy:branch   # current branch, board-branch.iiskelo.com (rpi.branch.toml)
 ```
 
 Use `pnpm run deploy`, not `pnpm deploy` — the latter is pnpm's own built-in command and never
 reaches the script.
+
+`pnpm run deploy` is `rpi deploy` followed by `pnpm run deploy:gateway`, which ships the hardware
+gateway to the Pi (see [The hardware gateway](#the-hardware-gateway)). Extra flags land on the
+last command of a script, so pass rpi flags for production to `rpi deploy` itself.
 
 Extra flags reach the CLI without a separator: `pnpm run deploy:branch --cancel`,
 `pnpm run deploy:branch --server home`. Do not add `--` — pnpm forwards the separator itself into
@@ -50,9 +54,29 @@ and Valkey volume, so its data starts empty, and WebAuthn is scoped to `board-de
 needs its own device invite (`rpi command create-invite --env dev`; an agent signs itself in with
 `pnpm stand:login --env dev`, see [Signing an agent into a stand](#signing-an-agent-into-a-stand)).
 
-Once dev is verified, open a PR from `dev` into `main`, merge it, and deploy production with
-`rpi deploy`. Keep `dev` a fast-forward ahead of `main`; do not cherry-pick individual commits into
+Once dev is verified, open a PR from `dev` into `main`, squash-merge it as `release: …`, and deploy
+production with `pnpm run deploy` (rpi, then the gateway). A squashed release is not in `dev`'s
+history, so before the next release GitHub reports the `dev` → `main` PR as conflicting: first
+merge `main` back into `dev` (`chore: merge main into dev to release dev`). `main`'s tree equals
+`dev`'s at the previous release, so that merge keeps `dev`'s tree unchanged. Keep `dev` a fast-forward ahead of `main`; do not cherry-pick individual commits into
 `main`. If dev testing turns up a defect, branch off `dev` again — never patch `main` directly.
+
+## The hardware gateway
+
+The gateway that owns the Pi's Bluetooth adapter is one Compose project outside rpi, and it always
+serves production. `pnpm run deploy:gateway` ships it from `origin/main`:
+
+- It skips the ship when no gateway path changed since the revision recorded on the Pi. `--force`
+  ships anyway, and `--ref <ref>` ships another ref.
+- It builds the new image next to the running source and swaps the source only after the build
+  succeeds. A failed build leaves the running gateway untouched.
+- It keeps `.env` and the state volume (the token and the reading buffer). The gateway does not
+  re-register.
+- It fails unless the container is running with no restarts 20 s after it is recreated. The
+  previous source stays in `src.old`.
+
+Dev and branch deploys never touch it. A first install, and repointing at another board, are
+manual: `packages/hardware-gateway/README.md`, "Deploying on the Pi".
 
 ## The branch stand
 
