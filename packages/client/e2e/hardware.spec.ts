@@ -187,7 +187,7 @@ test('a Just Works scale (BF 950) bonds with no PIN and attaches an existing pro
       hardware.dialog.getByText(/Встаньте на весы: на экране появятся «Pin», номер профиля/),
     ).toBeVisible()
     await hardware.dialog.getByTestId('hardware-wizard-profile-1').click()
-    await hardware.dialog.getByLabel('Код согласия').fill('4817')
+    await hardware.dialog.getByLabel('Код согласия').fill('1234')
     await hardware.button('Подключить профиль').click()
 
     const attach = await stream.nextCommand('scaleUser.attach')
@@ -195,10 +195,50 @@ test('a Just Works scale (BF 950) bonds with no PIN and attaches an existing pro
       hardwareId,
       address: SCALE_ADDRESS,
       index: 1,
-      consentCode: '4817',
+      consentCode: '1234',
     })
     await postGatewayEvents(gateway, [{ type: 'scaleUser.attached', commandId: attach.id }])
     await expect(hardware.wizardStep).toHaveAttribute('data-step', 'done')
+  } finally {
+    stream.close()
+  }
+})
+
+test("the weight card's refresh asks the scale's gateway for a session and says what it found", async ({
+  page,
+  stack,
+}) => {
+  await seedSession(page.request)
+  const gateway = makeFakeGateway(stack.apiURL)
+  const stream = await connectGatewayViaApi(page.request, gateway)
+  try {
+    const { hardwareId } = await pairViaApi(page.request, gateway, stream)
+    await bindProfileViaApi(page.request, gateway, stream, hardwareId)
+
+    await page.goto('/')
+    const weight = new WeightPage(page)
+    await weight.addWeightWidget()
+    await expect(weight.card.emptyTitle).toBeVisible()
+
+    const refresh = weight.card.root.getByRole('button', { name: 'Проверить весы' })
+    await refresh.click()
+    const request = await stream.nextCommand('session.request')
+    expect(request.hardwareId).toBe(hardwareId)
+    await expect(refresh).toBeDisabled()
+    await postGatewayEvents(gateway, [
+      {
+        type: 'session.finished',
+        commandId: request.id,
+        hardwareId,
+        ok: true,
+        readingIndexes: [],
+      },
+    ])
+    await expect(weight.card.root.getByText('Новых взвешиваний нет')).toBeVisible()
+
+    // The scale needs a gap between sessions: a second press right away is refused.
+    await refresh.click()
+    await expect(weight.card.root.getByText('Подождите полминуты')).toBeVisible()
   } finally {
     stream.close()
   }

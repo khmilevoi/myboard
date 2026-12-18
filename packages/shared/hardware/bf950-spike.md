@@ -6,7 +6,9 @@ with one existing scale user. The spike used throwaway Python scripts over BlueZ
 traces on the board's production Pi. It did not exercise the gateway package or the board.
 
 This document is the evidence behind `spike-assumptions.ts` next to it. Addresses
-below are placeholders: `<scale>` is the scale's public address, `<pi>` the Pi's.
+below are placeholders: `<scale>` is the scale's public address, `<pi>` the Pi's. Personal values
+(initials, consent code, birth date, sex, height and every measurement) are synthetic placeholders
+in the real wire format, not what the owner's scale returned.
 
 ## Verdicts
 
@@ -58,16 +60,20 @@ below are placeholders: `<scale>` is the scale's public address, `<pi>` the Pi's
 
 ## Users on the scale
 
-- When a known person steps on, the display shows `Pin`, the user slot, the initials (`AK`) and
-  that user's 4-digit consent code. This is how an **existing** user (here created earlier,
+- When a known person steps on, the display shows `Pin`, the user slot, the initials (`<initials>`, for
+  example `AB`) and that user's 4-digit consent code. This is how an **existing** user (here created earlier,
   outside the board) is attached: the person reads the code off the display.
-- UDS Consent `02 <index> <code LE16>` (for example user 1, code 4817 → `02 01 d1 12`; the real code is not recorded) is answered with the
+- UDS Consent `02 <index> <code LE16>` (for example user 1, code 1234 → `02 01 d2 04`; the real code is not recorded) is answered with the
   User Control Point indication `20 02 01` (response, Consent, success). It does not change the
   profile and is needed again on every connection before user data or readings flow.
-- After Consent, user 1 read back: date of birth `d0 07 01 12` (2000-01-18), gender `00` (male),
-  height `b3 00` (179 cm), database change increment `03 00 00 00`. User index without Consent: `ff`.
+- After Consent, user 1 read back its date of birth (`year LE16, month, day`, e.g. `c6 07 06 0f`
+  = 1990-06-15), gender (`00` male / `01` female), height in cm (LE16, e.g. `b4 00` = 180 cm) and the
+  database change increment (`03 00 00 00`). User index without Consent: `ff`.
+- The vendor user list (0xFFFF/0001, write `00`) needs an encrypted link but no Consent: one
+  notification per user, `00 idx i1 i2 i3 yearLE16 month day heightCm sex activity`, ended by `01`
+  (`02`: no users). `i1..i3` are the initials ASCII, padded with spaces.
 - Not exercised: Register New User with a code chosen by the board (`scaleUser.create`), Delete
-  User, profile writes (`scaleUser.update`), the slot limit, the vendor user list.
+  User, profile writes (`scaleUser.update`), the slot limit.
 
 ## Readings
 
@@ -80,27 +86,27 @@ below are placeholders: `<scale>` is the scale's public address, `<pi>` the Pi's
   month, day, hours, minutes, seconds, ISO day of week, fractions256 = 0, adjust reason = 1) on
   every connection, before Consent.
 
-Fixtures (2A9D then 2A9C, user 1, after the clock was set):
+Fixtures (2A9D then 2A9C, user 1, after the clock was set; values synthetic):
 
 ```text
-2A9D 0e 14 3f ea 07 0c 11 0f 00 1f 01 fb 00 fe 06
-2A9C 98 03 c4 00 74 1d 9a 01 1c 30 60 22 f6 ff
+2A9D 0e a4 38 ea 07 0c 11 0f 00 1f 01 e0 00 08 07
+2A9C 98 03 d2 00 58 1b 90 01 f8 2a 40 1f f6 ff
 ```
 
 | Field | Raw | Value |
 | --- | --- | --- |
 | 2A9D flags | `0e` | kg, time stamp, user ID, BMI + height present |
-| weight | `14 3f` | 16148 × 0.005 = 80.74 kg |
+| weight | `a4 38` | 14500 × 0.005 = 72.50 kg |
 | time stamp | `ea 07 0c 11 0f 00 1f` | 2026-12-17 15:00:31 (scale local time) |
 | user | `01` | user 1 |
-| BMI | `fb 00` | 25.1 |
-| height | `fe 06` | 1790 × 0.001 = 1.790 m |
+| BMI | `e0 00` | 22.4 |
+| height | `08 07` | 1800 × 0.001 = 1.800 m |
 | 2A9C flags | `98 03` | basal metabolism, muscle %, soft lean mass, body water mass, impedance; no time stamp, no user ID |
-| body fat | `c4 00` | 19.6 % |
-| basal metabolism | `74 1d` | 7540 kJ ≈ 1802 kcal |
-| muscle | `9a 01` | 41.0 % |
-| soft lean mass | `1c 30` | 12316 × 0.005 = 61.58 kg |
-| body water mass | `60 22` | 8800 × 0.005 = 44.00 kg ≈ 54.5 % of weight |
+| body fat | `d2 00` | 21.0 % |
+| basal metabolism | `58 1b` | 7000 kJ ≈ 1673 kcal |
+| muscle | `90 01` | 40.0 % |
+| soft lean mass | `f8 2a` | 11000 × 0.005 = 55.00 kg |
+| body water mass | `40 1f` | 8000 × 0.005 = 40.00 kg ≈ 55.2 % of weight |
 | impedance | `f6 ff` | treat as invalid |
 
 2A9C has no user ID or time stamp: pair it with the 2A9D that precedes it. Mapping to the health

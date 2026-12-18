@@ -1,5 +1,6 @@
 import { useEvent } from '@khmilevoi/use-event'
 import { wrap } from '@reatom/core'
+import { makeHardwareBoardClient } from '@shared/hardware/board-client'
 import { AlertTriangle } from 'lucide-react'
 import { lazy, Suspense, useMemo } from 'react'
 import {
@@ -13,12 +14,13 @@ import {
 import { reatomMemo } from 'widget-sdk/reatom/reatom-memo'
 import { Badge } from 'widget-sdk/ui/badge'
 
-import { hostRuntime } from '@/runtime'
+import { hostRuntime, http } from '@/runtime'
 import { useElementSize } from '@/shared/element-size/model/use-element-size'
 import { resolvedTheme } from '@/theme/model/theme-model'
 import { findWidgetType } from '@/widget-registry/model/registry'
 
 import { makeBoardAccess } from '../model/board-access'
+import { makeHardwareAccess } from '../model/hardware-access'
 import { getWidgetReloadKey, retryWidget } from '../model/widget-frame-model'
 import { WidgetErrorBoundary } from './WidgetErrorBoundary'
 import { WidgetLoadingCard } from './WidgetLoadingCard'
@@ -75,6 +77,10 @@ export const WidgetFrame = reatomMemo<WidgetFrameProps>(
     }, [type])
 
     const board = useMemo(() => makeBoardAccess(), [])
+    const hardware = useMemo(
+      () => makeHardwareAccess({ client: makeHardwareBoardClient(http) }),
+      [],
+    )
 
     const context = useMemo<WidgetRuntimeProps>(() => {
       return {
@@ -92,6 +98,7 @@ export const WidgetFrame = reatomMemo<WidgetFrameProps>(
         identity: hostRuntime.identity,
         modules: widgetModules,
         board,
+        hardware,
       }
     }, [
       instanceId,
@@ -106,6 +113,7 @@ export const WidgetFrame = reatomMemo<WidgetFrameProps>(
       widgetApi,
       widgetModules,
       board,
+      hardware,
     ])
 
     if (type instanceof Error) {

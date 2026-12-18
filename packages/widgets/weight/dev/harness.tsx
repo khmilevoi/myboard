@@ -7,7 +7,7 @@ import {
   type WidgetModules,
   type WidgetTier,
 } from 'widget-runtime'
-import type { WidgetRuntimeProps } from 'widget-runtime'
+import type { ScaleRefreshOutcome, WidgetHardwareAccess, WidgetRuntimeProps } from 'widget-runtime'
 import { reatomMemo } from 'widget-sdk'
 
 import client from '../client'
@@ -69,6 +69,30 @@ const modules = {
   },
 } as unknown as WidgetModules
 
+// `?refresh=new|none|offline|unreachable|limited|outdated|off`: what the scale button's fake
+// session answers after two seconds; `off` leaves the host without hardware.
+const REFRESH_OUTCOMES: Record<string, ScaleRefreshOutcome> = {
+  new: { kind: 'finished', newReadings: 1 },
+  none: { kind: 'finished', newReadings: 0 },
+  offline: { kind: 'failed', reason: 'gateway_offline' },
+  unreachable: { kind: 'failed', reason: 'scale_unreachable' },
+  limited: { kind: 'failed', reason: 'rate_limited' },
+  outdated: { kind: 'failed', reason: 'gateway_outdated' },
+}
+const refreshParam = params.get('refresh') ?? 'none'
+const hardware: WidgetHardwareAccess | undefined =
+  refreshParam === 'off'
+    ? undefined
+    : {
+        refreshScale: () =>
+          new Promise((resolve) =>
+            setTimeout(
+              () => resolve(REFRESH_OUTCOMES[refreshParam] ?? REFRESH_OUTCOMES.none!),
+              2_000,
+            ),
+          ),
+      }
+
 export function harnessProps(): WidgetRuntimeProps {
   return {
     instanceId: `dev:${DEV_ID}`,
@@ -84,6 +108,7 @@ export function harnessProps(): WidgetRuntimeProps {
     api: runtime.makeWidgetApi({ instanceId: `dev:${DEV_ID}`, typeId: DEV_ID }),
     identity: runtime.identity,
     modules,
+    ...(hardware === undefined ? {} : { hardware }),
   }
 }
 

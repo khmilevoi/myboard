@@ -1,5 +1,6 @@
 import type { HardwareSnapshot } from '@shared/hardware/board-api'
 
+import { getAccount } from '../auth/accounts'
 import { getJson } from '../auth/records'
 import type { ValkeyOps } from '../storage/valkey'
 import type { GatewayConnections } from './connections'
@@ -58,6 +59,7 @@ function hardwareView(
   hardware: HardwareRecord,
   bindings: BindingRecord[],
   viewerAccountId: string,
+  accountNames: ReadonlyMap<string, string>,
 ): SnapshotHardware {
   const indexes = new Set([
     ...hardware.scaleUsers.map((user) => user.index),
@@ -74,6 +76,8 @@ function hardwareView(
       .sort((a, b) => a - b)
       .map((index) => {
         const binding = bindings.find((candidate) => candidate.index === index)
+        const initials = hardware.scaleUsers.find((user) => user.index === index)?.initials
+        const accountName = binding === undefined ? undefined : accountNames.get(binding.accountId)
         return {
           index,
           binding:
@@ -82,6 +86,8 @@ function hardwareView(
               : binding.accountId === viewerAccountId
                 ? 'mine'
                 : 'other',
+          ...(initials === undefined ? {} : { initials }),
+          ...(accountName === undefined ? {} : { accountName }),
         }
       }),
   }
@@ -104,12 +110,27 @@ export async function buildSnapshot(
     gatewayViews.push(view)
   }
 
-  const hardwareViews: SnapshotHardware[] = []
+  const bindingsById = new Map<string, BindingRecord[]>()
   for (const item of hardware) {
     const bindings = await getBindings(ops, item.id)
     if (bindings instanceof Error) return bindings
-    hardwareViews.push(hardwareView(item, bindings, viewerAccountId))
+    bindingsById.set(item.id, bindings)
   }
+
+  // A board household sees each other's names anyway (the account roster); a missing or unreadable
+  // account only loses its name, never the snapshot.
+  const accountNames = new Map<string, string>()
+  for (const bindings of bindingsById.values()) {
+    for (const { accountId } of bindings) {
+      if (accountNames.has(accountId)) continue
+      const account = await getAccount(ops, accountId)
+      if (!(account instanceof Error)) accountNames.set(accountId, account.name)
+    }
+  }
+
+  const hardwareViews = hardware.map((item) =>
+    hardwareView(item, bindingsById.get(item.id) ?? [], viewerAccountId, accountNames),
+  )
 
   return { gateways: gatewayViews, hardware: hardwareViews }
 }

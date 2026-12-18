@@ -84,3 +84,26 @@ export function formatSlotsFull(): string {
   const n = SCALE_USER_SLOTS
   return `на весах заняты все ${n} ${pluralRu(n, 'профиль', 'профиля', 'профилей')}`
 }
+
+/** What is known about one slot on the scale; see `HardwareSnapshot` profiles. */
+export type ScaleProfileNaming = { index: number; initials?: string; accountName?: string }
+
+/** «Анна» (the bound account), else the scale's own «AB», else «Профиль 1». */
+export function scaleProfileTitle(profile: ScaleProfileNaming): string {
+  return profile.accountName ?? profile.initials ?? `Профиль ${profile.index}`
+}
+
+/**
+ * What the title leaves out, for the secondary text: the initials under an account name, and the
+ * slot number whenever the title is not «Профиль N» already.
+ */
+export function scaleProfileSlotParts(profile: ScaleProfileNaming): string[] {
+  const parts: string[] = []
+  if (profile.accountName !== undefined && profile.initials !== undefined) {
+    parts.push(profile.initials)
+  }
+  if (profile.accountName !== undefined || profile.initials !== undefined) {
+    parts.push(`профиль ${profile.index}`)
+  }
+  return parts
+}

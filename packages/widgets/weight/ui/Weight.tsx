@@ -1,5 +1,5 @@
 import { wrap } from '@reatom/core'
-import { Weight as WeightIcon } from 'lucide-react'
+import { RefreshCw, Weight as WeightIcon } from 'lucide-react'
 import { useMemo } from 'react'
 import type { ReactNode } from 'react'
 import { type WidgetTier, useWidgetContext } from 'widget-runtime'
@@ -7,6 +7,7 @@ import { reatomMemo } from 'widget-sdk/reatom/reatom-memo'
 import { useAtomValue } from 'widget-sdk/reatom/use-atom-value'
 import { type WidgetChrome, useWidgetChrome, WidgetControls } from 'widget-sdk/ui/WidgetControls'
 
+import { makeScaleRefresh, type ScaleRefresh } from '../model/scale-refresh'
 import {
   makeWeightView,
   type WeightCardData,
@@ -46,11 +47,38 @@ function renderMessage(tier: WidgetTier, chrome: WidgetChrome, body: ReactNode) 
   )
 }
 
+/** The empty card's way to pull a weighing the scale already holds, without waiting for the timer. */
+const EmptyRefresh = reatomMemo<{ refresh: ScaleRefresh }>(({ refresh }) => {
+  if (!refresh.available) return null
+  const running = refresh.running()
+  const note = refresh.note()
+  return (
+    <>
+      <button
+        type="button"
+        className={styles.retry}
+        data-testid="weight-refresh"
+        disabled={running}
+        onClick={wrap(() => {
+          void refresh.refresh()
+        })}
+      >
+        <RefreshCw aria-hidden className={styles.retryIcon} data-running={running || undefined} />
+        Проверить весы
+      </button>
+      <p className={styles.small} data-tone={note?.tone} aria-live="polite">
+        {note?.text}
+      </p>
+    </>
+  )
+}, 'EmptyRefresh')
+
 export const Weight = reatomMemo(() => {
-  const { tier, modules } = useWidgetContext()
+  const { tier, modules, hardware } = useWidgetContext()
   // Hooks first: the card below returns early per state.
   const chrome = useWidgetChrome()
   const view = useMemo(() => makeWeightView(modules, Date.now), [modules])
+  const refresh = useMemo(() => makeScaleRefresh(hardware), [hardware])
   // The compact tier has no period control, so it reads the lens pinned to 30 days; the
   // selection itself stays as it was for when the card grows back.
   const lens = tier === 'compact' ? view.compact : view.selected
@@ -61,6 +89,7 @@ export const Weight = reatomMemo(() => {
     <WeightCard
       key={tier === 'compact' ? 'compact' : 'selected'}
       view={view}
+      refresh={refresh}
       lens={lens}
       tier={tier}
       chrome={chrome}
@@ -70,12 +99,13 @@ export const Weight = reatomMemo(() => {
 
 type WeightCardProps = {
   view: WeightView
+  refresh: ScaleRefresh
   lens: WeightLens
   tier: WidgetTier
   chrome: WidgetChrome
 }
 
-const WeightCard = reatomMemo<WeightCardProps>(({ view, lens, tier, chrome }) => {
+const WeightCard = reatomMemo<WeightCardProps>(({ view, refresh, lens, tier, chrome }) => {
   const onRetry = useMemo(() => wrap(() => view.retry()), [view])
   const onSelectPeriod = useMemo(
     () => wrap((period: WeightPeriod) => view.setPeriod(period)),
@@ -122,6 +152,7 @@ const WeightCard = reatomMemo<WeightCardProps>(({ view, lens, tier, chrome }) =>
         <p className={styles.messageText}>
           Встаньте на подключённые весы, и вес появится здесь сам.
         </p>
+        <EmptyRefresh refresh={refresh} />
       </div>,
     )
   }
@@ -144,14 +175,16 @@ const WeightCard = reatomMemo<WeightCardProps>(({ view, lens, tier, chrome }) =>
       content = <TinyTier data={data} />
       break
     case 'compact':
-      content = <CompactTier data={data} />
+      content = <CompactTier data={data} refresh={refresh} />
       break
     case 'standard':
-      content = <StandardTier data={data} onSelectPeriod={onSelectPeriod} />
+      content = <StandardTier data={data} refresh={refresh} onSelectPeriod={onSelectPeriod} />
       break
     case 'large':
     case 'fullscreen':
-      content = <LargeTier data={data} chrome={chrome} onSelectPeriod={onSelectPeriod} />
+      content = (
+        <LargeTier data={data} chrome={chrome} refresh={refresh} onSelectPeriod={onSelectPeriod} />
+      )
       break
   }
 

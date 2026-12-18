@@ -16,7 +16,7 @@ const INTERVAL = 60_000
 const address = 'AA:BB:CC:DD:EE:01' as BleAddress
 const info = { address, name: 'BF950', serviceUuids: [], manufacturerData: {} }
 const hw = { hardwareId: 'h1', address, model: 'beurer-bf950' as const }
-const profile = { heightCm: 180, birthDate: '2000-01-18', sex: 'male' as const }
+const profile = { heightCm: 170, birthDate: '1990-06-15', sex: 'female' as const }
 
 afterEach(() => vi.useRealTimers())
 
@@ -220,6 +220,54 @@ describe('makeReadingLoop', () => {
     await settle(1)
     expect(t.sessions()).toBe(3)
     await t.loop.stop()
+  })
+
+  it("requestSession's onDone hears the session's buffered reading indexes", async () => {
+    const t = setup({ bindings: [1] })
+    t.driver.setMeasurements(address, 1, [{ takenAt: 1000, metrics: { weight: 70 } }])
+    t.driver.setMeasurements(address, 2, [{ takenAt: 1000, metrics: { weight: 60 } }])
+    const done = vi.fn()
+    t.loop.requestSession('h1', done)
+    await settle()
+    // Index 2 is not bound, so its reading is neither buffered nor reported.
+    expect(done).toHaveBeenCalledExactlyOnceWith({ ok: true, readingIndexes: [1] })
+    await t.loop.stop()
+  })
+
+  it('a request during a running session is answered by the follow-up session', async () => {
+    const t = setup({ slow: { collect: 1_000 } })
+    t.loop.requestSession('h1')
+    await settle(10)
+    const done = vi.fn()
+    t.loop.requestSession('h1', done)
+    await settle(1_000)
+    expect(t.sessions()).toBe(2)
+    expect(done).not.toHaveBeenCalled()
+    await settle(1_000)
+    expect(done).toHaveBeenCalledExactlyOnceWith({ ok: true, readingIndexes: [] })
+    await t.loop.stop()
+  })
+
+  it("onDone hears scale_unreachable when the scale doesn't answer", async () => {
+    const t = setup()
+    t.transport.setReachable(address, false)
+    const done = vi.fn()
+    t.loop.requestSession('h1', done)
+    await settle(60_000)
+    expect(done).toHaveBeenCalledExactlyOnceWith({ ok: false, reason: 'scale_unreachable' })
+    await t.loop.stop()
+  })
+
+  it('stop answers requests queued behind a session that never starts', async () => {
+    const t = setup({ slow: { collect: 1_000 } })
+    t.loop.requestSession('h1')
+    await settle(10)
+    const done = vi.fn()
+    t.loop.requestSession('h1', done)
+    const stopped = t.loop.stop()
+    await settle(1_000)
+    await stopped
+    expect(done).toHaveBeenCalledExactlyOnceWith({ ok: false, reason: 'internal_error' })
   })
 
   it('a queued profile update is applied in the requested session and echoes its revision', async () => {

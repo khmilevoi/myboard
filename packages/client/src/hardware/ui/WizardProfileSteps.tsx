@@ -146,7 +146,7 @@ export const AttachStep = reatomMemo<WizardHardwareStepProps>(({ wizard, hardwar
           >
             <span className={wizardStyles.radio} aria-hidden />
             <span className={wizardStyles.optionBody}>
-              <span className={wizardStyles.optionTitle}>{`Профиль ${option.index}`}</span>
+              <span className={wizardStyles.optionTitle}>{option.title}</span>
               <span className={wizardStyles.optionSub}>{option.detail}</span>
             </span>
           </button>

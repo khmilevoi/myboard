@@ -48,6 +48,7 @@ import {
   unbindScaleProfile,
 } from './profiles'
 import { ingestReadings } from './readings'
+import { readScaleRefresh, requestScaleRefresh } from './refresh'
 import {
   authenticateGateway,
   mintGatewayCode,
@@ -110,6 +111,22 @@ export function registerHardwareRoutes({
     const snapshot = await buildSnapshot(ops, connections, session.accountId)
     if (snapshot instanceof Error) return sendHardwareError(res, snapshot)
     sendJson(res, 200, snapshot)
+  })
+
+  router.on('POST', '/api/hardware/refresh', async (req, res) => {
+    const session = await requireBoardSession(authDeps, req, res)
+    if (session === null) return
+    const accepted = await requestScaleRefresh(deps, session.accountId)
+    if (accepted instanceof Error) return sendHardwareError(res, accepted)
+    sendJson(res, 202, accepted)
+  })
+
+  router.on('GET', '/api/hardware/refresh/:refreshId', async (req, res, params) => {
+    const session = await requireBoardSession(authDeps, req, res)
+    if (session === null) return
+    const status = await readScaleRefresh(deps, session.accountId, params.refreshId ?? '')
+    if (status instanceof Error) return sendHardwareError(res, status)
+    sendJson(res, 200, status)
   })
 
   router.on('POST', '/api/hardware/codes', async (req, res) => {
