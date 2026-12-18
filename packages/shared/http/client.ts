@@ -135,9 +135,10 @@ export class HttpClient {
     // including tests) has no notion of "current page" and throws on a bare
     // path. Falling back to globalThis.location.origin — present in browsers
     // and jsdom, absent in plain Node — keeps that same-origin behavior
-    // explicit instead of relying on an implicit browser-only mechanism.
-    const base =
-      this.#options.baseUrl ?? (typeof location === 'undefined' ? undefined : location.origin)
+    // explicit instead of relying on an implicit browser-only mechanism. Read through
+    // `globalThis` so the file also typechecks without the DOM lib (the server's tsconfig).
+    const { location } = globalThis as { location?: { origin: string } }
+    const base = this.#options.baseUrl ?? location?.origin
     if (!base) return url
     return `${base.replace(/\/+$/, '')}/${url.replace(/^\/+/, '')}`
   }
