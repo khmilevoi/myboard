@@ -35,8 +35,9 @@ import { makePushService, pushApiOf, type PushSetup } from './push/service'
 import type { RecordingPushTransport } from './push/testing/recording-transport'
 import {
   makeWidgetManifest,
+  resolveAppEnv,
   WidgetManifestParamsSchema,
-  WidgetManifestQuerySchema,
+  widgetTitle,
 } from './pwa/widget-manifest'
 import { SseRegistry, writeSseEvent, fanout } from './realtime/sse'
 import { makeRecoveryCapabilityStore } from './recovery/capability'
@@ -371,31 +372,24 @@ export function createApp(deps: AppDeps): App {
   })
 
   // Prototype: the manifest of one widget installed as an app of its own (pwa/widget-manifest.ts).
-  router.on(
-    'GET',
-    '/api/pwa/widgets/:instanceId/manifest.webmanifest',
-    (req, res, params, _store, query) => {
-      const parsedParams = WidgetManifestParamsSchema.safeParse(params)
-      const parsedQuery = WidgetManifestQuerySchema.safeParse(query ?? {})
-      if (!parsedParams.success || !parsedQuery.success) {
-        res.writeHead(422, { 'content-type': 'application/json' })
-        res.end(JSON.stringify({ code: 'invalid_manifest_request' }))
-        return
-      }
-      res.writeHead(200, {
-        'content-type': 'application/manifest+json',
-        'cache-control': 'no-store',
-      })
-      // req.url is the original request URI (nginx proxies $request_uri); the public origin is the
-      // WebAuthn one, the only origin the board is served from.
-      const manifestUrl = `${deps.authConfig.expectedOrigin}${req.url ?? ''}`
-      res.end(
-        JSON.stringify(
-          makeWidgetManifest({ ...parsedParams.data, ...parsedQuery.data, manifestUrl }),
-        ),
-      )
-    },
-  )
+  router.on('GET', '/w/:widgetId/:instanceId/manifest.webmanifest', (req, res, params) => {
+    const parsed = WidgetManifestParamsSchema.safeParse(params)
+    const name = parsed.success ? widgetTitle(parsed.data.widgetId) : null
+    if (!parsed.success || name === null) {
+      res.writeHead(404, { 'content-type': 'application/json' })
+      res.end(JSON.stringify({ code: 'unknown_widget_app' }))
+      return
+    }
+    res.writeHead(200, {
+      'content-type': 'application/manifest+json',
+      'cache-control': 'no-store',
+    })
+    // req.url is the original request URI (nginx proxies $request_uri); the public origin is the
+    // WebAuthn one, the only origin the board is served from.
+    const manifestUrl = `${deps.authConfig.expectedOrigin}${req.url ?? ''}`
+    const appEnv = resolveAppEnv(process.env.APP_ENV)
+    res.end(JSON.stringify(makeWidgetManifest({ ...parsed.data, name, appEnv, manifestUrl })))
+  })
 
   router.on('GET', '/api/time', (_req, res) => {
     send(res, handleTime(now))

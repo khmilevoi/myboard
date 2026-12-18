@@ -228,7 +228,9 @@ export default defineConfig(({ command }) => {
           // shell for them, and a revoked device loops through ceremonies
           // instead of landing on the activation page.
           // `/files/<blobId>` opened directly is a file, never the board shell.
-          navigateFallbackDenylist: [/^\/activate/, /^\/add-device/, /^\/files\//],
+          // `/w/…/` widget app pages must come from nginx, which writes the widget's own manifest into
+          // the HTML; the precached shell names the board's.
+          navigateFallbackDenylist: [/^\/activate/, /^\/add-device/, /^\/files\//, /^\/w\//],
           cleanupOutdatedCaches: true,
           globPatterns: ['**/*.{js,css,html,ico,png,svg,webmanifest,woff2}'],
           // Every environment's icon set is copied into dist/ by Vite's public
@@ -236,7 +238,8 @@ export default defineConfig(({ command }) => {
           // by the browser and the OS, on demand. Precaching all of them would
           // put ~24 dead files into every release's sw.js manifest and change
           // production's service worker for no reason.
-          globIgnores: ['env/**', 'push-sw.js'],
+          // widget-icons/** likewise: one widget app's icons, fetched by its installer on demand.
+          globIgnores: ['env/**', 'widget-icons/**', 'push-sw.js'],
           // Web Push handlers (push, notificationclick, pushsubscriptionchange); a static file in
           // public/, outside the precache: importScripts never goes through the fetch handler.
           importScripts: ['/push-sw.js'],

@@ -2,31 +2,34 @@ import { describe, expect, it } from 'vitest'
 
 import {
   makeWidgetManifest,
+  resolveAppEnv,
   WidgetManifestParamsSchema,
-  WidgetManifestQuerySchema,
+  widgetTitle,
 } from './widget-manifest'
 
 describe('makeWidgetManifest', () => {
   it('scopes the app to the widget path, apart from the board', () => {
     const manifest = makeWidgetManifest({
+      widgetId: 'medications',
       instanceId: 'abc-123',
       name: 'Лекарства',
-      iconBase: '/env/branch/',
+      appEnv: 'branch',
     })
 
-    expect(manifest.id).toBe('/w/abc-123/')
-    expect(manifest.start_url).toBe('/w/abc-123/?launch=app')
-    expect(manifest.scope).toBe('/w/abc-123/')
+    expect(manifest.id).toBe('/w/medications/abc-123/')
+    expect(manifest.start_url).toBe('/w/medications/abc-123/?launch=app')
+    expect(manifest.scope).toBe('/w/medications/abc-123/')
     expect(manifest.name).toBe('Лекарства')
-    expect(manifest.icons[0]?.src).toBe('/env/branch/pwa-icon-192.png')
+    expect(manifest.icons[0]?.src).toBe('/widget-icons/branch/medications/pwa-icon-192.png')
   })
 
   it('lists itself as the related web app when its URL is known', () => {
-    const url = 'https://board.example/api/pwa/widgets/a/manifest.webmanifest?name=x'
+    const url = 'https://board.example/w/clock/a/manifest.webmanifest'
     const manifest = makeWidgetManifest({
+      widgetId: 'clock',
       instanceId: 'a',
-      name: 'x',
-      iconBase: '/',
+      name: 'Часы',
+      appEnv: 'dev',
       manifestUrl: url,
     })
     expect(manifest.related_applications).toEqual([{ platform: 'webapp', url }])
@@ -34,17 +37,23 @@ describe('makeWidgetManifest', () => {
 })
 
 describe('widget manifest input', () => {
-  it('rejects an instance id that could escape the path', () => {
-    expect(WidgetManifestParamsSchema.safeParse({ instanceId: '../x' }).success).toBe(false)
+  it('rejects ids that could escape the path', () => {
+    expect(
+      WidgetManifestParamsSchema.safeParse({ widgetId: 'clock', instanceId: '../x' }).success,
+    ).toBe(false)
+    expect(WidgetManifestParamsSchema.safeParse({ widgetId: '..', instanceId: 'a' }).success).toBe(
+      false,
+    )
   })
 
-  it('accepts only the production root or an env icon directory', () => {
-    expect(WidgetManifestQuerySchema.safeParse({ name: 'a', iconBase: '/' }).success).toBe(true)
-    expect(WidgetManifestQuerySchema.safeParse({ name: 'a', iconBase: '/env/dev/' }).success).toBe(
-      true,
-    )
-    expect(
-      WidgetManifestQuerySchema.safeParse({ name: 'a', iconBase: 'https://evil/' }).success,
-    ).toBe(false)
+  it('names a catalog widget and nothing else', () => {
+    expect(widgetTitle('medications')).toBe('Лекарства')
+    expect(widgetTitle('nope')).toBeNull()
+  })
+
+  it('falls back to production for a missing or odd APP_ENV', () => {
+    expect(resolveAppEnv('branch')).toBe('branch')
+    expect(resolveAppEnv(undefined)).toBe('production')
+    expect(resolveAppEnv('../x')).toBe('production')
   })
 })

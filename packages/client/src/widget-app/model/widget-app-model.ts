@@ -1,12 +1,13 @@
 import { action, atom } from '@reatom/core'
 
+import { BOARD_PATH, widgetManifestHref } from '@/app/model/app-route'
 import { boards, localBoard } from '@/board/model/board-storage'
 import type { WidgetInstance } from '@/board/model/types'
 import { currentAppEnv } from '@/shared/app-env/current'
-import { envIconPath } from '@/shared/app-env/icons'
+import { widgetIconDir } from '@/shared/app-env/widget-icons'
 
 /**
- * Prototype: one placed widget shown as an app of its own at `/w/<instanceId>/`
+ * Prototype: one placed widget shown as an app of its own at `/w/<widgetId>/<instanceId>/`
  * (see app/model/app-route.ts).
  */
 
@@ -30,30 +31,35 @@ export function lookupWidgetAppInstance(instanceId: string): WidgetAppLookup {
   return { status: 'missing' }
 }
 
-export function widgetManifestHref(instanceId: string, name: string): string {
-  const query = new URLSearchParams({ name, iconBase: envIconPath(currentAppEnv, '') })
-  return `/api/pwa/widgets/${instanceId}/manifest.webmanifest?${query.toString()}`
-}
-
-/** The board's manifest must not describe a widget page: its scope is /board/. */
-export function removeBoardManifest() {
-  document.querySelectorAll('link[rel="manifest"]').forEach((link) => link.remove())
-}
-
 /**
- * Points the page at the widget's own manifest. The manifest route sits behind
- * the session gate, and a manifest is fetched without cookies unless asked to.
+ * nginx writes the widget app's manifest link into this page's HTML (packages/client/nginx.conf):
+ * Chrome on Android installs from the manifest the page loaded with, and one swapped in later by
+ * script lost to the board's — installing took the user to the board. The Vite dev server serves
+ * the board's HTML as is, so put the widget's link in place here too; on the stand this is a no-op.
  */
-export function applyWidgetManifest(instanceId: string, name: string) {
-  const href = widgetManifestHref(instanceId, name)
-  const existing = document.querySelector<HTMLLinkElement>('link[rel="manifest"]')
-  if (existing?.getAttribute('href') === href) return
-  removeBoardManifest()
+export function ensureWidgetManifest(typeId: string, instanceId: string) {
+  const href = widgetManifestHref(typeId, instanceId)
+  const links = document.querySelectorAll<HTMLLinkElement>('link[rel="manifest"]')
+  if (links.length === 1 && links[0]?.getAttribute('href') === href) return
+  links.forEach((link) => link.remove())
   const link = document.createElement('link')
   link.rel = 'manifest'
-  link.crossOrigin = 'use-credentials'
   link.href = href
   document.head.append(link)
+}
+
+/** The tab and the desktop window show the widget's own icon, not the board's. */
+export function applyWidgetIcon(typeId: string) {
+  const icon = `${widgetIconDir(currentAppEnv, typeId)}pwa-icon-192.png`
+  document.querySelectorAll('link[rel="icon"], link[rel="apple-touch-icon"]').forEach((node) => {
+    node.remove()
+  })
+  for (const rel of ['icon', 'apple-touch-icon']) {
+    const node = document.createElement('link')
+    node.rel = rel
+    node.href = icon
+    document.head.append(node)
+  }
 }
 
 type BeforeInstallPromptEvent = Event & {
@@ -75,19 +81,48 @@ export const relatedInstalled = atom(false, 'widgetApp.relatedInstalled')
 /** The page was started from the widget app's own icon (its start_url carries `?launch=app`). */
 export const launchedAsApp = atom(false, 'widgetApp.launchedAsApp')
 export const bannerDismissed = atom(false, 'widgetApp.bannerDismissed')
+/** This device has seen the widget app installed before (any hard signal above), remembered. */
+export const knownInstalled = atom(false, 'widgetApp.knownInstalled')
+/**
+ * The page was opened by the board's button inside the board's own window: its referrer is the
+ * board. A link Android hands to the installed widget app arrives by intent, without that
+ * referrer, so a standalone window with no board referrer is the widget app itself.
+ */
+export const openedInBoardWindow = atom(false, 'widgetApp.openedInBoardWindow')
 
 const LAUNCH_PARAM = 'launch'
 const LAUNCH_SESSION_KEY = 'widget-app.launched-as-app'
+const installedKey = (instanceId: string) => `widget-app.installed.${instanceId}`
+
+let currentInstanceId: string | null = null
+
+function rememberInstalled() {
+  knownInstalled.set(true)
+  if (currentInstanceId) localStorage.setItem(installedKey(currentInstanceId), '1')
+}
+
+export function referrerIsBoard(referrer: string, origin: string): boolean {
+  if (!referrer) return false
+  const url = new URL(referrer, origin)
+  return url.origin === origin && url.pathname.startsWith(BOARD_PATH)
+}
 
 /** Runs once at load, before render, on a widget route only. */
-export function listenForInstallPrompt() {
+export function listenForInstallPrompt(instanceId: string) {
+  currentInstanceId = instanceId
+  knownInstalled.set(localStorage.getItem(installedKey(instanceId)) === '1')
+  openedInBoardWindow.set(referrerIsBoard(document.referrer, window.location.origin))
+
   const url = new URL(window.location.href)
   if (url.searchParams.get(LAUNCH_PARAM) === 'app') {
     sessionStorage.setItem(LAUNCH_SESSION_KEY, '1')
     url.searchParams.delete(LAUNCH_PARAM)
     window.history.replaceState(window.history.state, '', url.pathname + url.search + url.hash)
   }
-  launchedAsApp.set(sessionStorage.getItem(LAUNCH_SESSION_KEY) === '1')
+  if (sessionStorage.getItem(LAUNCH_SESSION_KEY) === '1') {
+    launchedAsApp.set(true)
+    rememberInstalled()
+  }
 
   window.addEventListener('beforeinstallprompt', (event) => {
     event.preventDefault()
@@ -96,22 +131,45 @@ export function listenForInstallPrompt() {
   window.addEventListener('appinstalled', () => {
     installPrompt.set(null)
     installed.set(true)
+    rememberInstalled()
   })
 }
 
-/** Asks Chrome whether this page's own app is installed; call after the manifest link is set. */
+/**
+ * Asks Chrome whether this page's own app is installed (Android; needs the manifest's
+ * `related_applications`, which an app installed before it was added gains only when Chrome
+ * refreshes it). Chrome reads the manifest the page just linked asynchronously, so ask a few times.
+ */
 export async function checkRelatedInstalled() {
   const nav = navigator as NavigatorWithRelatedApps
   if (!nav.getInstalledRelatedApps) return
-  const apps = await nav.getInstalledRelatedApps().catch(() => [])
-  if (apps.length > 0) relatedInstalled.set(true)
+  for (const delay of [0, 1500, 5000]) {
+    await new Promise((resolve) => setTimeout(resolve, delay))
+    const apps = await nav.getInstalledRelatedApps().catch(() => [])
+    if (apps.length > 0) {
+      relatedInstalled.set(true)
+      rememberInstalled()
+      return
+    }
+  }
+}
+
+type WebInstallNavigator = Navigator & { install?: () => Promise<unknown> }
+
+/** Desktop Chrome 158+: the Web Install API can install the current page's app from a click. */
+export function canWebInstall(): boolean {
+  return typeof (navigator as WebInstallNavigator).install === 'function'
 }
 
 export const promptInstall = action(async () => {
   const event = installPrompt()
-  if (!event) return
-  installPrompt.set(null)
-  await event.prompt()
+  if (event) {
+    installPrompt.set(null)
+    await event.prompt()
+    return
+  }
+  // No awaits before this call: it needs the click's user activation.
+  await (navigator as WebInstallNavigator).install?.().catch(() => null)
 }, 'widgetApp.promptInstall')
 
 export const dismissInstallBanner = action(() => {
@@ -121,8 +179,8 @@ export const dismissInstallBanner = action(() => {
 /**
  * Inside another installed app's window (the board's) Chrome offers no install and gives a page
  * no way to hand itself to the browser: an `intent://` URL to Chrome's package did not open
- * Chrome on the owner's phone. What works is the window's own ⋮ menu → «Открыть в
- * Chrome», or pasting the link into Chrome — so the banner says that and copies the link.
+ * Chrome on the owner's phone, and that window has no ⋮ menu either. What works is pasting the
+ * link into Chrome — so the banner says that and copies the link.
  */
 export const linkCopied = atom(false, 'widgetApp.linkCopied')
 

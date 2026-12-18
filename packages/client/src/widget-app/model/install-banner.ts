@@ -18,6 +18,8 @@ export type InstallBannerInput = {
   installed: boolean
   relatedInstalled: boolean
   launchedAsApp: boolean
+  knownInstalled: boolean
+  openedInBoardWindow: boolean
   canPrompt: boolean
   standalone: boolean
   android: boolean
@@ -25,9 +27,12 @@ export type InstallBannerInput = {
 
 export function resolveInstallBanner(input: InstallBannerInput): InstallBanner {
   if (input.dismissed || input.installed || input.launchedAsApp) return { kind: 'hidden' }
-  if (input.relatedInstalled) return { kind: 'hidden' }
+  if (input.relatedInstalled || input.knownInstalled) return { kind: 'hidden' }
   if (input.canPrompt) return { kind: 'prompt' }
+  // A standalone window is some installed app. Only the board's own button inside the board's
+  // window leaves the board as referrer; any other standalone window is the widget app itself.
+  if (input.standalone)
+    return input.openedInBoardWindow ? { kind: 'open-in-chrome' } : { kind: 'hidden' }
   if (!input.android) return { kind: 'hidden' }
-  if (input.standalone) return { kind: 'open-in-chrome' }
   return { kind: 'manual' }
 }

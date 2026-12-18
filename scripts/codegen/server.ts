@@ -57,8 +57,24 @@ export function emitScopedOwners(input: {
 `
 }
 
+const TITLE_LINE = /^\s*title:\s*(['"])(.+?)\1,?\s*$/m
+
+/**
+ * Every widget's catalog title, for the widget-app manifest's name (prototype). Read as text
+ * from `client.ts`: the server image's codegen cannot import client definitions (React, lucide).
+ */
+export function emitWidgetTitles(widgetsDir: string, widgetDirs: string[]) {
+  const entries = widgetDirs.flatMap((dir) => {
+    const file = path.resolve(widgetsDir, dir, 'client.ts')
+    if (!fs.existsSync(file)) return []
+    const title = TITLE_LINE.exec(fs.readFileSync(file, 'utf8'))?.[2]
+    return title ? [`  ${JSON.stringify(dir)}: ${JSON.stringify(title)},`] : []
+  })
+  return `${BANNER}export const WIDGET_TITLES: Record<string, string> = {\n${entries.join('\n')}\n}\n`
+}
+
 export function prepareServer(
-  { widgetsDir, serverListFile, scopedOwnersFile }: ServerCodegenPaths,
+  { widgetsDir, serverListFile, scopedOwnersFile, serverWidgetTitlesFile }: ServerCodegenPaths,
   modules: ModuleMeta[],
 ) {
   const widgetDirs = discoverWidgetDirs(widgetsDir)
@@ -68,6 +84,7 @@ export function prepareServer(
   )
   return [
     { file: serverListFile, content: emitServerList(existedWidgetDirs) },
+    { file: serverWidgetTitlesFile, content: emitWidgetTitles(widgetsDir, widgetDirs) },
     {
       file: scopedOwnersFile,
       content: emitScopedOwners({

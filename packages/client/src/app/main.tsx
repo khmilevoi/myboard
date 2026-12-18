@@ -4,7 +4,7 @@ import { StrictMode } from 'react'
 import { createRoot } from 'react-dom/client'
 
 import { initTheme } from '@/theme/model/theme-model'
-import { listenForInstallPrompt, removeBoardManifest } from '@/widget-app/model/widget-app-model'
+import { ensureWidgetManifest, listenForInstallPrompt } from '@/widget-app/model/widget-app-model'
 import { preloadWidgetChunks } from '@/widget-registry/model/registry'
 
 import { appRoute, boardUrlFor } from './model/app-route'
@@ -14,8 +14,8 @@ import { App } from './ui/App'
 const boardUrl = boardUrlFor(window.location)
 if (boardUrl) window.history.replaceState(window.history.state, '', boardUrl)
 if (appRoute.kind === 'widget') {
-  removeBoardManifest()
-  listenForInstallPrompt()
+  ensureWidgetManifest(appRoute.typeId, appRoute.instanceId)
+  listenForInstallPrompt(appRoute.instanceId)
 }
 
 initTheme()

@@ -21,6 +21,11 @@ export function apiProxy(
       target,
       changeOrigin: true,
     },
+    // A widget app's manifest (prototype): nginx proxies it to the server in production.
+    '^/w/[a-z0-9-]+/[A-Za-z0-9_-]+/manifest\\.webmanifest$': {
+      target,
+      changeOrigin: true,
+    },
     // File bytes (`/files/<blobId>`): nginx serves them in production; in dev, preview and the
     // host-run e2e the server's Node fallback does, behind the same session check.
     '^/files/': {
