@@ -1,8 +1,8 @@
 import { action, atom } from '@reatom/core'
+import type { WidgetInstance } from '@shared/board/types'
 
 import { BOARD_PATH, widgetManifestHref } from '@/app/model/app-route'
 import { boards, localBoard } from '@/board/model/board-storage'
-import type { WidgetInstance } from '@/board/model/types'
 import { currentAppEnv } from '@/shared/app-env/current'
 import { widgetIconDir } from '@/shared/app-env/widget-icons'
 
