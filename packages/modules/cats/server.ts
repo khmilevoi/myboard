@@ -2,7 +2,6 @@ import { defineModuleServer, type ModuleServerContext } from '@shared/modules/co
 import type { WidgetServerStorage } from '@shared/widgets/contracts'
 import { PublicWidgetError } from '@shared/widgets/public-error'
 import * as errore from 'errore'
-import type { z } from 'zod'
 
 import {
   CatProfileSchema,
@@ -32,15 +31,7 @@ import {
   litterSettingsKey,
 } from './domain/keys'
 import { LedgerEntriesSchema, resolveDays, type LedgerEntryDraft } from './domain/ledger'
-import {
-  CatRegistryEventsSchema,
-  LitterRegistryEventsSchema,
-  foldCatRegistry,
-  foldLitterRegistry,
-  type CatRegistry,
-  type CatRegistryEventDraft,
-  type LitterRegistryEventDraft,
-} from './domain/registry'
+import type { CatRegistryEventDraft, LitterRegistryEventDraft } from './domain/registry'
 import { DEFAULT_LITTER_SETTINGS, DUTY_TIME_ZONE, plainDateIn } from './domain/roster'
 import {
   STOOL_CLOCK_SKEW_MS,
@@ -49,6 +40,21 @@ import {
   type StoolEventDraft,
 } from './domain/stool'
 import { readLitterSettings } from './litter-settings'
+import {
+  catDetails,
+  listCats,
+  listLitters,
+  litterStatus,
+  normalizeWeekStart,
+  weekComments,
+} from './queries'
+import {
+  readCatRegistry,
+  readEvents,
+  readLitterIds,
+  readRegistryWith,
+  unknownLitter,
+} from './storage-read'
 
 const OK = { ok: true } as const
 
@@ -93,54 +99,14 @@ async function appendLedger(
 }
 
 /**
- * Reads an append-only registry key. The raw value is parsed here, not through `get`'s schema
- * argument, so a hand-written junk value reads as an empty log rather than as a storage failure;
- * only a storage failure is an Error.
- */
-async function readEvents<T>(
-  storage: WidgetServerStorage,
-  key: string,
-  schema: z.ZodType<T[], unknown>,
-): Promise<Error | T[]> {
-  const raw = await storage.get(key)
-  if (raw instanceof Error) return raw
-  const parsed = schema.safeParse(raw)
-  return parsed.success ? parsed.data : []
-}
-
-async function readCatRegistry(storage: WidgetServerStorage): Promise<Error | CatRegistry> {
-  const events = await readEvents(storage, CATS_REGISTRY_KEY, CatRegistryEventsSchema)
-  if (events instanceof Error) return events
-  return foldCatRegistry(events)
-}
-
-/** The registry, once `catId` is known to be in it, active or archived. */
-async function readRegistryWith(
-  storage: WidgetServerStorage,
-  catId: string,
-): Promise<Error | CatRegistry> {
-  const registry = await readCatRegistry(storage)
-  if (registry instanceof Error) return registry
-  const known =
-    registry.active.includes(catId) || registry.archived.some((cat) => cat.catId === catId)
-  if (known) return registry
-  return new PublicWidgetError({
-    code: 'unknown_cat',
-    status: 404,
-    publicMessage: 'Unknown cat',
-    meta: { catId },
-  })
-}
-
-/**
  * The litters an active cat uses, in litter-registry order. A profile that is absent or does not
  * parse contributes nothing; only a storage failure is an Error.
  */
 async function readLitterIdsInUse(storage: WidgetServerStorage): Promise<Error | string[]> {
   const cats = await readCatRegistry(storage)
   if (cats instanceof Error) return cats
-  const litterEvents = await readEvents(storage, LITTERS_REGISTRY_KEY, LitterRegistryEventsSchema)
-  if (litterEvents instanceof Error) return litterEvents
+  const litterIds = await readLitterIds(storage)
+  if (litterIds instanceof Error) return litterIds
 
   const used = new Set<string>()
   for (const catId of cats.active) {
@@ -149,7 +115,7 @@ async function readLitterIdsInUse(storage: WidgetServerStorage): Promise<Error |
     const profile = CatProfileSchema.safeParse(raw)
     if (profile.success) used.add(profile.data.litterId)
   }
-  return foldLitterRegistry(litterEvents).filter((litterId) => used.has(litterId))
+  return litterIds.filter((litterId) => used.has(litterId))
 }
 
 /** Closes the unresolved days of one litter's ledger with system entries. */
@@ -208,15 +174,10 @@ async function resolveLitter(
   choice: LitterChoice,
 ): Promise<Error | string> {
   if (choice.kind === 'existing') {
-    const events = await readEvents(storage, LITTERS_REGISTRY_KEY, LitterRegistryEventsSchema)
-    if (events instanceof Error) return events
-    if (foldLitterRegistry(events).includes(choice.litterId)) return choice.litterId
-    return new PublicWidgetError({
-      code: 'unknown_litter',
-      status: 404,
-      publicMessage: 'Unknown litter',
-      meta: { litterId: choice.litterId },
-    })
+    const litterIds = await readLitterIds(storage)
+    if (litterIds instanceof Error) return litterIds
+    if (litterIds.includes(choice.litterId)) return choice.litterId
+    return unknownLitter(choice.litterId)
   }
 
   const litterId = crypto.randomUUID()
@@ -233,6 +194,24 @@ async function resolveLitter(
 // never offered by a switcher nor closed by the cron.
 const catsServer = defineModuleServer(catsContract, {
   handlers: {
+    listCats: (_payload, context) => listCats(context.api.storage.shared, context.now()),
+
+    listLitters: (_payload, context) => listLitters(context.api.storage.shared),
+
+    catDetails: (payload, context) =>
+      catDetails(context.api.storage.shared, payload, context.now()),
+
+    litterStatus: (payload, context) =>
+      litterStatus(
+        context.api.storage.shared,
+        payload,
+        context.now(),
+        context.viewer?.accountId ?? null,
+      ),
+
+    weekComments: (payload, context) =>
+      weekComments(context.api.storage.shared, payload, context.viewer?.accountId ?? null),
+
     clean: async (payload, context) => {
       const input = await readDraftInput(context, payload)
       if (input instanceof Error) return input
@@ -257,14 +236,16 @@ const catsServer = defineModuleServer(catsContract, {
       return appendLedger(context, payload.litterId, makeUndoDraft(input))
     },
 
+    // Any day of a week addresses that week's thread: a Wednesday must not write to a key the
+    // card never reads. A Monday normalizes to itself, so the client's key is unchanged.
     comment: async ({ litterId, weekStart, text }, context) => {
+      const week = normalizeWeekStart(weekStart)
+      if (week instanceof Error) return week
+
       const draft = makeCommentDraft({ text, createdBy: context.viewer })
       if (draft === null) return OK
 
-      const written = await context.api.storage.shared.append(
-        commentsKey(litterId, weekStart),
-        draft,
-      )
+      const written = await context.api.storage.shared.append(commentsKey(litterId, week), draft)
       if (written instanceof Error) return written
       return OK
     },

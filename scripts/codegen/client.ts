@@ -11,20 +11,20 @@ import {
   CodegenIoError,
   discoverWidgetDirs,
   InvalidPortsConfigError,
-  isJavaScriptIdentifier,
+  MissingWidgetEntrypointError,
   stableJson,
   writeGeneratedOutputs,
   type ClientCodegenPaths,
   type GeneratedOutput,
 } from './shared'
+import {
+  isWidgetStaticMetaLike,
+  readWidgetModuleIds,
+  WidgetModuleDependencyMismatchError,
+  type WidgetStaticMeta,
+} from './widget-meta'
 
-type WidgetClientLike = {
-  title: string
-  description: string
-  defaultSize: { w: number; h: number; minW?: number; minH?: number }
-  tiers?: unknown
-  icon: string
-  group?: string
+type WidgetClientLike = WidgetStaticMeta & {
   loadComponent: unknown
   modules?: { id: string }[]
 }
@@ -122,7 +122,12 @@ export async function prepareClient(
   const moduleIds = new Set(modules.map((meta) => meta.dir))
   const metas: WidgetMeta[] = []
   for (const dir of clientWidgetDirs) {
-    const entrypoint = path.resolve(paths.widgetsDir, dir, 'client.ts')
+    const widgetDir = path.resolve(paths.widgetsDir, dir)
+    const metaEntrypoint = path.resolve(widgetDir, 'meta.ts')
+    if (!fs.existsSync(metaEntrypoint)) {
+      return new MissingWidgetEntrypointError({ widgetId: dir, side: 'meta', path: metaEntrypoint })
+    }
+    const entrypoint = path.resolve(widgetDir, 'client.ts')
     const imported = await import(pathToFileURL(entrypoint).href).catch(
       (cause) => new WidgetClientImportError({ widgetId: dir, cause }),
     )
@@ -135,6 +140,18 @@ export async function prepareClient(
     const unknownModule = (meta.modules ?? []).find((id) => !moduleIds.has(id))
     if (unknownModule !== undefined) {
       return new UnknownModuleReferenceError({ widgetId: dir, moduleId: unknownModule })
+    }
+    // Server codegen reads a widget's modules from package.json (it never imports client.ts),
+    // so the two lists must agree.
+    const declaredModules = readWidgetModuleIds(widgetDir)
+    if (declaredModules instanceof Error) return declaredModules
+    const usedModules = [...new Set(meta.modules ?? [])].sort((a, b) => a.localeCompare(b))
+    if (usedModules.join(',') !== declaredModules.join(',')) {
+      return new WidgetModuleDependencyMismatchError({
+        widgetId: dir,
+        used: usedModules.join(', '),
+        declared: declaredModules.join(', '),
+      })
     }
     metas.push(meta)
   }
@@ -158,30 +175,9 @@ function isPortsConfig(value: unknown): value is Record<string, number> {
 }
 
 function isWidgetClientLike(value: unknown): value is WidgetClientLike {
-  if (value === null || typeof value !== 'object') return false
+  if (!isWidgetStaticMetaLike(value)) return false
   const definition = value as Record<string, unknown>
-  const size = definition.defaultSize
-  if (size === null || typeof size !== 'object') return false
-  const dimensions = size as Record<string, unknown>
-  return (
-    typeof definition.title === 'string' &&
-    typeof definition.description === 'string' &&
-    typeof definition.icon === 'string' &&
-    isJavaScriptIdentifier(definition.icon) &&
-    (definition.group === undefined ||
-      (typeof definition.group === 'string' && isJavaScriptIdentifier(definition.group))) &&
-    typeof definition.loadComponent === 'function' &&
-    typeof dimensions.w === 'number' &&
-    Number.isFinite(dimensions.w) &&
-    dimensions.w > 0 &&
-    typeof dimensions.h === 'number' &&
-    Number.isFinite(dimensions.h) &&
-    dimensions.h > 0 &&
-    isOptionalPositiveFiniteNumber(dimensions.minW) &&
-    isOptionalPositiveFiniteNumber(dimensions.minH) &&
-    isTierConfig(definition.tiers) &&
-    isModuleReferenceList(definition.modules)
-  )
+  return typeof definition.loadComponent === 'function' && isModuleReferenceList(definition.modules)
 }
 
 function extractWidgetMeta(
@@ -217,33 +213,6 @@ function isModuleReferenceList(value: unknown) {
         reference !== null && typeof reference === 'object' && typeof reference.id === 'string',
     )
   )
-}
-
-function isOptionalPositiveFiniteNumber(value: unknown) {
-  return value === undefined || (typeof value === 'number' && Number.isFinite(value) && value > 0)
-}
-
-function isTierConfig(value: unknown) {
-  if (value === undefined) return true
-  if (value === null || typeof value !== 'object' || Array.isArray(value)) return false
-  const tiers = value as Record<string, unknown>
-  const names = ['compact', 'large', 'standard', 'tiny']
-  if (Object.keys(tiers).sort().join(',') !== names.join(',')) return false
-  return names.every((name) => isTierThreshold(tiers[name]))
-}
-
-function isTierThreshold(value: unknown) {
-  if (value === null || typeof value !== 'object' || Array.isArray(value)) return false
-  const threshold = value as Record<string, unknown>
-  if (Object.keys(threshold).sort().join(',') !== 'minHeightPx,minWidthPx') return false
-  return (
-    isNonnegativeFiniteNumber(threshold.minWidthPx) &&
-    isNonnegativeFiniteNumber(threshold.minHeightPx)
-  )
-}
-
-function isNonnegativeFiniteNumber(value: unknown) {
-  return typeof value === 'number' && Number.isFinite(value) && value >= 0
 }
 
 export async function generateClient(paths: ClientCodegenPaths): Promise<Error | void> {

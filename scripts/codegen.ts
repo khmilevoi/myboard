@@ -24,7 +24,7 @@ async function run(target: CodegenTarget) {
   if (modulesWritten instanceof Error) return modulesWritten
   const clientOutputs = await prepareClient(defaultCodegenPaths, prepared.modules)
   if (clientOutputs instanceof Error) return clientOutputs
-  const serverOutputs = prepareServer(defaultCodegenPaths, prepared.modules)
+  const serverOutputs = await prepareServer(defaultCodegenPaths, prepared.modules)
   if (serverOutputs instanceof Error) return serverOutputs
   const browserOutputs = prepareBrowser(defaultCodegenPaths)
   if (browserOutputs instanceof Error) return browserOutputs

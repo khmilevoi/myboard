@@ -13,6 +13,8 @@ export type CodegenPaths = {
   clientCatalogFile: string
   clientIconsFile: string
   serverListFile: string
+  /** The server's dependency-free widget catalog, built from each widget's `meta.ts`. */
+  serverCatalogFile: string
   scopedOwnersFile: string
   browserListFile: string
   modulesDir: string
@@ -33,7 +35,7 @@ export type ClientCodegenPaths = Pick<
   ModulesCodegenPaths
 export type ServerCodegenPaths = Pick<
   CodegenPaths,
-  'widgetsDir' | 'serverListFile' | 'scopedOwnersFile'
+  'widgetsDir' | 'serverListFile' | 'serverCatalogFile' | 'scopedOwnersFile'
 > &
   ModulesCodegenPaths
 export type BrowserCodegenPaths = Pick<CodegenPaths, 'widgetsDir' | 'browserListFile'>
@@ -86,6 +88,7 @@ export const defaultCodegenPaths: CodegenPaths = {
     'client/src/widget-registry/model/widget-icons.generated.ts',
   ),
   serverListFile: path.resolve(packagesDir, 'server/src/widgets/widget-server-list.generated.ts'),
+  serverCatalogFile: path.resolve(packagesDir, 'server/src/widgets/widget-catalog.generated.ts'),
   scopedOwnersFile: path.resolve(packagesDir, 'server/src/storage/scoped-owners.generated.ts'),
   browserListFile: path.resolve(
     packagesDir,

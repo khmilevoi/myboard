@@ -1,0 +1,31 @@
+{
+  "name": "myboard-cli",
+  "version": "0.1.0",
+  "private": true,
+  "description": "The myboard command line: lets an agent read and drive the board with the owner's account rights.",
+  "bin": {
+    "myboard": "./dist/myboard.mjs"
+  },
+  "files": [
+    "dist",
+    "skill"
+  ],
+  "type": "module",
+  "scripts": {
+    "build": "node scripts/build.mjs",
+    "test": "vitest run",
+    "typecheck": "tsc --noEmit -p tsconfig.json"
+  },
+  "devDependencies": {
+    "@simplewebauthn/server": "^13.3.2",
+    "@types/node": "catalog:",
+    "errore": "catalog:",
+    "esbuild": "^0.28.1",
+    "typescript": "catalog:",
+    "vitest": "catalog:",
+    "zod": "catalog:"
+  },
+  "engines": {
+    "node": ">=22"
+  }
+}

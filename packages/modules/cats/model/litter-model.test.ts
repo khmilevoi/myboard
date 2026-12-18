@@ -10,12 +10,12 @@ import { createFakeStorage, makeFakeFileSlots } from 'widget-runtime/storage/tes
 import { createFakeTimer } from 'widget-runtime/timer/fakes'
 
 import { foldDebt } from '../domain/debt'
+import { toHistoryGroups } from '../domain/history'
 import { OFELIA_ID } from '../domain/ids'
 import { ledgerKey } from '../domain/keys'
 import type { LedgerEntry } from '../domain/ledger'
 import { DEFAULT_LITTER_SETTINGS, type LitterSettings } from '../domain/roster'
 import { memberStats } from '../domain/stats'
-import { toHistoryGroups } from './history-view'
 import { makeLitterModel, type CatsModuleContext } from './litter-model'
 import { makeSettingsDownStorage, makeTestLitterModel } from './testing'
 

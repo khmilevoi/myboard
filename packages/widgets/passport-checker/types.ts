@@ -27,6 +27,28 @@ export const passportCheckResultSchema = z.object({
   internationalPassport: passportDocumentResultSchema,
 })
 
+// Storage keys of the card's last results, relative to the shared scope (`w:t:passport-checker:`).
+// A persistence contract: renaming one orphans every stored result (see packages/shared/storage/scope.ts).
+export const PASSPORT_LEGACY_LAST_RESULT_KEY = 'lastResult'
+export const PASSPORT_ID_CARD_LAST_RESULT_V2_KEY = 'lastResultV2:idCard'
+export const PASSPORT_INTERNATIONAL_PASSPORT_LAST_RESULT_V2_KEY =
+  'lastResultV2:internationalPassport'
+
+// Each schema belongs to its own persistence key. The legacy ID-only value is
+// read as a fallback, while each V2 document success is persisted independently.
+export const storedDocumentResultSchema = z.object({
+  status: z.number().int(),
+  message: z.string(),
+  checkedAt: z.number().int(),
+})
+
+export const legacyStoredResultSchema = storedDocumentResultSchema
+
+export const passportLastResultsSchema = z.object({
+  idCard: storedDocumentResultSchema.nullable(),
+  internationalPassport: storedDocumentResultSchema.nullable(),
+})
+
 export const passportCheckerBrowserSchemas = {
   check: {
     payload: passportCheckPayloadSchema,
@@ -46,5 +68,8 @@ export type PassportDocumentSuccess = z.output<typeof passportDocumentSuccessSch
 export type PassportDocumentError = z.output<typeof passportDocumentErrorSchema>
 export type PassportDocumentResult = z.output<typeof passportDocumentResultSchema>
 export type PassportCheckResult = z.output<typeof passportCheckResultSchema>
+export type LegacyStoredResult = z.output<typeof legacyStoredResultSchema>
+export type StoredDocumentResult = z.output<typeof storedDocumentResultSchema>
+export type PassportLastResults = z.output<typeof passportLastResultsSchema>
 
 export type PassportCheckerEvents = InferWidgetEvents<typeof passportCheckerBrowserSchemas>

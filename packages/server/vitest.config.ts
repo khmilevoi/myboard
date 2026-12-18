@@ -8,6 +8,7 @@ export default defineConfig({
       '@shared': path.resolve(import.meta.dirname, '../shared'),
       '@widgets': path.resolve(import.meta.dirname, '../widgets'),
       '@modules': path.resolve(import.meta.dirname, '../modules'),
+      '@cli': path.resolve(import.meta.dirname, '../cli/src'),
     },
   },
   test: {

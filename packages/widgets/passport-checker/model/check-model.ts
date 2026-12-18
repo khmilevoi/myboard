@@ -3,11 +3,17 @@ import type { WidgetApi } from '@shared/widgets/contracts'
 import * as errore from 'errore'
 import { WidgetApiError, withStorageKey, withStorageKeyReadonly } from 'widget-runtime'
 import type { StorageApi } from 'widget-runtime'
-import { z } from 'zod'
 
 import {
+  PASSPORT_ID_CARD_LAST_RESULT_V2_KEY,
+  PASSPORT_INTERNATIONAL_PASSPORT_LAST_RESULT_V2_KEY,
+  PASSPORT_LEGACY_LAST_RESULT_KEY,
+  legacyStoredResultSchema,
   passportCheckResultSchema,
   passportServiceResponseSchema,
+  storedDocumentResultSchema,
+  type LegacyStoredResult,
+  type StoredDocumentResult,
   type PassportCheckerEvents,
   type PassportCheckResult,
   type PassportDocumentError,
@@ -75,23 +81,17 @@ export type TransientState =
   | GlobalTransientState
   | { kind: 'documentErrors'; errors: DocumentErrorOverlay }
 
-export const PASSPORT_LEGACY_LAST_RESULT_KEY = 'lastResult'
-export const PASSPORT_ID_CARD_LAST_RESULT_V2_KEY = 'lastResultV2:idCard'
-export const PASSPORT_INTERNATIONAL_PASSPORT_LAST_RESULT_V2_KEY =
-  'lastResultV2:internationalPassport'
-
-// Each schema belongs to its own persistence key. The legacy ID-only value is
-// read as a fallback, while each V2 document success is persisted independently.
-export const storedDocumentResultSchema = z.object({
-  status: z.number().int(),
-  message: z.string(),
-  checkedAt: z.number().int(),
-})
-
-export const legacyStoredResultSchema = storedDocumentResultSchema
-
-export type LegacyStoredResult = z.output<typeof legacyStoredResultSchema>
-export type StoredDocumentResult = z.output<typeof storedDocumentResultSchema>
+// The storage keys and their schemas live in ../types (the server's `lastResults` query reads
+// them too); re-exported here so the card's importers keep compiling.
+export {
+  PASSPORT_ID_CARD_LAST_RESULT_V2_KEY,
+  PASSPORT_INTERNATIONAL_PASSPORT_LAST_RESULT_V2_KEY,
+  PASSPORT_LEGACY_LAST_RESULT_KEY,
+  legacyStoredResultSchema,
+  storedDocumentResultSchema,
+  type LegacyStoredResult,
+  type StoredDocumentResult,
+} from '../types'
 
 export const RETRYABLE_MESSAGES: Record<string, string> = {
   browser_unavailable: 'Сервис автоматизации недоступен',
