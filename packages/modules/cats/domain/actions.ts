@@ -24,12 +24,13 @@ const OkSchema = z.object({ ok: z.literal(true) })
 const LitterIdSchema = EntityIdSchema.describe('Litter id, from `cats.listLitters`.')
 const CatIdSchema = EntityIdSchema.describe('Cat id, from `cats.listCats`.')
 const DayDateSchema = IsoDateSchema.describe(
-  'ISO YYYY-MM-DD duty day in Europe/Warsaw; today is in `cats.litterStatus`.',
+  'ISO YYYY-MM-DD duty day in Europe/Warsaw: a `days[].date` of `cats.litterStatus`, whose `today` is today.',
 )
 // Any day of the week addresses that week: the server normalizes it to the Monday. A calendar day
 // (not just the shape), because the server parses it to find that Monday.
 const WeekDateSchema = CalendarDateSchema.describe(
-  "Any ISO YYYY-MM-DD day (Europe/Warsaw) of the week; it is normalized to that week's Monday.",
+  "Any ISO YYYY-MM-DD day (Europe/Warsaw) of the week; it is normalized to that week's Monday, " +
+    'the `weekStart` of `cats.litterStatus`.',
 )
 const LitterChoiceFieldSchema = LitterChoiceSchema.describe(
   'The litter the cat uses: `{ kind: "existing", litterId }` (litterId from `cats.listLitters`) ' +
@@ -43,8 +44,6 @@ const DayPayloadSchema = z.object({ litterId: LitterIdSchema, date: DayDateSchem
 // `litter/<id>/…` one, so both are `EntityIdSchema` values here.
 const CatPayloadSchema = z.object({ catId: CatIdSchema })
 
-const DAY_IDS =
-  '`litterId` from `cats.listLitters`, `date` ISO YYYY-MM-DD (Europe/Warsaw; today is in `cats.litterStatus`).'
 const UNKNOWN_CAT = 'Fails with `unknown_cat` (404) when `catId` is neither active nor archived.'
 
 export const catsActionSchemas = {
@@ -53,22 +52,19 @@ export const catsActionSchemas = {
     result: ListCatsResultSchema,
     kind: 'query',
     description:
-      'Lists every cat: active ones in add order, then archived ones. Each has its `id` (the ' +
-      '`catId` of `catDetails`, `weigh`, `setGoal`, `logStool`, `removeStool`, `saveProfile`, ' +
-      '`archiveCat`, `restoreCat`), name, status, `archivedAt` (epoch ms), `litterId` (see ' +
-      '`listLitters`), sex, ISO birth date, the kcal goal in force today and the latest weighing. ' +
-      '`today` is the current ISO YYYY-MM-DD day in Europe/Warsaw; copy dates from it.',
+      'Lists every cat: active ones in add order, then archived ones. Each has its `id`, name, ' +
+      'status, `archivedAt` (epoch ms), `litterId`, sex, ISO birth date, the kcal goal in force ' +
+      'today and the latest weighing. `today` is the current ISO YYYY-MM-DD day in Europe/Warsaw; ' +
+      'copy dates from it.',
   },
   listLitters: {
     payload: z.object({}),
     result: ListLittersResultSchema,
     kind: 'query',
     description:
-      'Lists the litters at least one active cat uses, in add order: `id` (the `litterId` of ' +
-      '`clean`, `debt`, `forgive`, `undo`, `comment` and of `{ kind: "existing", litterId }` in ' +
-      '`addCat` / `saveProfile`), the card title, the active `catIds` (from `listCats`) and the ' +
-      'duty settings: `rotation` (members in duty order) and `baseDate` (ISO YYYY-MM-DD day the ' +
-      'first member is on duty).',
+      'Lists the litters at least one active cat uses, in add order: `id`, the card title, the ' +
+      'active `catIds` and the duty settings: `rotation` (members in duty order) and `baseDate` ' +
+      '(ISO YYYY-MM-DD day the first member is on duty).',
   },
   catDetails: {
     payload: CatPayloadSchema.extend({
@@ -86,9 +82,8 @@ export const catsActionSchemas = {
       'Describes one cat, active or archived: its full profile (send it back edited to ' +
       '`saveProfile`), today (ISO YYYY-MM-DD, Europe/Warsaw), the kcal goal today and the goal ' +
       'history, the latest weighing, the 30-day weight trend in grams, the weighings and stool ' +
-      'entries of the last `days` days newest first (stool `id` is the `entryId` of ' +
-      '`removeStool`; stool `at` is epoch ms), the 7-day stool strip, the 14-day stool summary ' +
-      'and the alerts the card shows. `catId` from `cats.listCats`. ' +
+      'entries of the last `days` days newest first (stool `at` is epoch ms), the 7-day stool ' +
+      'strip, the 14-day stool summary and the alerts the card shows. ' +
       UNKNOWN_CAT,
   },
   litterStatus: {
@@ -106,9 +101,8 @@ export const catsActionSchemas = {
       'copy dates from it), the debt balance per member, the upcoming debt days, the 7 days of ' +
       'the week (who is on duty, who repays a debt, the recorded outcome), 30-day member stats ' +
       "and the week's ledger history with author names. Page weeks with `weekStart`; the " +
-      'returned `weekStart` (a Monday) is what `weekComments` and `comment` take. The `date` of ' +
-      '`clean`, `debt`, `forgive` and `undo` is a `days[].date`. `litterId` from ' +
-      '`cats.listLitters`. Fails with `unknown_litter` (404) when the litter is not registered.',
+      "returned `weekStart` is that week's Monday. Fails with `unknown_litter` (404) when the " +
+      'litter is not registered.',
   },
   weekComments: {
     payload: z.object({ litterId: LitterIdSchema, weekStart: WeekDateSchema }),
@@ -117,8 +111,8 @@ export const catsActionSchemas = {
     description:
       "Returns a litter's comment thread for one week, oldest first, each with its author's " +
       'stamped name and whether the signed-in account wrote it. Any day of the week addresses ' +
-      'that week; the returned `weekStart` is its Monday. `litterId` from `cats.listLitters`. ' +
-      'Fails with `unknown_litter` (404) when the litter is not registered.',
+      'that week; the returned `weekStart` is its Monday. Fails with `unknown_litter` (404) when ' +
+      'the litter is not registered.',
   },
   clean: {
     payload: DayPayloadSchema,
@@ -127,8 +121,7 @@ export const catsActionSchemas = {
     description:
       "Marks `date` as cleaned in the litter's duty ledger by the signed-in account; on a debt day it " +
       'repays that debt (the debtor is recorded as the cleaner, on behalf of the scheduled person). ' +
-      'Writes an append-only ledger entry stamped with the signed-in account; reversible with `undo`. ' +
-      DAY_IDS,
+      'Writes an append-only ledger entry stamped with the signed-in account; reversible with `undo`.',
   },
   debt: {
     payload: DayPayloadSchema,
@@ -137,8 +130,7 @@ export const catsActionSchemas = {
     description:
       'Records that the other rotation member cleaned `date` in place of the scheduled person, who ' +
       'now owes them a day (the debt is repaid on a later scheduled day). Writes an append-only ledger ' +
-      'entry stamped with the signed-in account; reversible with `undo`. ' +
-      DAY_IDS,
+      'entry stamped with the signed-in account; reversible with `undo`.',
   },
   forgive: {
     payload: DayPayloadSchema,
@@ -147,8 +139,7 @@ export const catsActionSchemas = {
     description:
       "Forgives the debt due on `date`: the day's scheduled person closes the debtor's repayment day " +
       'without it being cleaned. A silent no-op (still `ok`) when `date` is not a debt day. Writes an ' +
-      'append-only ledger entry stamped with the signed-in account; reversible with `undo`. ' +
-      DAY_IDS,
+      'append-only ledger entry stamped with the signed-in account; reversible with `undo`.',
   },
   undo: {
     payload: DayPayloadSchema,
@@ -157,8 +148,7 @@ export const catsActionSchemas = {
     description:
       'Reopens a closed day (cleaned, debt, forgiven or auto-approved) by appending a reset entry to ' +
       'the litter ledger, stamped with the signed-in account. A silent no-op (still `ok`) when `date` ' +
-      'is already open. ' +
-      DAY_IDS,
+      'is already open.',
   },
   comment: {
     payload: z.object({
@@ -176,7 +166,7 @@ export const catsActionSchemas = {
       "Any date in the week addresses that week's thread: `weekStart` is normalized to its " +
       'Monday, so a Wednesday posts to the same thread `weekComments` returns for that week. ' +
       'The text is trimmed; whitespace-only text is a silent no-op. Comments cannot be edited or ' +
-      'removed. `litterId` from `cats.listLitters`.',
+      'removed.',
   },
   addCat: {
     payload: z.object({
@@ -201,7 +191,7 @@ export const catsActionSchemas = {
     description:
       'Archives an active cat: it leaves the board but keeps its history; reversible with ' +
       '`restoreCat`. A no-op when already archived. Fails with `last_active_cat` (409) for the only ' +
-      'active cat. `catId` from `cats.listCats`. ' +
+      'active cat. ' +
       UNKNOWN_CAT,
   },
   restoreCat: {
@@ -209,8 +199,8 @@ export const catsActionSchemas = {
     result: OkSchema,
     kind: 'command',
     description:
-      'Restores an archived cat to the active list. A no-op when it is already active. `catId` from ' +
-      '`cats.listCats` (archived cats included). ' +
+      'Restores an archived cat to the active list. A no-op when it is already active. ' +
+      '`cats.listCats` lists archived cats too. ' +
       UNKNOWN_CAT,
   },
   saveProfile: {
@@ -226,7 +216,7 @@ export const catsActionSchemas = {
     description:
       "Overwrites a cat's whole profile and its litter (send every field; read the current one from " +
       '`cats.catDetails` first). `litter: { kind: "new" }` creates a new litter. Fails with ' +
-      '`unknown_litter` (404) for an unregistered existing litter. `catId` from `cats.listCats`. ' +
+      '`unknown_litter` (404) for an unregistered existing litter. ' +
       UNKNOWN_CAT,
   },
   setGoal: {
@@ -240,7 +230,7 @@ export const catsActionSchemas = {
     kind: 'command',
     description:
       "Appends a daily kcal goal to the cat's goal history; it is in force from `since` until a later " +
-      'goal. Earlier goals stay in the history. `catId` from `cats.listCats`. ' +
+      'goal. Earlier goals stay in the history. ' +
       UNKNOWN_CAT,
   },
   weigh: {
@@ -254,8 +244,7 @@ export const catsActionSchemas = {
     kind: 'command',
     description:
       "Appends a weighing to the cat's append-only weight history, stamped with the signed-in account. " +
-      'Fails with `future_weighing` (422) when `at` is after today in Europe/Warsaw. `catId` from ' +
-      '`cats.listCats`. ' +
+      'Fails with `future_weighing` (422) when `at` is after today in Europe/Warsaw. ' +
       UNKNOWN_CAT,
   },
   logStool: {
@@ -272,7 +261,7 @@ export const catsActionSchemas = {
     description:
       "Appends a stool entry (score, blood and mucus flags) to the cat's stool log, stamped with the " +
       'signed-in account; only its author can remove it with `removeStool`. Fails with `future_stool` ' +
-      '(422) when `at` is more than 5 minutes past the server clock. `catId` from `cats.listCats`. ' +
+      '(422) when `at` is more than 5 minutes past the server clock. ' +
       UNKNOWN_CAT,
   },
   removeStool: {
@@ -288,7 +277,7 @@ export const catsActionSchemas = {
     description:
       'Removes a stool entry the signed-in account logged, by appending a removal event to the log. ' +
       'Fails with `unknown_stool` (404) when no active entry has `entryId`, and `not_stool_author` ' +
-      "(403) when the entry is someone else's. `catId` from `cats.listCats`. " +
+      "(403) when the entry is someone else's. " +
       UNKNOWN_CAT,
   },
 } as const

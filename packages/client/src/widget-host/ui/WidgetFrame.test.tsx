@@ -2,6 +2,7 @@ import { fireEvent, render, screen } from '@testing-library/react'
 // @vitest-environment jsdom
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { useWidgetContext } from 'widget-runtime'
+import { deleteWidgetViaMenu } from 'widget-sdk/test/widget-controls'
 
 import { findWidgetType, UnknownWidgetTypeError } from '@/widget-registry/model/registry'
 
@@ -92,10 +93,10 @@ describe('WidgetFrame', () => {
     // No host delete callback means no delete affordance. The frame's own
     // `onDelete` is a useEvent handle and therefore always truthy, so this
     // asserts the guard reads the raw prop rather than that handle.
-    expect(screen.queryByRole('button', { name: 'Удалить' })).toBeNull()
+    expect(screen.queryByRole('button', { name: 'Ещё' })).toBeNull()
   })
 
-  it('names the loading widget and wires its delete control to onDelete', () => {
+  it('names the loading widget and wires its delete control to onDelete', async () => {
     vi.mocked(findWidgetType).mockReturnValue({
       id: 'clock',
       title: 'Часы',
@@ -124,7 +125,7 @@ describe('WidgetFrame', () => {
 
     // The reason this card carries a control at all: a remote that never
     // resolves would otherwise leave a card that can never be removed.
-    fireEvent.click(screen.getByRole('button', { name: 'Удалить' }))
+    await deleteWidgetViaMenu()
     expect(onDelete).toHaveBeenCalledTimes(1)
   })
 

@@ -1,6 +1,5 @@
 import { defineModuleServer, type ModuleServerContext } from '@shared/modules/contracts'
 import type { WidgetServerStorage } from '@shared/widgets/contracts'
-import { PublicWidgetError } from '@shared/widgets/public-error'
 import * as errore from 'errore'
 
 import {
@@ -39,6 +38,14 @@ import {
   activeStools,
   type StoolEventDraft,
 } from './domain/stool'
+import {
+  FutureStoolError,
+  FutureWeighingError,
+  LastActiveCatError,
+  NotStoolAuthorError,
+  UnknownLitterError,
+  UnknownStoolError,
+} from './errors'
 import { readLitterSettings } from './litter-settings'
 import {
   catDetails,
@@ -47,21 +54,26 @@ import {
   litterStatus,
   normalizeWeekStart,
   weekComments,
+  type QueryContext,
 } from './queries'
-import {
-  readCatRegistry,
-  readEvents,
-  readLitterIds,
-  readRegistryWith,
-  unknownLitter,
-} from './storage-read'
+import { readCatRegistry, readEvents, readLitterIds, readRegistryWith } from './storage-read'
 
 const OK = { ok: true } as const
 
+type CatsServerContext = ModuleServerContext<'shared'>
+
 type DayPayload = { litterId: string; date: string }
 
+function queryContext(context: CatsServerContext): QueryContext {
+  return {
+    storage: context.api.storage.shared,
+    now: context.now(),
+    viewerAccountId: context.viewer?.accountId ?? null,
+  }
+}
+
 async function readDraftInput(
-  context: ModuleServerContext<'shared'>,
+  context: CatsServerContext,
   { litterId, date }: DayPayload,
 ): Promise<Error | DraftInput> {
   const entries = await context.api.storage.shared.get(ledgerKey(litterId), LedgerEntriesSchema)
@@ -88,7 +100,7 @@ async function readDraftInput(
  * returns these actions had while they lived on the client.
  */
 async function appendLedger(
-  context: ModuleServerContext<'shared'>,
+  context: CatsServerContext,
   litterId: string,
   draft: LedgerEntryDraft | null,
 ): Promise<Error | typeof OK> {
@@ -96,6 +108,18 @@ async function appendLedger(
   const written = await context.api.storage.shared.append(ledgerKey(litterId), draft)
   if (written instanceof Error) return written
   return OK
+}
+
+/**
+ * A day command: reads the litter's ledger and settings for the payload's day, lets `makeDraft`
+ * decide the entry (null: not applicable), and appends it stamped with the caller.
+ */
+function dayCommand(makeDraft: (input: DraftInput) => LedgerEntryDraft | null) {
+  return async (payload: DayPayload, context: CatsServerContext): Promise<Error | typeof OK> => {
+    const input = await readDraftInput(context, payload)
+    if (input instanceof Error) return input
+    return appendLedger(context, payload.litterId, makeDraft(input))
+  }
 }
 
 /**
@@ -177,7 +201,7 @@ async function resolveLitter(
     const litterIds = await readLitterIds(storage)
     if (litterIds instanceof Error) return litterIds
     if (litterIds.includes(choice.litterId)) return choice.litterId
-    return unknownLitter(choice.litterId)
+    return new UnknownLitterError({ litterId: choice.litterId })
   }
 
   const litterId = crypto.randomUUID()
@@ -194,47 +218,20 @@ async function resolveLitter(
 // never offered by a switcher nor closed by the cron.
 const catsServer = defineModuleServer(catsContract, {
   handlers: {
-    listCats: (_payload, context) => listCats(context.api.storage.shared, context.now()),
+    listCats: (_payload, context) => listCats(queryContext(context)),
 
-    listLitters: (_payload, context) => listLitters(context.api.storage.shared),
+    listLitters: (_payload, context) => listLitters(queryContext(context)),
 
-    catDetails: (payload, context) =>
-      catDetails(context.api.storage.shared, payload, context.now()),
+    catDetails: (payload, context) => catDetails(queryContext(context), payload),
 
-    litterStatus: (payload, context) =>
-      litterStatus(
-        context.api.storage.shared,
-        payload,
-        context.now(),
-        context.viewer?.accountId ?? null,
-      ),
+    litterStatus: (payload, context) => litterStatus(queryContext(context), payload),
 
-    weekComments: (payload, context) =>
-      weekComments(context.api.storage.shared, payload, context.viewer?.accountId ?? null),
+    weekComments: (payload, context) => weekComments(queryContext(context), payload),
 
-    clean: async (payload, context) => {
-      const input = await readDraftInput(context, payload)
-      if (input instanceof Error) return input
-      return appendLedger(context, payload.litterId, makeCleanDraft(input))
-    },
-
-    debt: async (payload, context) => {
-      const input = await readDraftInput(context, payload)
-      if (input instanceof Error) return input
-      return appendLedger(context, payload.litterId, makeDebtDraft(input))
-    },
-
-    forgive: async (payload, context) => {
-      const input = await readDraftInput(context, payload)
-      if (input instanceof Error) return input
-      return appendLedger(context, payload.litterId, makeForgiveDraft(input))
-    },
-
-    undo: async (payload, context) => {
-      const input = await readDraftInput(context, payload)
-      if (input instanceof Error) return input
-      return appendLedger(context, payload.litterId, makeUndoDraft(input))
-    },
+    clean: dayCommand(makeCleanDraft),
+    debt: dayCommand(makeDebtDraft),
+    forgive: dayCommand(makeForgiveDraft),
+    undo: dayCommand(makeUndoDraft),
 
     // Any day of a week addresses that week's thread: a Wednesday must not write to a key the
     // card never reads. A Monday normalizes to itself, so the client's key is unchanged.
@@ -280,12 +277,7 @@ const catsServer = defineModuleServer(catsContract, {
       if (registry instanceof Error) return registry
       if (!registry.active.includes(catId)) return OK
       if (registry.active.length > 1) return appendCatEvent(storage, { catId, op: 'archive' })
-      return new PublicWidgetError({
-        code: 'last_active_cat',
-        status: 409,
-        publicMessage: 'The last active cat cannot be archived',
-        meta: { catId },
-      })
+      return new LastActiveCatError({ catId })
     },
 
     restoreCat: async ({ catId }, context) => {
@@ -329,12 +321,7 @@ const catsServer = defineModuleServer(catsContract, {
       // The history is append-only: a weighing dated after today would stay the current weight.
       const today = plainDateIn(DUTY_TIME_ZONE, context.now())
       if (Temporal.PlainDate.compare(Temporal.PlainDate.from(at), today) > 0) {
-        return new PublicWidgetError({
-          code: 'future_weighing',
-          status: 422,
-          publicMessage: 'A weighing cannot be dated after today',
-          meta: { catId, at },
-        })
+        return new FutureWeighingError({ catId, at })
       }
 
       const written = await storage.append(catWeightKey(catId), {
@@ -354,12 +341,7 @@ const catsServer = defineModuleServer(catsContract, {
       if (registry instanceof Error) return registry
 
       if (at > context.now() + STOOL_CLOCK_SKEW_MS) {
-        return new PublicWidgetError({
-          code: 'future_stool',
-          status: 422,
-          publicMessage: 'A stool cannot be logged in the future',
-          meta: { catId, at },
-        })
+        return new FutureStoolError({ catId, at })
       }
 
       const event: StoolEventDraft = {
@@ -386,22 +368,12 @@ const catsServer = defineModuleServer(catsContract, {
       if (events instanceof Error) return events
       const entry = activeStools(events).find((candidate) => candidate.id === entryId)
       if (entry === undefined) {
-        return new PublicWidgetError({
-          code: 'unknown_stool',
-          status: 404,
-          publicMessage: 'Unknown stool entry',
-          meta: { catId, entryId },
-        })
+        return new UnknownStoolError({ catId, entryId })
       }
 
       const author = entry.createdBy?.accountId
       if (context.viewer === null || author === undefined || author !== context.viewer.accountId) {
-        return new PublicWidgetError({
-          code: 'not_stool_author',
-          status: 403,
-          publicMessage: 'Only the author can remove a stool entry',
-          meta: { catId, entryId },
-        })
+        return new NotStoolAuthorError({ catId, entryId })
       }
 
       const event: StoolEventDraft = { op: 'remove', entryId, createdBy: context.viewer }

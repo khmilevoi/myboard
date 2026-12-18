@@ -10,7 +10,7 @@ import { createFakeStorage } from 'widget-runtime/storage/test/fakes'
 import { MEDS_KEY, logKey, pushSentKey, stockKey } from './domain/keys'
 import { GARDIMAX, NASONEX, SAMPLE_COURSE, SINUPRET, intake } from './domain/testing'
 import { makeInProcessApi, makeStampingStorage, seedCourse, type Seed } from './model/testing'
-import { remindAccount, runReminders } from './server'
+import { remindAccount, runReminders } from './reminder-cron'
 
 /** Friday 2026-12-18, `HH:MM` in Warsaw (CET, UTC+1). */
 const warsaw = (time: string, date = '2026-12-18') => Date.parse(`${date}T${time}:00+01:00`)

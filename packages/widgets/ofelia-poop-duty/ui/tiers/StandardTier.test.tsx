@@ -2,6 +2,7 @@
 import { fireEvent, render, screen } from '@testing-library/react'
 import type { ReactNode } from 'react'
 import { describe, expect, it, vi } from 'vitest'
+import { deleteWidgetViaMenu } from 'widget-sdk/test/widget-controls'
 
 import { ofeliaContext } from '../ofelia-context'
 import type { OfeliaContextValue } from '../ofelia-context'
@@ -99,7 +100,7 @@ describe('StandardTier', () => {
     expect(screen.getByRole('alert')).toHaveTextContent('Нет соединения с сервером')
   })
 
-  it('draws its expand/delete controls when wired', () => {
+  it('draws its expand/delete controls when wired', async () => {
     const onExpand = vi.fn()
     const onDelete = vi.fn()
     withOfelia(makeOfeliaValue(), <StandardTier chrome={{ onExpand, onDelete }} />)
@@ -107,7 +108,7 @@ describe('StandardTier', () => {
     fireEvent.click(screen.getByRole('button', { name: 'Развернуть' }))
     expect(onExpand).toHaveBeenCalledOnce()
 
-    fireEvent.click(screen.getByRole('button', { name: 'Удалить' }))
+    await deleteWidgetViaMenu()
     expect(onDelete).toHaveBeenCalledOnce()
   })
 })

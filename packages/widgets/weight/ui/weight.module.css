@@ -349,11 +349,6 @@
   background: var(--muted);
 }
 
-.skeletonDate {
-  inline-size: 96px;
-  block-size: 12px;
-}
-
 .skeletonValue {
   inline-size: 112px;
   block-size: 34px;
@@ -476,8 +471,14 @@
   margin-block-start: 14px;
 }
 
-/* A coarse pointer never hovers, so the board's floating controls stay on screen at 44px each;
-   keep the date in the header row clear of them. */
+/* The board's floating controls sit over the header row: with a mouse the ⋯ stays faintly on
+   screen and «Развернуть» joins it on hover (two 30px buttons), and a coarse pointer shows both at
+   44px all the time. Keep the date clear of them. */
+.compact .head,
+.standard .head {
+  padding-inline-end: 72px;
+}
+
 @media (pointer: coarse) {
   .compact .head,
   .standard .head {

@@ -52,7 +52,7 @@ function formatAddedAt(createdAt: number, now: number): string {
 // shows "только что"; the minute/hour tiers below are a reasonable extension
 // for requests left pending longer, falling back to formatAddedAt's day/week
 // wording (stripped of its "Добавлено " prefix) for anything a day or older.
-function formatPendingAge(createdAt: number, now: number): string {
+export function formatPendingAge(createdAt: number, now: number): string {
   const elapsedMs = Math.max(0, now - createdAt)
   if (elapsedMs < 60_000) return 'только что'
   const minutes = Math.floor(elapsedMs / 60_000)
@@ -107,6 +107,9 @@ export const MyDevicesDialog = reatomMemo<MyDevicesDialogProps>(
 
     const activeDevices = devices.filter((device) => device.status === 'active')
     const limitReached = account != null && activeDevices.length >= account.deviceLimit
+    const currentDevice =
+      activeDevices.find((device) => device.credentialId === thisCredentialId) ?? null
+    const otherDevices = activeDevices.filter((device) => device !== currentDevice)
     const now = Date.now()
 
     return (
@@ -140,7 +143,7 @@ export const MyDevicesDialog = reatomMemo<MyDevicesDialogProps>(
             }}
           >
             <div className={styles.header}>
-              <div>
+              <div className={styles.headerText}>
                 <DialogTitle className={styles.title}>Мои устройства</DialogTitle>
                 <div className={styles.subtitle}>{account?.name}</div>
               </div>
@@ -157,16 +160,18 @@ export const MyDevicesDialog = reatomMemo<MyDevicesDialogProps>(
                 <div className={styles.pendingList}>
                   {pending.map((device) => (
                     <div key={device.credentialId} className={styles.pendingRow}>
-                      <div className={styles.pendingIcon}>
-                        <DeviceIcon label={device.label} />
-                      </div>
-                      <div className={styles.rowBody}>
-                        <div className={styles.rowLabel}>{device.label}</div>
-                        <div className={styles.rowSub}>
-                          хочет присоединиться · {formatPendingAge(device.createdAt, now)}
+                      <div className={styles.rowHead}>
+                        <div className={styles.accentIcon}>
+                          <DeviceIcon label={device.label} />
+                        </div>
+                        <div className={styles.rowBody}>
+                          <div className={styles.rowLabel}>{device.label}</div>
+                          <div className={styles.rowSub}>
+                            хочет присоединиться · {formatPendingAge(device.createdAt, now)}
+                          </div>
                         </div>
                       </div>
-                      <div className={styles.pendingActions}>
+                      <div className={styles.splitActions}>
                         <button
                           type="button"
                           className={styles.denyButton}
@@ -192,15 +197,48 @@ export const MyDevicesDialog = reatomMemo<MyDevicesDialogProps>(
               </>
             ) : null}
 
-            <div
-              className={cn(styles.sectionLabel, pending.length > 0 && styles.sectionLabelTight)}
-            >
-              Ваши устройства
-            </div>
+            {currentDevice != null ? (
+              <>
+                <div
+                  className={cn(
+                    styles.sectionLabel,
+                    pending.length > 0 && styles.sectionLabelTight,
+                  )}
+                >
+                  Ваше устройство
+                </div>
+                {/* The design gives this device no revoke button: revoking the
+                  session you are using is done from another device. */}
+                <div
+                  className={styles.currentCard}
+                  data-testid={`device-row-${currentDevice.credentialId}`}
+                >
+                  <div className={styles.accentIcon}>
+                    <DeviceIcon label={currentDevice.label} />
+                  </div>
+                  <div className={styles.rowBody}>
+                    <div className={styles.rowLabel}>{currentDevice.label}</div>
+                    <div className={styles.rowSub}>
+                      {formatAddedAt(currentDevice.createdAt, now)}
+                    </div>
+                  </div>
+                </div>
+              </>
+            ) : null}
+
+            {otherDevices.length > 0 ? (
+              <div
+                className={cn(
+                  styles.sectionLabel,
+                  (pending.length > 0 || currentDevice != null) && styles.sectionLabelTight,
+                )}
+              >
+                {currentDevice != null ? 'Другие устройства' : 'Ваши устройства'}
+              </div>
+            ) : null}
             <div>
-              {activeDevices.map((device, index) => {
-                const isCurrent = device.credentialId === thisCredentialId
-                const isLast = index === activeDevices.length - 1
+              {otherDevices.map((device, index) => {
+                const isLast = index === otherDevices.length - 1
 
                 if (confirming === device.credentialId) {
                   return (
@@ -209,7 +247,7 @@ export const MyDevicesDialog = reatomMemo<MyDevicesDialogProps>(
                       className={styles.confirmRow}
                       data-testid={`device-row-${device.credentialId}`}
                     >
-                      <div className={styles.confirmHead}>
+                      <div className={styles.rowHead}>
                         <div className={cn(styles.icon, styles.confirmIcon)}>
                           <DeviceIcon label={device.label} />
                         </div>
@@ -223,7 +261,7 @@ export const MyDevicesDialog = reatomMemo<MyDevicesDialogProps>(
                       <div className={styles.confirmText}>
                         Отозвать это устройство? Оно потеряет доступ.
                       </div>
-                      <div className={styles.confirmActions}>
+                      <div className={styles.splitActions}>
                         <button
                           type="button"
                           className={styles.cancelButton}
@@ -256,22 +294,13 @@ export const MyDevicesDialog = reatomMemo<MyDevicesDialogProps>(
                       <DeviceIcon label={device.label} />
                     </div>
                     <div className={styles.rowBody}>
-                      <div className={styles.rowLabelLine}>
-                        <span className={styles.rowLabel}>{device.label}</span>
-                        {isCurrent ? <span className={styles.chip}>Это устройство</span> : null}
-                      </div>
+                      <div className={styles.rowLabel}>{device.label}</div>
                       <div className={styles.rowSub}>{formatAddedAt(device.createdAt, now)}</div>
                     </div>
-                    {/* Hidden only for the current device when it is the sole
-                      active device -- mirrors the server's
-                      LastActiveDeviceError guard exactly (postRevokeDevice
-                      rejects revoking ANY device once activeCount <= 1; the
-                      caller is always authenticated via an active device, so
-                      that sole device is always this one). With 2+ active
-                      devices the server allows revoking your own current
-                      session too, so the button must stay visible then --
-                      gate on device COUNT, not identity alone. */}
-                    {isCurrent && activeDevices.length <= 1 ? null : (
+                    {/* With no known current device the list may hold the sole
+                      active device; the server's LastActiveDeviceError guard
+                      rejects revoking it, so the button is hidden then. */}
+                    {activeDevices.length <= 1 ? null : (
                       <button
                         type="button"
                         className={styles.revokeButton}

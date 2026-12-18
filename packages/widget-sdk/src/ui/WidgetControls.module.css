@@ -1,57 +1,64 @@
 .root {
   display: flex;
-  gap: 4px;
+  align-items: center;
+  gap: 2px;
 }
 
 .root[data-placement='overlay'] {
   position: absolute;
-  inset-block-start: 8px;
-  inset-inline-end: 8px;
+  inset-block-start: 6px;
+  inset-inline-end: 6px;
   z-index: 5;
-  transition: opacity 0.15s var(--ease);
 }
 
 /*
-  Inverted on purpose. The controls are visible by default and are hidden only
-  inside a board frame ([data-widget-surface], set by WidgetFrame) on a device
-  that can hover. Three things follow:
+  Visibility on a board card, on a device that can hover (design 07б).
 
-  - a touch device, which never hovers, always sees them;
-  - a standalone dev/ harness, which has no frame around it, shows them instead
-    of hiding them forever;
-  - the reveal rule lives in this package rather than in the host's
-    WidgetFrame.module.css, so the host no longer styles a widget's chrome.
+  Visible by default, so a touch device (which never hovers) and a standalone
+  dev/ harness (no [data-widget-surface] around it) always show everything.
+  Inside a board card frame with a mouse, «Ещё» stays on screen but faint, so
+  the card always shows where its actions are, and «Развернуть» appears with it
+  on hover or keyboard focus. Fullscreen controls ([data-context='fullscreen'])
+  are never dimmed.
 
-  `pointer-events: none` is the half that matters: without it an opacity:0
-  control is still clickable, which is how an invisible "Удалить" button ended
-  up in the corner of every clock and passport-checker card on a phone.
+  `pointer-events: none` on the hidden expand button is the half that matters:
+  an opacity:0 control is otherwise still clickable.
 */
 @media (hover: hover) {
-  :global([data-widget-surface]) .root[data-placement='overlay'] {
+  :global([data-widget-surface]) .root[data-context='card'] .button {
+    transition: opacity 0.15s var(--ease);
+  }
+  :global([data-widget-surface]) .root[data-context='card'] [data-control='menu'] {
+    opacity: 0.5;
+  }
+  :global([data-widget-surface]) .root[data-context='card'] [data-control='expand'] {
     opacity: 0;
     pointer-events: none;
   }
-  :global([data-widget-surface]:hover) .root[data-placement='overlay'],
-  :global([data-widget-surface]:focus-within) .root[data-placement='overlay'] {
+  :global([data-widget-surface]:hover) .root[data-context='card'] .button,
+  :global([data-widget-surface]:focus-within) .root[data-context='card'] .button,
+  .root[data-context='card'] [data-control='menu'][data-state='open'] {
     opacity: 1;
     pointer-events: auto;
   }
 }
 
+/* Ghost buttons: no border, no fill until hover. */
 .button {
   display: grid;
   place-items: center;
   inline-size: 30px;
   block-size: 30px;
-  border: 1px solid var(--border);
+  padding: 0;
+  border: 0;
   border-radius: 8px;
-  background: var(--secondary);
-  color: var(--text-3);
+  background: transparent;
+  color: var(--muted-foreground);
   cursor: pointer;
   transition:
     color 0.15s var(--ease),
     background 0.15s var(--ease),
-    border-color 0.15s var(--ease);
+    opacity 0.15s var(--ease);
 }
 
 /* Sized here, not through lucide's `size` prop, so the touch bump below is a
@@ -61,31 +68,235 @@
   block-size: 16px;
 }
 
-.button:hover {
+.button:hover,
+.button[data-state='open'] {
   color: var(--foreground);
-  background: var(--muted);
+  background: var(--secondary);
 }
 
-.destructive:hover {
-  color: var(--destructive);
-  border-color: color-mix(in oklch, var(--destructive), transparent 60%);
-  background: color-mix(in oklch, var(--destructive), transparent 90%);
+/* The way out of a widget app: labelled, because an icon alone does not say
+   "the board" (design 07б). */
+.boardButton {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  block-size: 32px;
+  padding: 0 12px;
+  border: 1px solid var(--border);
+  border-radius: 999px;
+  background: var(--card);
+  color: var(--foreground);
+  font: 600 13px/1 var(--font-sans);
+  cursor: pointer;
 }
 
-.button:focus-visible {
+.boardButton svg {
+  inline-size: 16px;
+  block-size: 16px;
+  color: var(--muted-foreground);
+}
+
+.boardButton:hover {
+  background: var(--secondary);
+}
+
+.button:focus-visible,
+.boardButton:focus-visible {
   outline: 2px solid var(--ring);
   outline-offset: 2px;
 }
 
+/* ---------- the ⋯ menu: a dropdown with a mouse ---------- */
+
+.menu {
+  z-index: 60;
+  min-inline-size: 236px;
+  padding: 4px;
+  border: 1px solid var(--border);
+  border-radius: 12px;
+  background: var(--popover);
+  color: var(--popover-foreground);
+  box-shadow: var(--shadow-overlay);
+  font-family: var(--font-sans);
+}
+
+.grab {
+  display: none;
+}
+
+.item {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  min-block-size: 34px;
+  padding: 0 10px;
+  border-radius: 8px;
+  font-size: 13.5px;
+  font-weight: 500;
+  outline: none;
+  cursor: pointer;
+  user-select: none;
+}
+
+.item svg {
+  flex: none;
+  inline-size: 16px;
+  block-size: 16px;
+  color: var(--muted-foreground);
+}
+
+.item[data-highlighted] {
+  background: var(--secondary);
+}
+
+.destructive,
+.destructive svg {
+  color: var(--destructive);
+}
+
+.destructive[data-highlighted] {
+  background: var(--destructive-soft);
+}
+
+.separator {
+  block-size: 1px;
+  margin: 4px 8px;
+  background: var(--border);
+}
+
+.confirm {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  padding: 8px 8px 8px 10px;
+  border-radius: 8px;
+  background: var(--destructive-soft);
+}
+
+.confirmText {
+  margin: 0;
+  font-size: 13.5px;
+  font-weight: 500;
+  color: var(--foreground);
+}
+
+.confirmActions {
+  display: flex;
+  justify-content: flex-end;
+  gap: 8px;
+}
+
+.confirmButton {
+  display: grid;
+  place-items: center;
+  min-block-size: 32px;
+  padding: 0 12px;
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  background: var(--card);
+  color: var(--foreground);
+  font-size: 13.5px;
+  font-weight: 600;
+  outline: none;
+  cursor: pointer;
+  user-select: none;
+}
+
+.confirmButton[data-highlighted] {
+  outline: 2px solid var(--ring);
+  outline-offset: 1px;
+}
+
+.confirmDelete {
+  border-color: var(--destructive);
+  background: var(--destructive);
+  color: var(--primary-foreground);
+}
+
+/* ---------- touch: 44px buttons, the menu becomes a bottom sheet ---------- */
+
 /* A coarse pointer has no hover to reveal anything, so these are permanently on
    screen and have to be finger-sized. 44px is the touch-target floor. */
 @media (pointer: coarse) {
+  .root[data-placement='overlay'] {
+    inset-block-start: 2px;
+    inset-inline-end: 2px;
+  }
+
   .button {
     inline-size: 44px;
     block-size: 44px;
+    border-radius: 10px;
   }
   .button svg {
     inline-size: 20px;
     block-size: 20px;
+  }
+
+  .boardButton {
+    block-size: 36px;
+    font-size: 13.5px;
+  }
+
+  /*
+    The sheet. Radix positions the menu through an inline transform on its
+    popper wrapper; pin that wrapper to the bottom edge instead. The menu
+    stays a Radix menu — same items, same keyboard and dismiss behaviour —
+    only its box moves. The huge spread shadow is the scrim.
+  */
+  :global([data-radix-popper-content-wrapper]):has(> .menu) {
+    position: fixed !important;
+    inset: auto 0 0 !important;
+    transform: none !important;
+    min-inline-size: 0 !important;
+  }
+
+  .menu {
+    inline-size: 100%;
+    padding: 8px 8px calc(14px + env(safe-area-inset-bottom));
+    border: 0;
+    border-radius: 20px 20px 0 0;
+    box-shadow:
+      0 0 0 100vmax var(--scrim),
+      var(--shadow-overlay);
+  }
+
+  .grab {
+    display: block;
+    inline-size: 36px;
+    block-size: 4px;
+    margin: 0 auto 8px;
+    border-radius: 2px;
+    background: var(--border-strong);
+  }
+
+  .item {
+    gap: 12px;
+    min-block-size: 48px;
+    padding: 0 12px;
+    border-radius: 10px;
+    font-size: 15px;
+  }
+  .item svg {
+    inline-size: 20px;
+    block-size: 20px;
+  }
+
+  .confirm {
+    padding: 10px 10px 10px 12px;
+  }
+  .confirmText {
+    font-size: 14px;
+  }
+  .confirmButton {
+    min-block-size: 44px;
+    padding: 0 16px;
+    font-size: 14px;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .button {
+    transition: none;
   }
 }

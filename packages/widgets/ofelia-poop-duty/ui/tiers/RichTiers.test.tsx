@@ -2,6 +2,7 @@
 import { fireEvent, render, screen } from '@testing-library/react'
 import type { ReactNode } from 'react'
 import { describe, expect, it, vi } from 'vitest'
+import { deleteWidgetViaMenu } from 'widget-sdk/test/widget-controls'
 
 import { ofeliaContext } from '../ofelia-context'
 import { makeOfeliaValue } from '../ofelia.fixture'
@@ -19,7 +20,7 @@ describe('LargeTier', () => {
     expect(screen.queryByRole('button', { name: 'Закрыть' })).not.toBeInTheDocument()
   })
 
-  it('forwards onExpand/onDelete to the rich layout header', () => {
+  it('forwards onExpand/onDelete to the rich layout header', async () => {
     const onExpand = vi.fn()
     const onDelete = vi.fn()
     withOfelia(<LargeTier chrome={{ onExpand, onDelete }} />)
@@ -27,17 +28,27 @@ describe('LargeTier', () => {
     fireEvent.click(screen.getByRole('button', { name: 'Развернуть' }))
     expect(onExpand).toHaveBeenCalledOnce()
 
-    fireEvent.click(screen.getByRole('button', { name: 'Удалить' }))
+    await deleteWidgetViaMenu()
     expect(onDelete).toHaveBeenCalledOnce()
   })
 })
 
 describe('FullscreenTier', () => {
-  it('renders the rich layout with a wired close button', () => {
+  it('renders the rich layout with a wired close button and the ⋯ menu', () => {
     const onClose = vi.fn()
-    withOfelia(<FullscreenTier onClose={onClose} />)
+    withOfelia(<FullscreenTier chrome={{ onClose, onOpenApp: vi.fn() }} />)
 
+    expect(screen.getByRole('button', { name: 'Ещё' })).toBeInTheDocument()
     fireEvent.click(screen.getByRole('button', { name: 'Закрыть' }))
     expect(onClose).toHaveBeenCalledOnce()
+  })
+
+  it('shows «Доска» instead of close inside a widget app', () => {
+    const onOpenBoard = vi.fn()
+    withOfelia(<FullscreenTier chrome={{ onOpenBoard }} />)
+
+    expect(screen.queryByRole('button', { name: 'Закрыть' })).not.toBeInTheDocument()
+    fireEvent.click(screen.getByRole('button', { name: 'Доска' }))
+    expect(onOpenBoard).toHaveBeenCalledOnce()
   })
 })

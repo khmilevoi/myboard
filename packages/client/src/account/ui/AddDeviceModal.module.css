@@ -76,6 +76,10 @@
   background: var(--destructive-soft);
   color: var(--destructive);
 }
+.iconCircleAccent {
+  background: var(--accent-soft);
+  color: var(--primary);
+}
 .iconCircleSuccess {
   background: var(--success-soft);
   color: var(--success);
@@ -164,7 +168,7 @@
   display: flex;
   align-items: center;
   gap: 12px;
-  margin-top: 22px;
+  margin-top: 18px;
   padding: 13px 14px;
   text-align: left;
   background: var(--accent-soft);
@@ -183,9 +187,21 @@
   border-radius: 10px;
   box-shadow: var(--shadow-card);
 }
+.approvalBody {
+  flex: 1;
+  min-width: 0;
+}
 .approvalLabel {
+  overflow: hidden;
   font: 600 14px var(--font-sans);
   color: var(--foreground);
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.approvalSub {
+  margin-top: 2px;
+  font: 400 12.5px var(--font-sans);
+  color: var(--muted-foreground);
 }
 .approvalActions {
   display: flex;
@@ -248,4 +264,43 @@
 .errorIcon {
   flex: none;
   margin-top: 1px;
+}
+
+/* Section "2а" (d) of design/03: the owner's 360 px phone. The heading keeps
+   clear of the absolutely placed close button. */
+@media (max-width: 480px) {
+  .content {
+    padding: 24px 18px 18px;
+    border-radius: 20px;
+  }
+  .close {
+    top: 10px;
+    right: 10px;
+    width: 32px;
+    height: 32px;
+  }
+  .heading {
+    padding: 0 28px;
+    font-size: 20px;
+    text-wrap: balance;
+  }
+  .iconCircle {
+    width: 48px;
+    height: 48px;
+    margin-top: 4px;
+  }
+  .headingWithIcon {
+    margin-top: 14px;
+  }
+  .description {
+    margin-top: 8px;
+    font-size: 14px;
+  }
+  .approvalRow {
+    padding: 12px;
+  }
+  .approvalActions {
+    gap: 8px;
+    margin-top: 16px;
+  }
 }

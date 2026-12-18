@@ -7,6 +7,7 @@ import {
 } from 'widget-runtime'
 import type { WidgetRuntimeProps } from 'widget-runtime'
 import { createFakeStorage, makeFakeFileSlots } from 'widget-runtime/storage/test/fakes'
+import { deleteWidgetViaMenu } from 'widget-sdk/test/widget-controls'
 
 import {
   PASSPORT_ID_CARD_LAST_RESULT_V2_KEY,
@@ -278,7 +279,7 @@ describe('PassportChecker / standard tier', () => {
       </WidgetRuntimeContext.Provider>,
     )
 
-    expect(screen.queryByRole('button', { name: 'Удалить' })).not.toBeInTheDocument()
+    expect(screen.queryByRole('button', { name: 'Ещё' })).not.toBeInTheDocument()
     expect(screen.queryByRole('button', { name: 'Развернуть' })).not.toBeInTheDocument()
 
     fireEvent.click(screen.getByRole('button', { name: 'Закрыть' }))
@@ -287,7 +288,7 @@ describe('PassportChecker / standard tier', () => {
 })
 
 describe('PassportChecker / delete control', () => {
-  it('renders in the standard tier and invokes requestDelete exactly once when clicked', () => {
+  it('renders in the standard tier and invokes requestDelete exactly once when clicked', async () => {
     const props = makeProps('standard', vi.fn())
     render(
       <WidgetRuntimeContext.Provider value={props}>
@@ -295,7 +296,7 @@ describe('PassportChecker / delete control', () => {
       </WidgetRuntimeContext.Provider>,
     )
 
-    fireEvent.click(screen.getByRole('button', { name: 'Удалить' }))
+    await deleteWidgetViaMenu()
 
     expect(props.requestDelete).toHaveBeenCalledTimes(1)
   })
@@ -303,7 +304,7 @@ describe('PassportChecker / delete control', () => {
   it('renders in the tiny tier', () => {
     renderWidget('compact', vi.fn())
 
-    expect(screen.getByRole('button', { name: 'Удалить' })).toBeInTheDocument()
+    expect(screen.getByRole('button', { name: 'Ещё' })).toBeInTheDocument()
   })
 
   // The board tile always mounts with mode="small"; the fullscreen overlay
@@ -318,7 +319,7 @@ describe('PassportChecker / delete control', () => {
       </WidgetRuntimeContext.Provider>,
     )
 
-    expect(screen.queryByRole('button', { name: 'Удалить' })).toBeNull()
+    expect(screen.queryByRole('button', { name: 'Ещё' })).toBeNull()
   })
 })
 

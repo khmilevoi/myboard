@@ -64,21 +64,32 @@ export const PassportChecker = reatomMemo(() => {
   // through useWidgetChrome. Tiny exposes it as the route to the full document
   // details, while Standard/Fullscreen already have the room to show those
   // details inline.
-  const { onExpand, onDelete, onClose } = useWidgetChrome()
+  const { onExpand, onDelete, onClose, onOpenApp, onOpenBoard } = useWidgetChrome()
 
   return (
     <passportCheckerContext.Provider value={value}>
       <div className={styles.widget} data-tier={tier}>
         {tier === 'fullscreen' ? (
-          <FullscreenTier onOpenRecovery={openInlineRecovery} onClose={onClose} />
+          <FullscreenTier
+            onOpenRecovery={openInlineRecovery}
+            onClose={onClose}
+            onOpenApp={onOpenApp}
+            onOpenBoard={onOpenBoard}
+          />
         ) : isStandardLayout(tier) ? (
-          <StandardTier onOpenRecovery={openModalRecovery} onDelete={onDelete} onClose={onClose} />
+          <StandardTier
+            onOpenRecovery={openModalRecovery}
+            onDelete={onDelete}
+            onClose={onClose}
+            onOpenApp={onOpenApp}
+          />
         ) : (
           <TinyTier
             onOpenRecovery={openModalRecovery}
             onExpand={onExpand}
             onDelete={onDelete}
             onClose={onClose}
+            onOpenApp={onOpenApp}
           />
         )}
       </div>

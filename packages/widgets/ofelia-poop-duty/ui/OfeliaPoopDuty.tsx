@@ -91,12 +91,12 @@ function renderEmpty(tier: WidgetTier, chrome: WidgetChrome) {
 export const OfeliaPoopDuty = reatomMemo(() => {
   const { tier, modules, storage } = useWidgetContext()
   // Up here, before any early return: the loading, error and empty branches draw the controls too.
-  const { onExpand, onDelete, onClose } = useWidgetChrome()
+  const { onExpand, onDelete, onClose, onOpenApp, onOpenBoard } = useWidgetChrome()
   // One object per set of callbacks (they are stable), so the memoized ready view is not
   // re-rendered for a fresh object on every render of this one.
   const chrome = useMemo<WidgetChrome>(
-    () => ({ onExpand, onDelete, onClose }),
-    [onExpand, onDelete, onClose],
+    () => ({ onExpand, onDelete, onClose, onOpenApp, onOpenBoard }),
+    [onExpand, onDelete, onClose, onOpenApp, onOpenBoard],
   )
   const manage = useManageCats()
   // One module handle and one litter choice per mount: the load starts when `model` gains this
@@ -148,7 +148,7 @@ type OfeliaPoopDutyReadyProps = {
 }
 
 const OfeliaPoopDutyReady = reatomMemo<OfeliaPoopDutyReadyProps>(({ ofelia, card, chrome }) => {
-  const { tier, identity, requestClose } = useWidgetContext()
+  const { tier, identity } = useWidgetContext()
   const dutyModel = useMemo(() => ofeliaDutyModel({ ofelia }), [ofelia])
   const commentsModel = useMemo(
     () => ofeliaCommentsModel({ ofelia, viewWeekStart: dutyModel.viewWeekStart }),
@@ -264,7 +264,7 @@ const OfeliaPoopDutyReady = reatomMemo<OfeliaPoopDutyReadyProps>(({ ofelia, card
       content = <LargeTier chrome={chrome} />
       break
     case 'fullscreen':
-      content = <FullscreenTier onClose={requestClose} />
+      content = <FullscreenTier chrome={chrome} />
       break
   }
 

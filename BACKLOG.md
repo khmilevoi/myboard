@@ -401,3 +401,21 @@ it is), so no write can fall between the two, and drop the e2e waits.
 
 **Trigger.** A widget shows a stale value right after mount under real traffic, or the e2e
 workaround has to be copied into another spec.
+
+## Installing a widget app from the board on Android waits for the Web Install API
+
+**Today.** A placed widget can run as an installed app of its own at `/w/<instanceId>/`
+(prototype, `packages/client/src/app/model/app-route.ts`). On desktop the board's «Открыть как
+приложение» calls `navigator.install({ manifest, manifestId })`, which installs (or opens) the
+widget app in one click. Chrome for Android does not have that API: an installed board cannot
+install another app, cannot get `beforeinstallprompt` for it, and cannot hand a link to the Chrome
+browser (an `intent://` URL to Chrome's package does not leave the board window). So on Android the
+widget page only offers to copy its link, to open in Chrome and install from Chrome's menu.
+
+**Why it is tolerable.** Once installed, the board's button does open the separate widget app on
+Android (checked on the owner's phone), so the copy-link detour is needed once per widget.
+
+**Trigger.** The Web Install API ships on Chrome for Android (Chrome 158 shipped it on desktop
+only; Android is announced as "later"). Then the same `navigator.install` call works there: check
+it on the owner's phone and drop the copy-link fallback. Feature detection (`'install' in
+navigator`) already switches it on by itself, so watch for the change rather than code it.

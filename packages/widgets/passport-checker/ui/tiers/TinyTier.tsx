@@ -26,6 +26,7 @@ export type TinyTierProps = {
   onExpand?: () => void
   onDelete?: () => void
   onClose?: () => void
+  onOpenApp?: () => void
 }
 
 type TinyResultsSummary = {
@@ -134,7 +135,7 @@ function DocumentChip({
 }
 
 export const TinyTier = reatomMemo(
-  ({ onOpenRecovery, onExpand, onDelete, onClose }: TinyTierProps) => {
+  ({ onOpenRecovery, onExpand, onDelete, onClose, onOpenApp }: TinyTierProps) => {
     const { checkModel } = usePassportChecker()
     const view = checkModel.viewState()
     const check = wrap(() => {
@@ -264,6 +265,7 @@ export const TinyTier = reatomMemo(
           onExpand={onExpand}
           onDelete={onDelete}
           onClose={onClose}
+          onOpenApp={onOpenApp}
         />
         <div className={styles.tinyBody} role={role}>
           {icons}

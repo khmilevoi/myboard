@@ -1,5 +1,14 @@
 import { wrap } from '@reatom/core'
-import { AlertTriangle, Check, CircleAlert, Link2, Loader2, ShieldCheck, X } from 'lucide-react'
+import {
+  AlertTriangle,
+  Check,
+  CircleAlert,
+  Link2,
+  Loader2,
+  Shield,
+  ShieldCheck,
+  X,
+} from 'lucide-react'
 import type { ReactNode } from 'react'
 import { useCallback, useEffect } from 'react'
 import { cn } from 'widget-sdk/lib/utils'
@@ -7,7 +16,7 @@ import { reatomMemo } from 'widget-sdk/reatom/reatom-memo'
 import { Dialog, DialogClose, DialogContent, DialogTitle } from 'widget-sdk/ui/dialog'
 
 import type { AddDeviceModel } from '../model/add-device-model'
-import { DeviceIcon } from './MyDevicesDialog'
+import { DeviceIcon, formatPendingAge } from './MyDevicesDialog'
 
 import styles from './AddDeviceModal.module.css'
 
@@ -101,13 +110,28 @@ export const AddDeviceModal = reatomMemo<AddDeviceModalProps>(({ model, open, on
 
   if (pendingDevice != null) {
     heading = 'Устройство хочет присоединиться'
+    icon = (
+      <div className={cn(styles.iconCircle, styles.iconCircleAccent)}>
+        <Shield size={22} strokeWidth={2} aria-hidden />
+      </div>
+    )
     body = (
       <>
-        <div className={styles.approvalRow}>
+        <p className={styles.description}>
+          Подтвердите, только если это вы сейчас входите на новом устройстве.
+        </p>
+        {/* Keyed so React never reuses the QR state's container div here: the
+          QR library appends its own canvas into that div, outside React. */}
+        <div key="approval-row" className={styles.approvalRow}>
           <div className={styles.approvalIcon}>
             <DeviceIcon label={pendingDevice.label} />
           </div>
-          <div className={styles.approvalLabel}>{pendingDevice.label}</div>
+          <div className={styles.approvalBody}>
+            <div className={styles.approvalLabel}>{pendingDevice.label}</div>
+            <div className={styles.approvalSub}>
+              {formatPendingAge(pendingDevice.createdAt, Date.now())}
+            </div>
+          </div>
         </div>
         <div className={styles.approvalActions}>
           <button
@@ -148,7 +172,7 @@ export const AddDeviceModal = reatomMemo<AddDeviceModalProps>(({ model, open, on
         <p className={styles.description}>
           Отсканируйте код на новом устройстве или отправьте ссылку
         </p>
-        <div className={styles.qrChip} ref={handleQrContainer} />
+        <div key="qr-chip" className={styles.qrChip} ref={handleQrContainer} />
         <div className={styles.code}>{formatted}</div>
         <button
           type="button"

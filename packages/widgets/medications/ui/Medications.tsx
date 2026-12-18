@@ -53,10 +53,10 @@ const Skeleton = reatomMemo(
 export const Medications = reatomMemo(() => {
   const { tier, instanceId, modules, push } = useWidgetContext()
   // Up here, before any early return: the loading, error and empty states draw the controls too.
-  const { onExpand, onDelete, onClose } = useWidgetChrome()
+  const { onExpand, onDelete, onClose, onOpenApp, onOpenBoard } = useWidgetChrome()
   const chrome = useMemo<WidgetChrome>(
-    () => ({ onExpand, onDelete, onClose }),
-    [onExpand, onDelete, onClose],
+    () => ({ onExpand, onDelete, onClose, onOpenApp, onOpenBoard }),
+    [onExpand, onDelete, onClose, onOpenApp, onOpenBoard],
   )
   // One card per instance, shared with the other mount of it (board tile and fullscreen).
   const card = medicationsCardStore(instanceId, () =>

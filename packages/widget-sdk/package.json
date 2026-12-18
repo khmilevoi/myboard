@@ -24,7 +24,8 @@
     "./files/*": "./src/files/*.ts",
     "./define-widget-client": "./src/define-widget-client.ts",
     "./vite": "./src/vite/index.ts",
-    "./test-setup": "./src/test/widget-setup.ts"
+    "./test-setup": "./src/test/widget-setup.ts",
+    "./test/widget-controls": "./src/test/widget-controls.ts"
   },
   "scripts": {
     "typecheck": "tsc --noEmit",

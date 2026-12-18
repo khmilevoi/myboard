@@ -99,7 +99,11 @@ describe themselves:
    re-derive state in the handler. Return plain JSON: dates and instants as ISO strings, not
    `Temporal` objects.
 3. **Ids are discoverable.** Any id a command needs (cat, litter, entry...) must be listed by a
-   query, so an agent never guesses.
+   query, so an agent never guesses. Say so once, on the id field:
+   ``EntityIdSchema.describe('Cat id, from `cats.listCats`.')``. Do not list in a query's
+   description which actions consume its ids, and do not repeat a field's hint in the action
+   description; both go stale. The metadata test fails when any description or field
+   `.describe()` names a backticked `` `<module>.<action>` `` that does not exist.
 4. **A widget needs a dependency-free `meta.ts`** next to `client.ts`: `export default { title,
    description, defaultSize, icon, group?, tiers? } satisfies WidgetStaticMeta`. Server codegen
    (`pnpm codegen:server`, `scripts/codegen/widget-meta.ts`) imports only `meta.ts` — never
