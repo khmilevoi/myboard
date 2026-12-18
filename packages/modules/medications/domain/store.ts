@@ -2,6 +2,7 @@ import type { WidgetServerStorage } from '@shared/widgets/contracts'
 
 import { foldIntake, foldMeds, type Dose } from './course'
 import { MEDS_KEY, SETTINGS_KEY, logKey, stockKey } from './keys'
+import type { DoseMark } from './marks'
 import {
   DEFAULT_SETTINGS,
   IntakeLedgerSchema,
@@ -9,7 +10,6 @@ import {
   SettingsSchema,
   StockSchema,
   type IntakeEvent,
-  type IntakeStatus,
   type Medication,
   type Settings,
 } from './medication'
@@ -56,14 +56,6 @@ export async function readStock(
   const stock = await storage.get(stockKey(medId), StockSchema)
   if (stock instanceof Error) return stock
   return stock?.amount ?? null
-}
-
-export type DoseMark = {
-  status: IntakeStatus
-  movedTo: string | null
-  takenAt: string | null
-  dose: number | null
-  note: string | null
 }
 
 /**
