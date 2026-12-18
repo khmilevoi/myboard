@@ -17,6 +17,7 @@ import { ScaleUserIndexSchema } from '@shared/hardware/spike-assumptions'
 import type Router from 'find-my-way'
 
 import type { AuthDeps } from '../auth/handlers'
+import { readBody, requireBoardSession, sendJson } from '../http/json-route'
 import { type SseRegistry, writeSseEvent } from '../realtime/sse'
 import { publishChange } from '../storage/handlers'
 import type { StorageEvent } from '../storage/schemas'
@@ -24,14 +25,7 @@ import type { ValkeyOps } from '../storage/valkey'
 import { makeGatewayConnections } from './connections'
 import { BindingNotFoundError, GatewayUnauthorizedError, HardwarePublishError } from './errors'
 import { handleGatewayEvent } from './gateway-events'
-import {
-  type HardwareDeps,
-  logHardwareFailure,
-  readBody,
-  requireBoardSession,
-  sendHardwareError,
-  sendJson,
-} from './http'
+import { type HardwareDeps, logHardwareFailure, sendHardwareError } from './http'
 import {
   adoptHardware,
   startPairing,
