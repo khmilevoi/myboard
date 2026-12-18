@@ -1,3 +1,4 @@
+import { cliUserAgent } from '@shared/agent/cli-device'
 import type { HttpLike, HttpRequestOptions, HttpResponse } from '@shared/http/client'
 import { CSRF_HEADER, CSRF_HEADER_VALUE } from '@shared/http/csrf'
 
@@ -6,7 +7,7 @@ import { CLI_VERSION } from '../version'
 import type { CookieJar } from './cookie-jar'
 
 export function userAgentFor(hostname: string) {
-  return `MyBoardCLI/${CLI_VERSION} (${hostname})`
+  return cliUserAgent(CLI_VERSION, hostname)
 }
 
 type Method = 'GET' | 'POST' | 'PUT' | 'DELETE' | 'PATCH'

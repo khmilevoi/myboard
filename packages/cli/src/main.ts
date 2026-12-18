@@ -1,5 +1,6 @@
 import os from 'node:os'
 
+import { loginCommand } from './commands/login'
 import { runCli, type CliIo, type CommandHandlers } from './run'
 
 function readStdin() {
@@ -24,7 +25,9 @@ const io: CliIo = {
 }
 
 /** Filled in command by command; a command without a handler answers `command_unavailable`. */
-const handlers: CommandHandlers = {}
+const handlers: CommandHandlers = {
+  login: loginCommand,
+}
 
 // exitCode, not exit(): stdout and stderr flush before the process ends.
 process.exitCode = await runCli(process.argv.slice(2), io, handlers)

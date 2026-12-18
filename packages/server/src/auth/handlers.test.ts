@@ -116,6 +116,23 @@ describe('deviceLabelFromUa', () => {
   it('falls back to Board device for unrecognized user-agents', () => {
     expect(deviceLabelFromUa('some-weird-client/1.0')).toBe('Board device')
   })
+
+  it('labels the CLI by hostname', () => {
+    expect(deviceLabelFromUa('MyBoardCLI/0.1.0 (KHMIL-PC)')).toBe('CLI · KHMIL-PC')
+  })
+
+  it('strips unsafe characters and caps the length', () => {
+    expect(deviceLabelFromUa('MyBoardCLI/0.1.0 (<b>my host!</b>)')).toBe('CLI · bmyhostb')
+    expect(deviceLabelFromUa(`MyBoardCLI/0.1.0 (${'x'.repeat(50)})`)).toBe(
+      `CLI · ${'x'.repeat(32)}`,
+    )
+    expect(deviceLabelFromUa('MyBoardCLI/0.1.0 (Ноут_2.local)')).toBe('CLI · Ноут_2.local')
+  })
+
+  it('labels a CLI without a usable hostname plainly', () => {
+    expect(deviceLabelFromUa('MyBoardCLI/0.1.0 ()')).toBe('CLI')
+    expect(deviceLabelFromUa('MyBoardCLI/0.1.0 (!!!)')).toBe('CLI')
+  })
 })
 
 describe('postRegisterOptions', () => {
