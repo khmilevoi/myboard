@@ -34,27 +34,33 @@ export const CardHeader = reatomMemo<{ label: string; count?: string | null }>(
   'MedicationsCardHeader',
 )
 
-/** The day's progress bar, with the count beside it while the header shows the tag instead. */
-export const Progress = reatomMemo<{ done: number; total: number }>(({ done, total }) => {
-  const { card } = useMount()
-  const off = card.reminders.off()
-  const share = total === 0 ? 0 : Math.round((done / total) * 100)
-  return (
-    <div className={styles.progress}>
-      <div
-        className={styles.bar}
-        role="progressbar"
-        aria-label="Отмечено за день"
-        aria-valuemin={0}
-        aria-valuemax={total}
-        aria-valuenow={done}
-      >
-        <i style={{ inlineSize: `${share}%` }} />
+/**
+ * The day's progress bar, with the count beside it while the card header shows the «без
+ * напоминаний» tag instead. A view that prints the count elsewhere passes `count={false}`.
+ */
+export const Progress = reatomMemo<{ done: number; total: number; count?: boolean }>(
+  ({ done, total, count = true }) => {
+    const { card } = useMount()
+    const off = count && card.reminders.off()
+    const share = total === 0 ? 0 : Math.round((done / total) * 100)
+    return (
+      <div className={styles.progress}>
+        <div
+          className={styles.bar}
+          role="progressbar"
+          aria-label="Отмечено за день"
+          aria-valuemin={0}
+          aria-valuemax={total}
+          aria-valuenow={done}
+        >
+          <i style={{ inlineSize: `${share}%` }} />
+        </div>
+        {off && <span className={styles.count}>{`${done} из ${total}`}</span>}
       </div>
-      {off && <span className={styles.count}>{`${done} из ${total}`}</span>}
-    </div>
-  )
-}, 'MedicationsProgress')
+    )
+  },
+  'MedicationsProgress',
+)
 
 export const MedTile = reatomMemo<{ dose: Pick<Dose, 'med'> }>(
   ({ dose }) => (

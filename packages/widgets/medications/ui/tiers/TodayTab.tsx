@@ -72,7 +72,7 @@ export const TodayTab = reatomMemo(() => {
           <span className={styles.dayTitle}>{day ? dayTitle(day.date) : ''}</span>
           {total > 0 && <span className={base.count}>{`${done} из ${total}`}</span>}
         </div>
-        {total > 0 && <Progress done={done} total={total} />}
+        {total > 0 && <Progress done={done} total={total} count={false} />}
         {total === 0 ? (
           <p className={base.empty}>
             {isToday ? 'Сегодня приёмов нет' : 'В этот день приёмов нет'}
