@@ -71,6 +71,18 @@ describe('buildAgentManifest', () => {
     expect(clock?.events).toEqual([])
   })
 
+  it('lists the medications module and its widget', () => {
+    const manifest = buildProductionManifest()
+    const medications = manifest.modules.find((module) => module.id === 'medications')
+    expect(medications?.actions.find((action) => action.name === 'daySchedule')?.kind).toBe('query')
+    expect(medications?.actions.find((action) => action.name === 'markIntake')?.kind).toBe(
+      'command',
+    )
+    const widget = manifest.widgets.find((entry) => entry.typeId === 'medications')
+    expect(widget?.group).toBe('health')
+    expect(widget?.modules).toEqual(['medications'])
+  })
+
   it('lists every catalog widget', () => {
     const manifest = buildProductionManifest()
     expect(manifest.widgets.map((widget) => widget.typeId)).toEqual(

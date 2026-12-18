@@ -81,4 +81,23 @@ describe('agent action metadata', () => {
       expect(schema.kind, name).toBe(catsQueries.has(name) ? 'query' : 'command')
     }
   })
+
+  it('marks the medications reads as queries and everything else as commands', () => {
+    const medications = productionModuleServerRegistry.get('medications')
+    expect(medications).toBeDefined()
+    const medicationsQueries = new Set([
+      'listMeds',
+      'daySchedule',
+      'history',
+      'stats',
+      'stock',
+      'getSettings',
+    ])
+    for (const name of medicationsQueries) {
+      expect(medications?.actions[name], name).toBeDefined()
+    }
+    for (const [name, schema] of Object.entries(medications?.actions ?? {})) {
+      expect(schema.kind, name).toBe(medicationsQueries.has(name) ? 'query' : 'command')
+    }
+  })
 })
