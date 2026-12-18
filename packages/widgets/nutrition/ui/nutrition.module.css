@@ -474,8 +474,28 @@
   font: inherit;
 }
 
-.headerSpacer {
+/* Week range and update time: inline after the title on a wide header, their own row on a narrow
+   one (see the container query below), so the import button and "close" never wrap. */
+.headerMeta {
+  display: flex;
   flex: 1;
+  align-items: center;
+  gap: 8px;
+  min-inline-size: 0;
+}
+
+.headerUpdated {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  margin-inline-start: auto;
+  white-space: nowrap;
+}
+
+.headerUpdated svg {
+  flex: none;
+  inline-size: 14px;
+  block-size: 14px;
 }
 
 .compactFooter {
@@ -651,6 +671,16 @@
 
   .large > .cardHeader {
     padding: 12px 16px;
+    row-gap: 6px;
+  }
+
+  .large .headerTitle {
+    flex: 1;
+  }
+
+  .large .headerMeta {
+    order: 1;
+    flex-basis: 100%;
   }
 
   .balanceDay {
@@ -702,8 +732,9 @@
 }
 
 @media (pointer: coarse) {
+  /* Same 44px touch target as the widget controls it sits beside. */
   .iconButton {
-    inline-size: 40px;
-    block-size: 40px;
+    inline-size: 44px;
+    block-size: 44px;
   }
 }

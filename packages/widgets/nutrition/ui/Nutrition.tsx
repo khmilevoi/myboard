@@ -97,14 +97,19 @@ export const Nutrition = reatomMemo(() => {
   )
 }, 'Nutrition')
 
-type HeaderProps = { chrome: WidgetChrome; children?: ReactNode }
+type HeaderProps = { chrome: WidgetChrome; actions?: ReactNode; children?: ReactNode }
 
+/**
+ * `actions` sit right before the widget controls, so on a narrow fullscreen view (where the header
+ * wraps) they stay on the title row next to "close" and only `children` move to the second row.
+ */
 const CardHeader = reatomMemo<HeaderProps>(
-  ({ chrome, children }) => (
+  ({ chrome, actions, children }) => (
     <header className={styles.cardHeader}>
       <Utensils aria-hidden className={styles.headerIcon} />
       <h3 className={styles.headerTitle}>Питание</h3>
       {children}
+      {actions}
       <WidgetControls {...chrome} placement="inline" />
     </header>
   ),
@@ -234,14 +239,18 @@ const Week = reatomMemo<WeekProps>(({ tier, chrome, summary, now, importStatus, 
 
   return (
     <div className={styles.large}>
-      <CardHeader chrome={chrome}>
-        <span className={styles.small}>{range}</span>
-        <span className={styles.headerSpacer} />
-        <span className={styles.small}>
-          <span className={styles.wideOnly}>Обновлено </span>
-          {formatUpdated(summary.updatedAt, now)}
+      <CardHeader
+        chrome={chrome}
+        actions={<ImportButton status={importStatus} onPick={onPick} variant="icon" />}
+      >
+        <span className={styles.headerMeta}>
+          <span className={styles.small}>{range}</span>
+          <span className={`${styles.small} ${styles.headerUpdated}`}>
+            <Clock aria-hidden />
+            <span className={styles.wideOnly}>Обновлено </span>
+            {formatUpdated(summary.updatedAt, now)}
+          </span>
         </span>
-        <ImportButton status={importStatus} onPick={onPick} variant="icon" />
       </CardHeader>
       <div className={styles.largeBody}>
         <section className={styles.largeMain} aria-label="Неделя">
