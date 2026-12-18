@@ -66,6 +66,21 @@ export type ModuleServerDefinition<
   crons?: Record<string, ModuleCronJob>
 }
 
+/**
+ * The handler map a module contract needs, so a module can declare its handlers outside
+ * `defineModuleServer`: `const handlers: ModuleHandlers<typeof myContract> = { … }`.
+ */
+export type ModuleHandlers<Contract> =
+  Contract extends ModuleContract<infer Actions, infer Scopes>
+    ? ModuleServerDefinition<Actions, Scopes>['handlers']
+    : never
+
+/** The server context a module contract's handlers receive. */
+export type ModuleContextOf<Contract> =
+  Contract extends ModuleContract<WidgetEventSchemas, infer Scopes>
+    ? ModuleServerContext<Scopes>
+    : never
+
 export type RuntimeModuleServerDefinition = {
   moduleId: string
   scopes: readonly ModuleScope[]

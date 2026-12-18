@@ -1,5 +1,4 @@
 import type { WidgetServerStorage } from '@shared/widgets/contracts'
-import { PublicWidgetError } from '@shared/widgets/public-error'
 import * as errore from 'errore'
 
 import {
@@ -16,10 +15,9 @@ import {
 } from './domain/cat'
 import { toCommentThread } from './domain/comment-thread'
 import { CommentsSchema } from './domain/comments'
-import { foldDebt, getDebtDays } from './domain/debt'
 import { toHistoryGroups } from './domain/history'
 import { catGoalKey, catStoolKey, catWeightKey, commentsKey, ledgerKey } from './domain/keys'
-import { LedgerEntriesSchema, resolveDays } from './domain/ledger'
+import { LedgerEntriesSchema } from './domain/ledger'
 import type {
   CatDetails,
   CatListItem,
@@ -30,15 +28,7 @@ import type {
   WeekComments,
 } from './domain/query-schemas'
 import type { CatRegistry } from './domain/registry'
-import {
-  DUTY_TIME_ZONE,
-  MEMBERS,
-  dutyByDate,
-  getStartOfWeek,
-  plainDateIn,
-  weekStartISO,
-  type Person,
-} from './domain/roster'
+import { DUTY_TIME_ZONE, plainDateIn, weekStartISO } from './domain/roster'
 import { STATS_WINDOW_DAYS, memberStats } from './domain/stats'
 import {
   STOOL_WEEK_DAYS,
@@ -51,6 +41,8 @@ import {
   todayLatestStool,
   type StoolEntry,
 } from './domain/stool'
+import { litterWeek } from './domain/week'
+import { InvalidDateError, UnknownCatError, UnknownLitterError } from './errors'
 import { readLitterSettings } from './litter-settings'
 import {
   readCatRegistry,
@@ -58,8 +50,6 @@ import {
   readLitterIds,
   readProfile,
   readRegistryWith,
-  unknownCat,
-  unknownLitter,
 } from './storage-read'
 
 /**
@@ -70,6 +60,13 @@ import {
  */
 
 const WEIGHT_TREND_DAYS = 30
+
+/** What every query reads with: the shared scope, the server clock and the caller, if any. */
+export type QueryContext = {
+  storage: WidgetServerStorage
+  now: number
+  viewerAccountId: string | null
+}
 
 type CatStatus = { status: 'active' | 'archived'; archivedAt: number | null }
 
@@ -127,10 +124,7 @@ function toStoolView(entry: StoolEntry): StoolView {
 }
 
 /** Active cats in registry order, then archived ones; a cat without a parseable profile is skipped. */
-export async function listCats(
-  storage: WidgetServerStorage,
-  now: number,
-): Promise<Error | ListCatsResult> {
+export async function listCats({ storage, now }: QueryContext): Promise<Error | ListCatsResult> {
   const registry = await readCatRegistry(storage)
   if (registry instanceof Error) return registry
   const today = plainDateIn(DUTY_TIME_ZONE, now)
@@ -178,9 +172,7 @@ async function readLitterUsers(storage: WidgetServerStorage): Promise<Error | Li
 }
 
 /** Litters an active cat uses, in litter-registry order, titled and grouped as `CatsModel.litters`. */
-export async function listLitters(
-  storage: WidgetServerStorage,
-): Promise<Error | ListLittersResult> {
+export async function listLitters({ storage }: QueryContext): Promise<Error | ListLittersResult> {
   const users = await readLitterUsers(storage)
   if (users instanceof Error) return users
   const litterIds = await readLitterIds(storage)
@@ -204,9 +196,8 @@ export async function listLitters(
 
 /** One cat, active or archived: profile, goal history, recent weighings and stools. */
 export async function catDetails(
-  storage: WidgetServerStorage,
+  { storage, now }: QueryContext,
   { catId, days }: { catId: string; days: number },
-  now: number,
 ): Promise<Error | CatDetails> {
   const registry = await readRegistryWith(storage, catId)
   if (registry instanceof Error) return registry
@@ -214,7 +205,7 @@ export async function catDetails(
   const facts = await readCatFacts(storage, catId)
   if (facts instanceof Error) return facts
   // Registered, but the model would not show it: answer as for any cat the agent cannot see.
-  if (facts.profile === null) return unknownCat(catId)
+  if (facts.profile === null) return new UnknownCatError({ catId })
 
   const events = await readEvents(storage, catStoolKey(catId), StoolEventsSchema)
   if (events instanceof Error) return events
@@ -259,17 +250,10 @@ export async function catDetails(
  * week. The payload schemas already require a calendar day; a string Temporal cannot parse still
  * answers 422 rather than throwing.
  */
-export function normalizeWeekStart(isoDate: string): PublicWidgetError | string {
+export function normalizeWeekStart(isoDate: string): InvalidDateError | string {
   return errore.try({
     try: () => weekStartISO(Temporal.PlainDate.from(isoDate)),
-    catch: (cause) =>
-      new PublicWidgetError({
-        code: 'invalid_date',
-        status: 422,
-        publicMessage: 'Expected an ISO YYYY-MM-DD calendar day',
-        meta: { date: isoDate },
-        cause,
-      }),
+    catch: (cause) => new InvalidDateError({ date: isoDate }, { cause }),
   })
 }
 
@@ -280,7 +264,7 @@ async function readKnownLitterTitle(
 ): Promise<Error | string> {
   const litterIds = await readLitterIds(storage)
   if (litterIds instanceof Error) return litterIds
-  if (!litterIds.includes(litterId)) return unknownLitter(litterId)
+  if (!litterIds.includes(litterId)) return new UnknownLitterError({ litterId })
 
   const users = await readLitterUsers(storage)
   if (users instanceof Error) return users
@@ -288,14 +272,13 @@ async function readKnownLitterTitle(
 }
 
 /**
- * One litter's duty state for one week, derived exactly as `LitterModel` and the duty card's
- * `currentWeek` derive it. Author names are the stamped ones: the server has no members directory.
+ * One litter's duty state for one week. The week comes from `litterWeek`, as the duty card's does;
+ * stats and history from the same domain functions as `LitterModel`. Author names are the stamped
+ * ones: the server has no members directory.
  */
 export async function litterStatus(
-  storage: WidgetServerStorage,
+  { storage, now, viewerAccountId }: QueryContext,
   { litterId, weekStart }: { litterId: string; weekStart?: string },
-  now: number,
-  viewerAccountId: string | null,
 ): Promise<Error | LitterStatus> {
   const title = await readKnownLitterTitle(storage, litterId)
   if (title instanceof Error) return title
@@ -311,39 +294,16 @@ export async function litterStatus(
   if (entries instanceof Error) return entries
   if (settings instanceof Error) return settings
 
-  const debts = foldDebt(settings, entries)
-  // `foldDebt` normalizes, so every member is present; spelled out for the exhaustive record type.
-  const balance = Object.fromEntries(
-    MEMBERS.map((person) => [person, debts[person] ?? 0]),
-  ) as Record<Person, number>
-  const resolution = resolveDays(entries)
-  const debtDays = getDebtDays(settings, debts, today, resolution).map(({ date, person }) => ({
-    date: date.toString(),
-    person,
-  }))
-  const debtors = new Map(debtDays.map(({ date, person }) => [date, person]))
-
-  const monday = getStartOfWeek(Temporal.PlainDate.from(week))
-  const days = Array.from({ length: 7 }, (_, offset) => {
-    const date = monday.add({ days: offset })
-    const iso = date.toString()
-    return {
-      date: iso,
-      isToday: date.equals(today),
-      duty: dutyByDate(settings, date),
-      debtor: debtors.get(iso) ?? null,
-      resolution: resolution.get(iso) ?? null,
-    }
-  })
+  const view = litterWeek({ settings, entries, today, weekStart: Temporal.PlainDate.from(week) })
 
   return {
     litterId,
     title,
     today: today.toString(),
     weekStart: week,
-    debts: balance,
-    debtDays,
-    days,
+    debts: view.debts,
+    debtDays: view.debtDays.map(({ date, person }) => ({ date: date.toString(), person })),
+    days: view.days.map((day) => ({ ...day, date: day.date.toString() })),
     memberStats: memberStats({ settings, entries, today, windowDays: STATS_WINDOW_DAYS }),
     history: toHistoryGroups({
       settings,
@@ -357,13 +317,12 @@ export async function litterStatus(
 
 /** One week's comment thread of a litter, oldest first, as the card's comment panel shows it. */
 export async function weekComments(
-  storage: WidgetServerStorage,
+  { storage, viewerAccountId }: QueryContext,
   { litterId, weekStart }: { litterId: string; weekStart: string },
-  viewerAccountId: string | null,
 ): Promise<Error | WeekComments> {
   const litterIds = await readLitterIds(storage)
   if (litterIds instanceof Error) return litterIds
-  if (!litterIds.includes(litterId)) return unknownLitter(litterId)
+  if (!litterIds.includes(litterId)) return new UnknownLitterError({ litterId })
 
   const week = normalizeWeekStart(weekStart)
   if (week instanceof Error) return week

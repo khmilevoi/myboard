@@ -10,6 +10,11 @@ export const MEMBERS = ['Леша', 'Карина'] as const
 export type Person = (typeof MEMBERS)[number]
 
 export const PersonSchema = z.enum(MEMBERS)
+
+/** A record with one value per member. Keep in sync with the MEMBERS tuple. */
+export function byMember<V>(value: (person: Person) => V): Record<Person, V> {
+  return { Леша: value('Леша'), Карина: value('Карина') }
+}
 /**
  * Shape only. Request payloads use this: a date that parses as a shape but not
  * as a day is caught downstream by `errore.try` in the server's

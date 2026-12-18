@@ -1,10 +1,13 @@
-import { describe, expect, it } from 'vitest'
+import { describe, expect, expectTypeOf, it } from 'vitest'
 import { z } from 'zod'
 
 import {
   defineModuleContract,
   defineModuleServer,
   toRuntimeModuleServerDefinition,
+  type ModuleContextOf,
+  type ModuleHandlers,
+  type ModuleServerContext,
 } from './contracts'
 
 const contract = defineModuleContract({
@@ -27,5 +30,13 @@ describe('module contracts', () => {
     expect(runtime.actions).toBe(contract.actions)
     expect(runtime.handlers.ping).toBe(handler)
     expect(runtime.crons).toEqual({})
+  })
+
+  it('ModuleHandlers types a handler map declared apart from defineModuleServer', () => {
+    const handlers: ModuleHandlers<typeof contract> = { ping: ({ n }) => ({ n: n + 1 }) }
+    expectTypeOf(handlers.ping).parameter(0).toEqualTypeOf<{ n: number }>()
+    expectTypeOf<ModuleContextOf<typeof contract>>().toEqualTypeOf<ModuleServerContext<'shared'>>()
+    const definition = defineModuleServer(contract, { handlers })
+    expect(definition.handlers.ping).toBe(handlers.ping)
   })
 })

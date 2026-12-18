@@ -27,3 +27,43 @@ export class PublicWidgetError extends Error {
     this.meta = meta
   }
 }
+
+export type PublicErrorSpec = {
+  /** The class name, as `Error.name` shows it in logs. */
+  name: string
+  code: string
+  status: number
+  publicMessage: string
+}
+
+/**
+ * The base of a named public error with a fixed code, status and message. `Meta` is the only
+ * per-instance part (omit it for an error without one) and must only hold already-public values:
+ *
+ * ```ts
+ * class UnknownCatError extends definePublicError<{ catId: string }>({
+ *   name: 'UnknownCatError',
+ *   code: 'unknown_cat',
+ *   status: 404,
+ *   publicMessage: 'Unknown cat',
+ * }) {}
+ *
+ * return new UnknownCatError({ catId })
+ * ```
+ */
+export function definePublicError<Meta extends Record<string, unknown> | void = void>(
+  spec: PublicErrorSpec,
+) {
+  return class extends PublicWidgetError {
+    constructor(meta: Meta, options: { cause?: unknown } = {}) {
+      super({
+        code: spec.code,
+        status: spec.status,
+        publicMessage: spec.publicMessage,
+        meta: (meta ?? undefined) as Record<string, unknown> | undefined,
+        cause: options.cause,
+      })
+      this.name = spec.name
+    }
+  }
+}
