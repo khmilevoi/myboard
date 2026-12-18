@@ -1,8 +1,17 @@
 import os from 'node:os'
 
+import { boardAddCommand, boardRmCommand } from './commands/board'
+import { boardsCommand } from './commands/boards'
 import { callCommand } from './commands/call'
 import { describeCommand } from './commands/describe'
 import { loginCommand } from './commands/login'
+import { statusCommand } from './commands/status'
+import {
+  storageDelCommand,
+  storageGetCommand,
+  storageLsCommand,
+  storageSetCommand,
+} from './commands/storage'
 import { widgetsCommand } from './commands/widgets'
 import { runCli, type CliIo, type CommandHandlers } from './run'
 
@@ -27,13 +36,24 @@ const io: CliIo = {
   sleep: (ms) => new Promise((resolve) => setTimeout(resolve, ms)),
 }
 
-/** Filled in command by command; a command without a handler answers `command_unavailable`. */
-const handlers: CommandHandlers = {
-  login: loginCommand,
+/**
+ * One handler per command (`help` and `version` are answered by `runCli`); a command without a
+ * handler answers `command_unavailable`. `main.test.ts` checks that none is missing.
+ */
+export const commandHandlers: CommandHandlers = {
+  status: statusCommand,
+  boards: boardsCommand,
   widgets: widgetsCommand,
   describe: describeCommand,
   call: callCommand,
+  'board-add': boardAddCommand,
+  'board-rm': boardRmCommand,
+  'storage-get': storageGetCommand,
+  'storage-set': storageSetCommand,
+  'storage-del': storageDelCommand,
+  'storage-ls': storageLsCommand,
+  login: loginCommand,
 }
 
 // exitCode, not exit(): stdout and stderr flush before the process ends.
-process.exitCode = await runCli(process.argv.slice(2), io, handlers)
+process.exitCode = await runCli(process.argv.slice(2), io, commandHandlers)
