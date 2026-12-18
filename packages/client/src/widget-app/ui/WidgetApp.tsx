@@ -1,5 +1,5 @@
 import { wrap } from '@reatom/core'
-import { Download } from 'lucide-react'
+import { Download, X } from 'lucide-react'
 import { useEffect } from 'react'
 import { reatomMemo } from 'widget-sdk/reatom/reatom-memo'
 
@@ -7,11 +7,19 @@ import { openBoard } from '@/app/model/app-route'
 import { WidgetFrame } from '@/widget-host/ui/WidgetFrame'
 import { findWidgetType } from '@/widget-registry/model/registry'
 
+import { resolveInstallBanner, type InstallBanner } from '../model/install-banner'
 import {
   applyWidgetManifest,
+  bannerDismissed,
+  checkRelatedInstalled,
+  dismissInstallBanner,
+  installed,
   installPrompt,
+  launchedAsApp,
   lookupWidgetAppInstance,
+  openInChrome,
   promptInstall,
+  relatedInstalled,
 } from '../model/widget-app-model'
 
 import styles from './WidgetApp.module.css'
@@ -24,12 +32,21 @@ export const WidgetApp = reatomMemo<WidgetAppProps>(({ instanceId }) => {
   const instance = lookup.status === 'found' ? lookup.instance : null
   const type = instance ? findWidgetType(instance.typeId) : null
   const title = !instance ? null : type instanceof Error || !type ? instance.typeId : type.title
-  const canInstall = installPrompt() !== null
+  const banner = resolveInstallBanner({
+    dismissed: bannerDismissed(),
+    installed: installed(),
+    relatedInstalled: relatedInstalled(),
+    launchedAsApp: launchedAsApp(),
+    canPrompt: installPrompt() !== null,
+    standalone: window.matchMedia('(display-mode: standalone)').matches,
+    android: /Android/i.test(navigator.userAgent),
+  })
 
   useEffect(() => {
     if (title === null) return
     document.title = title
     applyWidgetManifest(instanceId, title)
+    void checkRelatedInstalled()
   }, [instanceId, title])
 
   if (lookup.status === 'loading') return <div className={styles.app} />
@@ -59,10 +76,26 @@ export const WidgetApp = reatomMemo<WidgetAppProps>(({ instanceId }) => {
           onRequestOpenBoard={openBoard}
         />
       </main>
-      {canInstall && (
-        <div className={styles.banner} role="status">
-          <Download size={16} aria-hidden />
-          <span className={styles.text}>Установить «{title}»</span>
+      {title !== null && <InstallBannerView banner={banner} title={title} />}
+    </div>
+  )
+}, 'WidgetApp')
+
+const BANNER_TEXT: Record<Exclude<InstallBanner['kind'], 'hidden'>, (title: string) => string> = {
+  prompt: (title) => `«${title}» на главный экран`,
+  'open-in-chrome': () => 'Установить можно из Chrome',
+  manual: () => 'Меню Chrome ⋮ → «Установить приложение»',
+}
+
+const InstallBannerView = reatomMemo<{ banner: InstallBanner; title: string }>(
+  ({ banner, title }) => {
+    if (banner.kind === 'hidden') return null
+
+    return (
+      <div className={styles.banner} role="status" data-testid="widget-app-install">
+        <Download className={styles.bannerIcon} size={16} aria-hidden />
+        <span className={styles.text}>{BANNER_TEXT[banner.kind](title)}</span>
+        {banner.kind === 'prompt' && (
           <button
             type="button"
             className={styles.bannerButton}
@@ -70,8 +103,22 @@ export const WidgetApp = reatomMemo<WidgetAppProps>(({ instanceId }) => {
           >
             Установить
           </button>
-        </div>
-      )}
-    </div>
-  )
-}, 'WidgetApp')
+        )}
+        {banner.kind === 'open-in-chrome' && (
+          <button type="button" className={styles.bannerButton} onClick={openInChrome}>
+            Открыть в Chrome
+          </button>
+        )}
+        <button
+          type="button"
+          className={styles.bannerClose}
+          aria-label="Скрыть"
+          onClick={wrap(() => dismissInstallBanner())}
+        >
+          <X size={16} aria-hidden />
+        </button>
+      </div>
+    )
+  },
+  'InstallBannerView',
+)

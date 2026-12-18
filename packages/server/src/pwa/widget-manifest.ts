@@ -28,23 +28,35 @@ export type WidgetManifestInput = {
   instanceId: string
   name: string
   iconBase: string
+  /**
+   * This manifest's own absolute URL. Listed as a related `webapp`, it lets the widget page ask
+   * Chrome (navigator.getInstalledRelatedApps) whether the app is already installed.
+   */
+  manifestUrl?: string
 }
 
 export function widgetAppPath(instanceId: string): string {
   return `/w/${instanceId}/`
 }
 
-export function makeWidgetManifest({ instanceId, name, iconBase }: WidgetManifestInput) {
+export function makeWidgetManifest({
+  instanceId,
+  name,
+  iconBase,
+  manifestUrl,
+}: WidgetManifestInput) {
   const path = widgetAppPath(instanceId)
   return {
     id: path,
     name,
     short_name: name,
-    start_url: path,
+    // `?launch=app` tells the page it was started from this app's own icon (widget-app-model.ts).
+    start_url: `${path}?launch=app`,
     scope: path,
     display: 'standalone',
     background_color: '#f7f5ef',
     theme_color: '#ffffff',
+    ...(manifestUrl ? { related_applications: [{ platform: 'webapp', url: manifestUrl }] } : {}),
     icons: [
       { src: `${iconBase}pwa-icon-192.png`, sizes: '192x192', type: 'image/png', purpose: 'any' },
       { src: `${iconBase}pwa-icon.png`, sizes: '512x512', type: 'image/png', purpose: 'any' },

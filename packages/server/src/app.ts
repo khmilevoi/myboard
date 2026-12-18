@@ -374,7 +374,7 @@ export function createApp(deps: AppDeps): App {
   router.on(
     'GET',
     '/api/pwa/widgets/:instanceId/manifest.webmanifest',
-    (_req, res, params, _store, query) => {
+    (req, res, params, _store, query) => {
       const parsedParams = WidgetManifestParamsSchema.safeParse(params)
       const parsedQuery = WidgetManifestQuerySchema.safeParse(query ?? {})
       if (!parsedParams.success || !parsedQuery.success) {
@@ -386,7 +386,14 @@ export function createApp(deps: AppDeps): App {
         'content-type': 'application/manifest+json',
         'cache-control': 'no-store',
       })
-      res.end(JSON.stringify(makeWidgetManifest({ ...parsedParams.data, ...parsedQuery.data })))
+      // req.url is the original request URI (nginx proxies $request_uri); the public origin is the
+      // WebAuthn one, the only origin the board is served from.
+      const manifestUrl = `${deps.authConfig.expectedOrigin}${req.url ?? ''}`
+      res.end(
+        JSON.stringify(
+          makeWidgetManifest({ ...parsedParams.data, ...parsedQuery.data, manifestUrl }),
+        ),
+      )
     },
   )
 

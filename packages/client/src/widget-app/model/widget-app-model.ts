@@ -61,11 +61,34 @@ type BeforeInstallPromptEvent = Event & {
   userChoice: Promise<{ outcome: 'accepted' | 'dismissed' }>
 }
 
+type RelatedApp = { platform: string; url?: string }
+type NavigatorWithRelatedApps = Navigator & {
+  getInstalledRelatedApps?: () => Promise<RelatedApp[]>
+}
+
 /** Chrome's deferred install prompt, once the page is installable. */
 export const installPrompt = atom<BeforeInstallPromptEvent | null>(null, 'widgetApp.installPrompt')
+/** `appinstalled` fired in this page. */
 export const installed = atom(false, 'widgetApp.installed')
+/** Chrome says this widget app is already installed (getInstalledRelatedApps, Android). */
+export const relatedInstalled = atom(false, 'widgetApp.relatedInstalled')
+/** The page was started from the widget app's own icon (its start_url carries `?launch=app`). */
+export const launchedAsApp = atom(false, 'widgetApp.launchedAsApp')
+export const bannerDismissed = atom(false, 'widgetApp.bannerDismissed')
 
+const LAUNCH_PARAM = 'launch'
+const LAUNCH_SESSION_KEY = 'widget-app.launched-as-app'
+
+/** Runs once at load, before render, on a widget route only. */
 export function listenForInstallPrompt() {
+  const url = new URL(window.location.href)
+  if (url.searchParams.get(LAUNCH_PARAM) === 'app') {
+    sessionStorage.setItem(LAUNCH_SESSION_KEY, '1')
+    url.searchParams.delete(LAUNCH_PARAM)
+    window.history.replaceState(window.history.state, '', url.pathname + url.search + url.hash)
+  }
+  launchedAsApp.set(sessionStorage.getItem(LAUNCH_SESSION_KEY) === '1')
+
   window.addEventListener('beforeinstallprompt', (event) => {
     event.preventDefault()
     installPrompt.set(event as BeforeInstallPromptEvent)
@@ -76,9 +99,35 @@ export function listenForInstallPrompt() {
   })
 }
 
+/** Asks Chrome whether this page's own app is installed; call after the manifest link is set. */
+export async function checkRelatedInstalled() {
+  const nav = navigator as NavigatorWithRelatedApps
+  if (!nav.getInstalledRelatedApps) return
+  const apps = await nav.getInstalledRelatedApps().catch(() => [])
+  if (apps.length > 0) relatedInstalled.set(true)
+}
+
 export const promptInstall = action(async () => {
   const event = installPrompt()
   if (!event) return
   installPrompt.set(null)
   await event.prompt()
 }, 'widgetApp.promptInstall')
+
+export const dismissInstallBanner = action(() => {
+  bannerDismissed.set(true)
+}, 'widgetApp.dismissInstallBanner')
+
+/**
+ * Inside the board's installed window a widget page is out of the board's scope, and Chrome
+ * offers no install there. An intent URL with Chrome's package hands the page to the browser
+ * itself, where the install prompt works.
+ */
+export function chromeIntentUrl(href: string): string {
+  const url = new URL(href)
+  return `intent://${url.host}${url.pathname}${url.search}#Intent;scheme=${url.protocol.replace(':', '')};package=com.android.chrome;end`
+}
+
+export function openInChrome() {
+  window.location.href = chromeIntentUrl(window.location.href)
+}

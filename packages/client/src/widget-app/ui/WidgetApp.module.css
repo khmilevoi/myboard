@@ -59,9 +59,7 @@
 
 .text {
   min-width: 0;
-  white-space: nowrap;
-  overflow: hidden;
-  text-overflow: ellipsis;
+  line-height: 1.25;
 }
 
 .bannerButton {
@@ -74,4 +72,33 @@
   font-size: 0.8125rem;
   font-weight: 500;
   cursor: pointer;
+}
+
+.bannerIcon {
+  flex: none;
+}
+
+.bannerClose {
+  flex: none;
+  display: grid;
+  place-items: center;
+  width: 2rem;
+  height: 2rem;
+  border: none;
+  border-radius: calc(var(--radius) * 0.75);
+  background: transparent;
+  color: inherit;
+  opacity: 0.75;
+  cursor: pointer;
+}
+
+@media (max-width: 360px) {
+  .banner {
+    gap: 0.5rem;
+    padding-left: 0.75rem;
+  }
+
+  .bannerIcon {
+    display: none;
+  }
 }

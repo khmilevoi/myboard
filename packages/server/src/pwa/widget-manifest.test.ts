@@ -15,10 +15,21 @@ describe('makeWidgetManifest', () => {
     })
 
     expect(manifest.id).toBe('/w/abc-123/')
-    expect(manifest.start_url).toBe('/w/abc-123/')
+    expect(manifest.start_url).toBe('/w/abc-123/?launch=app')
     expect(manifest.scope).toBe('/w/abc-123/')
     expect(manifest.name).toBe('Лекарства')
     expect(manifest.icons[0]?.src).toBe('/env/branch/pwa-icon-192.png')
+  })
+
+  it('lists itself as the related web app when its URL is known', () => {
+    const url = 'https://board.example/api/pwa/widgets/a/manifest.webmanifest?name=x'
+    const manifest = makeWidgetManifest({
+      instanceId: 'a',
+      name: 'x',
+      iconBase: '/',
+      manifestUrl: url,
+    })
+    expect(manifest.related_applications).toEqual([{ platform: 'webapp', url }])
   })
 })
 
