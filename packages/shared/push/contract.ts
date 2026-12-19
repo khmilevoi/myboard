@@ -79,3 +79,20 @@ export type PushConfig = z.infer<typeof PushConfigSchema>
 
 /** The instanceId the service worker sends with an action click. */
 export const PUSH_ACTION_INSTANCE_ID = 'push'
+
+/**
+ * Temporary (2026-12-19): what a device reports about its own push path, so a notification that
+ * the push service accepted but the phone never showed can be traced from the server log. The
+ * worker reports each push it receives and whether showing it worked; the board page reports its
+ * service worker registrations at startup. Endpoints are never sent whole: they are bearer
+ * capabilities, so only their last characters identify a subscription.
+ */
+export const PushDiagnosticSchema = z.object({
+  source: z.enum(['worker', 'page']),
+  event: z.string().min(1).max(40),
+  detail: z
+    .record(z.string().max(40), z.union([z.string().max(400), z.number(), z.boolean(), z.null()]))
+    .refine((detail) => Object.keys(detail).length <= 24)
+    .optional(),
+})
+export type PushDiagnostic = z.infer<typeof PushDiagnosticSchema>

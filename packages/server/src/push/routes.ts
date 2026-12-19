@@ -1,4 +1,8 @@
-import { PushSubscriptionBodySchema, PushUnsubscribeBodySchema } from '@shared/push/contract'
+import {
+  PushDiagnosticSchema,
+  PushSubscriptionBodySchema,
+  PushUnsubscribeBodySchema,
+} from '@shared/push/contract'
 import type Router from 'find-my-way'
 
 import type { AuthDeps } from '../auth/handlers'
@@ -54,6 +58,17 @@ export function registerPushRoutes({
     if (body === null) return
     const removed = await push.unregister(session.accountId, body.endpoint)
     if (removed instanceof Error) return sendInternalError(res, removed)
+    res.writeHead(204)
+    res.end()
+  })
+
+  // Temporary diagnostics (PushDiagnosticSchema): logged, never stored.
+  router.on('POST', '/api/push/diagnostics', async (req, res) => {
+    const session = await requireBoardSession(authDeps, req, res)
+    if (session === null) return
+    const body = await readBody(req, res, PushDiagnosticSchema)
+    if (body === null) return
+    console.log('push diag', JSON.stringify({ account: session.accountId.slice(0, 6), ...body }))
     res.writeHead(204)
     res.end()
   })

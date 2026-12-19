@@ -15,6 +15,7 @@ import { makeBrowserPushEnvironment, makePushAccess } from '@/widget-host/model/
 import { preloadWidgetChunks } from '@/widget-registry/model/registry'
 
 import { appRoute, boardUrlFor } from './model/app-route'
+import { reportPushState } from './model/push-diagnostics'
 import { registerAppServiceWorker } from './model/pwa'
 import { makeBrowserRootWorkerEnv, makeRootWorkerRetirement } from './model/root-worker'
 import { App } from './ui/App'
@@ -42,7 +43,11 @@ if (appRoute.kind === 'widget') {
 
 initTheme()
 registerAppServiceWorker({
-  onRegistered: () => void rootWorker.retire().then(rootWorker.restorePush),
+  onRegistered: () =>
+    void rootWorker
+      .retire()
+      .then(rootWorker.restorePush)
+      .then(() => reportPushState(http)),
 })
 preloadWidgetChunks()
 

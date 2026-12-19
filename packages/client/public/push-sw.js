@@ -121,21 +121,66 @@ function readNotification(data) {
   }
 }
 
+/**
+ * Temporary (2026-12-19): reports this push's path to the server log (PushDiagnosticSchema in
+ * packages/shared/push/contract.ts). Best effort, never throws, never delays the notification.
+ */
+function report(event, detail) {
+  var headers = { 'content-type': 'application/json' }
+  headers[CSRF_HEADER] = CSRF_HEADER_VALUE
+  var permission =
+    typeof Notification !== 'undefined' && Notification ? String(Notification.permission) : null
+  var body = Object.assign(
+    { scope: self.registration && self.registration.scope ? self.registration.scope : null },
+    { permission: permission },
+    detail || {},
+  )
+  return fetch('/api/push/diagnostics', {
+    method: 'POST',
+    credentials: 'same-origin',
+    headers: headers,
+    body: JSON.stringify({ source: 'worker', event: event, detail: body }),
+  }).catch(function () {
+    return undefined
+  })
+}
+
 self.addEventListener('push', function (event) {
   var notification = readNotification(event.data)
-  if (notification === null) return
+  if (notification === null) {
+    event.waitUntil(report('invalid-payload', { hasData: Boolean(event.data) }))
+    return
+  }
   event.waitUntil(
-    notificationIcon().then(function (icon) {
-      return self.registration.showNotification(notification.title, {
-        body: notification.body,
-        tag: notification.tag,
-        renotify: notification.renotify,
-        requireInteraction: notification.requireInteraction,
-        actions: notification.actions,
-        data: notification,
-        icon: icon,
-      })
-    }),
+    Promise.all([
+      report('received', { tag: notification.tag }),
+      notificationIcon()
+        .then(function (icon) {
+          return self.registration.showNotification(notification.title, {
+            body: notification.body,
+            tag: notification.tag,
+            renotify: notification.renotify,
+            requireInteraction: notification.requireInteraction,
+            actions: notification.actions,
+            data: notification,
+            icon: icon,
+          })
+        })
+        .then(
+          function () {
+            return report('shown', { tag: notification.tag })
+          },
+          function (error) {
+            return report('show-failed', {
+              tag: notification.tag,
+              error:
+                String((error && error.name) || '') +
+                ': ' +
+                String((error && error.message) || error),
+            })
+          },
+        ),
+    ]),
   )
 })
 

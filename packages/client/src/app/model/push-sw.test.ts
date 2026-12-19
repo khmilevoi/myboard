@@ -119,6 +119,15 @@ describe('push-sw.js', () => {
     })
   })
 
+  it('reports each push it receives and that it was shown', async () => {
+    const worker = loadWorker()
+    await worker.dispatch('push', pushEvent(reminder))
+    const reports = worker.requests
+      .filter((request) => request.url === '/api/push/diagnostics')
+      .map((request) => JSON.parse(request.init?.body as string) as { event: string })
+    expect(reports.map((report) => report.event).sort()).toEqual(['received', 'shown'])
+  })
+
   it('ignores a payload that is not a notification', async () => {
     const worker = loadWorker()
     await worker.dispatch('push', pushEvent('not json'))
@@ -133,7 +142,9 @@ describe('push-sw.js', () => {
       action: 'taken',
       notification: { data: options.data, close },
     })
-    const post = worker.requests.find((request) => request.init?.method === 'POST')!
+    const post = worker.requests.find(
+      (request) => request.init?.method === 'POST' && request.url !== '/api/push/diagnostics',
+    )!
     expect(post.url).toBe('/api/modules/medications/actions/pushAction')
     expect(post.init?.credentials).toBe('same-origin')
     expect(post.init?.headers).toMatchObject({
@@ -157,7 +168,9 @@ describe('push-sw.js', () => {
       action: 'snooze',
       notification: { data: options.data, close },
     })
-    const post = worker.requests.find((request) => request.init?.method === 'POST')!
+    const post = worker.requests.find(
+      (request) => request.init?.method === 'POST' && request.url !== '/api/push/diagnostics',
+    )!
     expect(post.url).toBe('/api/widgets/medications/pushAction')
     expect(JSON.parse(post.init?.body as string)).toEqual({
       instanceId: 'push',
@@ -186,7 +199,11 @@ describe('push-sw.js', () => {
     expect(close).toHaveBeenCalled()
     expect(worker.focused).toEqual([`${ORIGIN}/board/`])
     expect(worker.windows[0]!.navigate).toHaveBeenCalledWith(`${ORIGIN}/board/?widget=medications`)
-    expect(worker.requests.some((request) => request.init?.method === 'POST')).toBe(false)
+    expect(
+      worker.requests.some(
+        (request) => request.init?.method === 'POST' && request.url !== '/api/push/diagnostics',
+      ),
+    ).toBe(false)
   })
 
   it('never takes over a widget app window for a board notification', async () => {
